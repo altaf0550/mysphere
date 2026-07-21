@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import 'package:mysphere/app/theme/app_theme_extension.dart';
+import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/constants/labels.dart';
+import 'package:mysphere/core/utils/currency_formatter.dart';
+import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/features/investments/domain/entities/investment.dart';
+
+class InvestmentCard extends StatelessWidget {
+  const InvestmentCard({
+    super.key,
+    required this.investment,
+    this.onTap,
+    this.onUpdateValue,
+  });
+
+  final Investment investment;
+  final VoidCallback? onTap;
+  final VoidCallback? onUpdateValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = investment.isProfit ? context.inflowColor : context.outflowColor;
+    final icon = switch (investment.type) {
+      InvestmentType.mutualFund => Icons.pie_chart_outline,
+      InvestmentType.stock => Icons.show_chart,
+      InvestmentType.chitFund => Icons.groups_outlined,
+    };
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: context.surfaceColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: context.borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: color, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          investment.name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          investmentTypeLabel(investment.type),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: context.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        CurrencyFormatter.format(investment.currentValue),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                      Text(
+                        '${investment.isProfit ? '+' : ''}${investment.gainLossPercent.toStringAsFixed(1)}%',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _Metric(
+                    label: 'Invested',
+                    value: CurrencyFormatter.format(investment.investedAmount),
+                  ),
+                  const SizedBox(width: 24),
+                  _Metric(
+                    label: 'Gain/Loss',
+                    value: CurrencyFormatter.format(investment.gainLoss),
+                    color: color,
+                  ),
+                  const Spacer(),
+                  Text(
+                    'Updated ${AppDateUtils.dayMonth(investment.lastUpdated)}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.textSecondary,
+                        ),
+                  ),
+                ],
+              ),
+              if (onUpdateValue != null) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: onUpdateValue,
+                    child: const Text('Update Value'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric({required this.label, required this.value, this.color});
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.textSecondary,
+              ),
+        ),
+        Text(
+          value,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+        ),
+      ],
+    );
+  }
+}

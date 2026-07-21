@@ -1,0 +1,95 @@
+import 'package:flutter/material.dart';
+import 'package:mysphere/core/constants/app_icons.dart';
+import 'package:mysphere/app/theme/app_theme_extension.dart';
+import 'package:mysphere/core/utils/currency_formatter.dart';
+import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
+
+class TransactionTile extends StatelessWidget {
+  const TransactionTile({
+    super.key,
+    required this.transaction,
+    this.onDelete,
+  });
+
+  final Transaction transaction;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = transaction.category;
+    final isIncome = transaction.isIncome;
+    final color = isIncome ? context.inflowColor : context.outflowColor;
+
+    return Dismissible(
+      key: Key(transaction.uuid),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: context.outflowColor,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Icon(AppIcons.trash, color: Colors.white),
+      ),
+      onDismissed: (_) => onDelete?.call(),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: context.surfaceColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: context.borderColor),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: Color(cat?.colorHex ?? 0xFF64748B)
+                    .withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                isIncome ? AppIcons.arrowDownLeft : AppIcons.arrowUpRight,
+                color: color,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    transaction.title,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  Text(
+                    '${cat?.name ?? 'Other'} · ${AppDateUtils.dayMonth(transaction.date)}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.textSecondary,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              CurrencyFormatter.formatSigned(
+                transaction.amount,
+                isIncome: isIncome,
+              ),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

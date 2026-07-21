@@ -1,0 +1,43 @@
+import 'package:flutter/material.dart';
+
+abstract final class AppIcons {
+  static const dashboard = Icons.dashboard_outlined;
+  static const transactions = Icons.swap_horiz;
+  static const analytics = Icons.bar_chart_outlined;
+  static const settings = Icons.settings_outlined;
+  static const add = Icons.add;
+  static const close = Icons.close;
+  static const bell = Icons.notifications_outlined;
+  static const chevronDown = Icons.keyboard_arrow_down;
+  static const eye = Icons.visibility_outlined;
+  static const eyeOff = Icons.visibility_off_outlined;
+  static const wallet = Icons.account_balance_wallet_outlined;
+  static const shoppingBag = Icons.shopping_bag_outlined;
+  static const trendingUp = Icons.trending_up;
+  static const trendingDown = Icons.trending_down;
+  static const checkCircle = Icons.check_circle_outline;
+  static const alertCircle = Icons.error_outline;
+  static const helpCircle = Icons.help_outline;
+  static const info = Icons.info_outline;
+  static const trash = Icons.delete_outline;
+  static const calendar = Icons.calendar_today_outlined;
+  static const monitor = Icons.desktop_windows_outlined;
+  static const sun = Icons.light_mode_outlined;
+  static const moon = Icons.dark_mode_outlined;
+  static const userPlus = Icons.person_add_outlined;
+  static const piggyBank = Icons.savings_outlined;
+  static const target = Icons.flag_outlined;
+  static const coins = Icons.monetization_on_outlined;
+  static const arrowUpRight = Icons.north_east;
+  static const arrowDownLeft = Icons.south_west;
+  static const creditCard = Icons.credit_card_outlined;
+  static const emi = Icons.payments_outlined;
+  static const portfolio = Icons.pie_chart_outline;
+  static const chart = Icons.show_chart;
+  static const chit = Icons.groups_outlined;
+  static const lend = Icons.handshake_outlined;
+  static const briefcase = Icons.work_outline;
+  static const home = Icons.home_outlined;
+  static const car = Icons.directions_car_outlined;
+  static const receipt = Icons.receipt_long_outlined;
+}

@@ -1,0 +1,205 @@
+import 'package:flutter/material.dart';
+import 'package:mysphere/app/theme/app_theme_extension.dart';
+import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/constants/labels.dart';
+import 'package:mysphere/core/utils/currency_formatter.dart';
+import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
+
+class LendRecordTile extends StatelessWidget {
+  const LendRecordTile({
+    super.key,
+    required this.record,
+    this.onTap,
+    this.onRecordPayment,
+  });
+
+  final LendRecord record;
+  final VoidCallback? onTap;
+  final VoidCallback? onRecordPayment;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = record.isLent ? context.inflowColor : context.outflowColor;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: context.surfaceColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: context.borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _KindBadge(kind: record.kind),
+                  const Spacer(),
+                  _StatusChip(status: record.status),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          record.personName,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        if (record.itemName != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            record.itemName!,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: context.textSecondary),
+                          ),
+                        ],
+                        const SizedBox(height: 4),
+                        Text(
+                          '${record.isLent ? 'Owes you' : 'You owe'} · ${AppDateUtils.dayMonth(record.date)}',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: context.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        CurrencyFormatter.format(record.remaining),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                      Text(
+                        'of ${CurrencyFormatter.format(record.totalAmount)}',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: context.textSecondary),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: record.progress,
+                  minHeight: 6,
+                  backgroundColor: color.withValues(alpha: 0.15),
+                  color: color,
+                ),
+              ),
+              if (record.emiProgressLabel != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      '${CurrencyFormatter.format(record.monthlyEmiAmount ?? 0)}/mo',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const Spacer(),
+                    Text(
+                      record.emiProgressLabel!,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: context.textSecondary,
+                          ),
+                    ),
+                  ],
+                ),
+              ],
+              if (record.status != LendStatus.settled && onRecordPayment != null) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: onRecordPayment,
+                    child: const Text('Record Payment'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _KindBadge extends StatelessWidget {
+  const _KindBadge({required this.kind});
+
+  final LendRecordKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = switch (kind) {
+      LendRecordKind.cash => (Icons.payments_outlined, context.inflowColor),
+      LendRecordKind.emi => (Icons.credit_score_outlined, context.emiColor),
+      LendRecordKind.cardPurchase => (Icons.credit_card_outlined, context.cardPurchaseColor),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 4),
+          Text(
+            lendKindLabel(kind),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.status});
+
+  final LendStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (status) {
+      LendStatus.pending => ('Pending', context.outflowColor),
+      LendStatus.partial => ('Partial', context.warningColor),
+      LendStatus.settled => ('Settled', context.inflowColor),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
+      ),
+    );
+  }
+}
