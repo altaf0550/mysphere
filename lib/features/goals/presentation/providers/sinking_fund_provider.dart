@@ -17,6 +17,7 @@ class SinkingFundController extends AsyncNotifier<void> {
     required double targetAmount,
     required DateTime targetDate,
     double savedAmount = 0,
+    String? description,
   }) async {
     if (targetAmount <= 0 || name.trim().isEmpty) return false;
     final fund = SinkingFund(
@@ -25,9 +26,28 @@ class SinkingFundController extends AsyncNotifier<void> {
       targetAmount: targetAmount,
       savedAmount: savedAmount,
       targetDate: targetDate,
+      description: description?.trim().isEmpty == true ? null : description?.trim(),
     );
     final result = await ref.read(sinkingFundRepositoryProvider).add(fund);
     return result.isRight();
+  }
+
+  Future<bool> saveFund(SinkingFund fund) async {
+    final result = await ref.read(sinkingFundRepositoryProvider).update(fund);
+    return result.isRight();
+  }
+
+  Future<bool> delete(String uuid) async {
+    final result = await ref.read(sinkingFundRepositoryProvider).delete(uuid);
+    return result.isRight();
+  }
+
+  Future<bool> recordContribution(SinkingFund fund, double amount) async {
+    if (amount <= 0) return false;
+    final updated = fund.copyWith(
+      savedAmount: (fund.savedAmount + amount).clamp(0, fund.targetAmount),
+    );
+    return saveFund(updated);
   }
 }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
@@ -14,17 +15,30 @@ class GoalsPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomCard(
       radius: 24,
+      onTap: () => context.push('/sinking-funds'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Sinking Funds',
-            style: Theme.of(context).textTheme.titleMedium,
+          Row(
+            children: [
+              Text(
+                'Sinking Funds',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const Spacer(),
+              Text(
+                'Manage',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: context.inflowColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           if (funds.isEmpty)
             Text(
-              'Create your first fund from Settings to plan upcoming expenses.',
+              'Tap to create your first fund for upcoming large payments.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: context.textSecondary,
                   ),
@@ -58,6 +72,19 @@ class GoalsPreview extends StatelessWidget {
                                 fund.name,
                                 style: Theme.of(context).textTheme.titleSmall,
                               ),
+                              if (fund.description != null &&
+                                  fund.description!.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  fund.description!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(color: context.textSecondary),
+                                ),
+                              ],
                               const SizedBox(height: 6),
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(4),

@@ -33,6 +33,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
         targetAmount: fund.targetAmount,
         savedAmount: fund.savedAmount,
         targetDate: fund.targetDate,
+        description: fund.description,
         iconName: fund.iconName,
       );
       await HiveBoxes.sinkingFundsBox.put(fund.uuid, map);
@@ -54,6 +55,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
         targetAmount: fund.targetAmount,
         savedAmount: fund.savedAmount,
         targetDate: fund.targetDate,
+        description: fund.description,
         iconName: fund.iconName,
       );
       await HiveBoxes.sinkingFundsBox.put(fund.uuid, map);
@@ -93,6 +95,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
         targetAmount: (m['targetAmount'] as num).toDouble(),
         savedAmount: (m['savedAmount'] as num).toDouble(),
         targetDate: DateTime.parse(m['targetDate'] as String),
+        description: m['description'] as String?,
         iconName: m['iconName'] as String?,
       );
 }

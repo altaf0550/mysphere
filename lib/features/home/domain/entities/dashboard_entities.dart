@@ -11,6 +11,7 @@ class SinkingFund {
     required this.targetAmount,
     required this.savedAmount,
     required this.targetDate,
+    this.description,
     this.iconName,
     this.id,
   });
@@ -21,6 +22,7 @@ class SinkingFund {
   final double targetAmount;
   final double savedAmount;
   final DateTime targetDate;
+  final String? description;
   final String? iconName;
 
   double get progress =>
@@ -33,6 +35,26 @@ class SinkingFund {
   }
 
   double get remaining => (targetAmount - savedAmount).clamp(0, targetAmount);
+
+  SinkingFund copyWith({
+    String? name,
+    double? targetAmount,
+    double? savedAmount,
+    DateTime? targetDate,
+    String? description,
+    String? iconName,
+  }) {
+    return SinkingFund(
+      id: id,
+      uuid: uuid,
+      name: name ?? this.name,
+      targetAmount: targetAmount ?? this.targetAmount,
+      savedAmount: savedAmount ?? this.savedAmount,
+      targetDate: targetDate ?? this.targetDate,
+      description: description ?? this.description,
+      iconName: iconName ?? this.iconName,
+    );
+  }
 
   int _monthsBetween(DateTime from, DateTime to) {
     return (to.year - from.year) * 12 + to.month - from.month;

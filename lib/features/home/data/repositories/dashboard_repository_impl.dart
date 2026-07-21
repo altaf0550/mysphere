@@ -147,6 +147,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
         targetAmount: (m['targetAmount'] as num).toDouble(),
         savedAmount: (m['savedAmount'] as num).toDouble(),
         targetDate: DateTime.parse(m['targetDate'] as String),
+        description: m['description'] as String?,
         iconName: m['iconName'] as String?,
       );
 

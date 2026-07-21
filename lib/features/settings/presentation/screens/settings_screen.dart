@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
-import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
+import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
-import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/goals/presentation/providers/sinking_fund_provider.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
@@ -295,10 +293,8 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         orElse: () => const Text('Create long-term reserves'),
                       ),
-                      trailing: TextButton(
-                        onPressed: () => _showFundSheet(context, ref),
-                        child: const Text('Add'),
-                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/sinking-funds'),
                     ),
                   ],
                 ),
@@ -327,92 +323,6 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showFundSheet(BuildContext context, WidgetRef ref) async {
-    final nameController = TextEditingController();
-    final targetController = TextEditingController();
-    var targetDate = DateTime.now().add(const Duration(days: 365));
-
-    await AppDialogManager.showBottomSheet(
-      context,
-      title: 'New Sinking Fund',
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          0,
-          24,
-          MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: 'Fund Name'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: targetController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: 'Target Amount',
-                prefixText: '${AppConstants.currencySymbol} ',
-              ),
-            ),
-            const SizedBox(height: 12),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Target Date'),
-              subtitle: Text(
-                '${targetDate.day}/${targetDate.month}/${targetDate.year}',
-              ),
-              trailing: const Icon(AppIcons.calendar),
-              onTap: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: targetDate,
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime(2040),
-                );
-                if (picked != null) targetDate = picked;
-              },
-            ),
-            const SizedBox(height: 20),
-            AnimatedButton(
-              label: 'Create Fund',
-              onPressed: () async {
-                final target =
-                    double.tryParse(targetController.text.trim());
-                if (target == null || nameController.text.trim().isEmpty) {
-                  await AppDialogManager.error(
-                    context,
-                    title: 'Invalid Input',
-                  );
-                  return;
-                }
-                final ok =
-                    await ref.read(sinkingFundControllerProvider.notifier).add(
-                          name: nameController.text,
-                          targetAmount: target,
-                          targetDate: targetDate,
-                        );
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  if (ok) {
-                    await AppDialogManager.success(
-                      context,
-                      title: 'Sinking Fund Created',
-                    );
-                  }
-                }
-              },
-            ),
-          ],
         ),
       ),
     );

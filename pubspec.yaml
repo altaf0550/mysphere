@@ -40,14 +40,14 @@ flutter_launcher_icons:
 
 flutter_native_splash:
   color: "#F8F9FA"
-  image: assets/images/app_icon_no_bg.png
+  image: assets/images/splash_logo_light.png
   color_dark: "#0F172A"
-  image_dark: assets/images/app_icon_no_bg.png
+  image_dark: assets/images/splash_logo_dark.png
   android_12:
     color: "#F8F9FA"
-    image: assets/images/app_icon_no_bg.png
+    image: assets/images/splash_logo_light.png
     color_dark: "#0F172A"
-    image_dark: assets/images/app_icon_no_bg.png
+    image_dark: assets/images/splash_logo_dark.png
   ios: true
   android: true
 

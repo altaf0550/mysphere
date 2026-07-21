@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mysphere/core/constants/app_icons.dart';
-import 'package:mysphere/core/widgets/glass_container.dart';
+import 'package:mysphere/core/widgets/app_bottom_nav_bar.dart';
 import 'package:mysphere/features/analytics/presentation/screens/analytics_screen.dart';
 import 'package:mysphere/features/home/presentation/screens/home_screen.dart';
 import 'package:mysphere/features/investments/presentation/screens/investments_screen.dart';
 import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
+import 'package:mysphere/features/goals/presentation/screens/sinking_funds_screen.dart';
 import 'package:mysphere/features/settings/presentation/screens/settings_screen.dart';
 import 'package:mysphere/features/transactions/presentation/screens/add_transaction_screen.dart';
 import 'package:mysphere/features/transactions/presentation/screens/transactions_screen.dart';
@@ -140,6 +140,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           },
         ),
       ),
+      GoRoute(
+        path: '/sinking-funds',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CustomTransitionPage(
+          child: const SinkingFundsScreen(),
+          transitionsBuilder: (context, animation, secondary, child) {
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(1, 0),
+                end: Offset.zero,
+              ).animate(CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              )),
+              child: child,
+            );
+          },
+        ),
+      ),
     ],
   );
 });
@@ -156,82 +175,15 @@ class _AppShell extends StatelessWidget {
     return Scaffold(
       body: navigationShell,
       extendBody: true,
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showFabMenu(context),
-        child: const Icon(AppIcons.add),
+      floatingActionButton: AppAddButton(
+        onPressed: () => QuickActionSheet.show(context),
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: GlassContainer(
-        radius: 0,
-        padding: EdgeInsets.zero,
-        opacity: 0.92,
-        child: BottomNavigationBar(
+      floatingActionButtonLocation: const FabAboveBottomNavLocation(),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        child: AppBottomNavBar(
           currentIndex: navigationShell.currentIndex,
-          onTap: navigationShell.goBranch,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(AppIcons.dashboard),
-              label: 'Home',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(AppIcons.transactions),
-              label: 'Transactions',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(AppIcons.analytics),
-              label: 'Analytics',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(AppIcons.settings),
-              label: 'Settings',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showFabMenu(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        margin: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(ctx).colorScheme.surface,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(AppIcons.transactions, color: Theme.of(ctx).colorScheme.primary),
-              title: const Text('Add Transaction'),
-              onTap: () {
-                Navigator.pop(ctx);
-                context.push('/transactions/add');
-              },
-            ),
-            ListTile(
-              leading: const Icon(AppIcons.lend),
-              title: const Text('Split & Lend'),
-              subtitle: const Text('Cash, EMI or card purchase'),
-              onTap: () {
-                Navigator.pop(ctx);
-                context.push('/lend');
-              },
-            ),
-            ListTile(
-              leading: const Icon(AppIcons.portfolio),
-              title: const Text('Add Investment'),
-              subtitle: const Text('Mutual fund, stock or chit fund'),
-              onTap: () {
-                Navigator.pop(ctx);
-                context.push('/investments');
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
+          onDestinationSelected: navigationShell.goBranch,
         ),
       ),
     );
