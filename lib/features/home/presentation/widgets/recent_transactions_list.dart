@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
@@ -55,55 +56,63 @@ class _TransactionTile extends StatelessWidget {
     final isIncome = txn.isIncome;
     final color = isIncome ? context.inflowColor : context.outflowColor;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => context.push('/transactions/edit', extra: txn),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.borderColor),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Color(cat?.colorHex ?? 0xFF64748B).withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              isIncome ? AppIcons.wallet : AppIcons.shoppingBag,
-              color: Color(cat?.colorHex ?? 0xFF64748B),
-              size: 20,
-            ),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: context.surfaceColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: context.borderColor),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  txn.title,
-                  style: Theme.of(context).textTheme.titleSmall,
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Color(cat?.colorHex ?? 0xFF64748B)
+                      .withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                Text(
-                  AppDateUtils.relative(txn.date),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                child: Icon(
+                  isIncome ? AppIcons.wallet : AppIcons.shoppingBag,
+                  color: Color(cat?.colorHex ?? 0xFF64748B),
+                  size: 20,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      txn.title,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Text(
+                      AppDateUtils.relative(txn.date),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: context.textSecondary,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                CurrencyFormatter.formatSigned(txn.amount, isIncome: isIncome),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ],
           ),
-          Text(
-            CurrencyFormatter.formatSigned(txn.amount, isIncome: isIncome),
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -35,6 +35,7 @@ class Transaction {
     DateTime? date,
     String? note,
     PaymentMethod? paymentMethod,
+    bool clearNote = false,
   }) {
     return Transaction(
       id: id,
@@ -44,7 +45,7 @@ class Transaction {
       type: type ?? this.type,
       categoryId: categoryId ?? this.categoryId,
       date: date ?? this.date,
-      note: note ?? this.note,
+      note: clearNote ? null : (note ?? this.note),
       paymentMethod: paymentMethod ?? this.paymentMethod,
     );
   }

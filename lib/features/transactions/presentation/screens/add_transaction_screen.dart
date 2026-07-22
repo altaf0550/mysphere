@@ -8,12 +8,18 @@ import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/providers/transaction_provider.dart';
 
 class AddTransactionScreen extends ConsumerStatefulWidget {
-  const AddTransactionScreen({super.key, this.initialType});
+  const AddTransactionScreen({
+    super.key,
+    this.initialType,
+    this.existing,
+  });
 
   final TransactionTypeRoute? initialType;
+  final Transaction? existing;
 
   @override
   ConsumerState<AddTransactionScreen> createState() =>
@@ -26,20 +32,37 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   final _noteController = TextEditingController();
 
   late TransactionType _type;
-  String _categoryId = AppCategories.expense.first.id;
-  DateTime _date = DateTime.now();
-  PaymentMethod _paymentMethod = PaymentMethod.cash;
+  late String _categoryId;
+  late DateTime _date;
+  late PaymentMethod _paymentMethod;
   bool _isLoading = false;
+
+  bool get _isEdit => widget.existing != null;
 
   @override
   void initState() {
     super.initState();
-    _type = widget.initialType == TransactionTypeRoute.income
-        ? TransactionType.income
-        : TransactionType.expense;
-    _categoryId = _type == TransactionType.income
-        ? AppCategories.income.first.id
-        : AppCategories.expense.first.id;
+    final existing = widget.existing;
+    if (existing != null) {
+      _type = existing.type;
+      _categoryId = existing.categoryId;
+      _date = existing.date;
+      _paymentMethod = existing.paymentMethod;
+      _titleController.text = existing.title;
+      _amountController.text = existing.amount.toStringAsFixed(
+        existing.amount == existing.amount.roundToDouble() ? 0 : 2,
+      );
+      _noteController.text = existing.note ?? '';
+    } else {
+      _type = widget.initialType == TransactionTypeRoute.income
+          ? TransactionType.income
+          : TransactionType.expense;
+      _categoryId = _type == TransactionType.income
+          ? AppCategories.income.first.id
+          : AppCategories.expense.first.id;
+      _date = DateTime.now();
+      _paymentMethod = PaymentMethod.cash;
+    }
   }
 
   @override
@@ -55,10 +78,22 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     final categories = _type == TransactionType.income
         ? AppCategories.income
         : AppCategories.expense;
+    final selectedCategory = categories.cast<CategoryItem?>().firstWhere(
+          (c) => c?.id == _categoryId,
+          orElse: () => categories.first,
+        )!;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Add Transaction'),
+        title: Text(_isEdit ? 'Edit Transaction' : 'Add Transaction'),
+        actions: [
+          if (_isEdit)
+            IconButton(
+              onPressed: _delete,
+              icon: Icon(AppIcons.trash, color: context.outflowColor),
+              tooltip: 'Delete',
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -69,9 +104,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               type: _type,
               onChanged: (t) => setState(() {
                 _type = t;
-                _categoryId = t == TransactionType.income
-                    ? AppCategories.income.first.id
-                    : AppCategories.expense.first.id;
+                final nextCategories = t == TransactionType.income
+                    ? AppCategories.income
+                    : AppCategories.expense;
+                final stillValid =
+                    nextCategories.any((c) => c.id == _categoryId);
+                if (!stillValid) {
+                  _categoryId = nextCategories.first.id;
+                }
               }),
             ),
             const SizedBox(height: 24),
@@ -88,7 +128,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             ),
             TextField(
               controller: _amountController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               textAlign: TextAlign.left,
               style: Theme.of(context).textTheme.displaySmall?.copyWith(
                     color: _type == TransactionType.income
@@ -104,7 +145,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             _ActionTile(
               icon: Icons.category_outlined,
               label: 'Category',
-              value: categories.firstWhere((c) => c.id == _categoryId).name,
+              value: selectedCategory.name,
               onTap: () => _showCategorySheet(categories),
             ),
             const SizedBox(height: 12),
@@ -136,7 +177,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 Expanded(
                   child: _CompactActionTile(
                     icon: Icons.edit_note_outlined,
-                    label: _noteController.text.trim().isEmpty ? 'Add Note' : 'Edit Note',
+                    label: _noteController.text.trim().isEmpty
+                        ? 'Add Note'
+                        : 'Edit Note',
                     onTap: _showNoteSheet,
                   ),
                 ),
@@ -149,7 +192,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         child: AnimatedButton(
-          label: 'Save Transaction',
+          label: _isEdit ? 'Save Changes' : 'Save Transaction',
           isLoading: _isLoading,
           onPressed: _save,
           color: context.inflowColor,
@@ -168,6 +211,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             children: categories.map((cat) {
               return ListTile(
                 title: Text(cat.name),
+                selected: cat.id == _categoryId,
                 onTap: () {
                   setState(() => _categoryId = cat.id);
                   Navigator.pop(sheetContext);
@@ -190,6 +234,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             children: PaymentMethod.values.map((method) {
               return ListTile(
                 title: Text(method.name),
+                selected: method == _paymentMethod,
                 onTap: () {
                   setState(() => _paymentMethod = method);
                   Navigator.pop(sheetContext);
@@ -221,11 +266,15 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 controller: _noteController,
                 decoration: const InputDecoration(labelText: 'Note'),
                 maxLines: 3,
+                autofocus: true,
               ),
               const SizedBox(height: 16),
               AnimatedButton(
                 label: 'Done',
-                onPressed: () => Navigator.pop(sheetContext),
+                onPressed: () {
+                  setState(() {});
+                  Navigator.pop(sheetContext);
+                },
               ),
             ],
           ),
@@ -237,6 +286,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   Future<void> _save() async {
     final amount = double.tryParse(_amountController.text.trim());
     final title = _titleController.text.trim();
+    final note = _noteController.text.trim();
 
     if (amount == null || amount <= 0) {
       await AppDialogManager.error(
@@ -256,27 +306,43 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     }
 
     setState(() => _isLoading = true);
-    final success = await ref.read(transactionControllerProvider.notifier).add(
+    final controller = ref.read(transactionControllerProvider.notifier);
+    final bool success;
+    if (_isEdit) {
+      success = await controller.saveTransaction(
+        widget.existing!.copyWith(
           title: title,
           amount: amount,
           type: _type,
           categoryId: _categoryId,
           date: _date,
-          note: _noteController.text.trim().isEmpty
-              ? null
-              : _noteController.text.trim(),
+          note: note.isEmpty ? null : note,
+          clearNote: note.isEmpty,
           paymentMethod: _paymentMethod,
-        );
+        ),
+      );
+    } else {
+      success = await controller.add(
+        title: title,
+        amount: amount,
+        type: _type,
+        categoryId: _categoryId,
+        date: _date,
+        note: note.isEmpty ? null : note,
+        paymentMethod: _paymentMethod,
+      );
+    }
+    if (!mounted) return;
     setState(() => _isLoading = false);
 
-    if (!mounted) return;
     if (success) {
       await AppDialogManager.success(
         context,
-        title: _type == TransactionType.income
-            ? 'Income Added Successfully'
-            : 'Expense Added Successfully',
-        onConfirm: () => context.pop(),
+        title: _isEdit
+            ? 'Transaction Updated'
+            : _type == TransactionType.income
+                ? 'Income Added Successfully'
+                : 'Expense Added Successfully',
       );
       if (mounted) context.pop();
     } else {
@@ -284,6 +350,37 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         context,
         title: 'Save Failed',
         message: 'Could not save the transaction. Please try again.',
+      );
+    }
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await AppDialogManager.confirm(
+      context,
+      title: 'Delete Transaction?',
+      message: 'This action cannot be undone.',
+      confirmLabel: 'Delete',
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isLoading = true);
+    final ok = await ref
+        .read(transactionControllerProvider.notifier)
+        .delete(widget.existing!.uuid);
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (ok) {
+      await AppDialogManager.success(
+        context,
+        title: 'Transaction Deleted',
+      );
+      if (mounted) context.pop();
+    } else {
+      await AppDialogManager.error(
+        context,
+        title: 'Delete Failed',
+        message: 'Could not delete the transaction. Please try again.',
       );
     }
   }

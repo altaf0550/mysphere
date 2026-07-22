@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
+import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/providers/transaction_provider.dart';
 import 'package:mysphere/features/transactions/presentation/widgets/transaction_tile.dart';
 
@@ -22,13 +24,9 @@ class TransactionsScreen extends ConsumerWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Row(
-                children: [
-                  Text(
-                    'Transactions',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                ],
+              child: Text(
+                'Transactions',
+                style: Theme.of(context).textTheme.headlineMedium,
               ),
             ),
             const SizedBox(height: 12),
@@ -56,7 +54,11 @@ class TransactionsScreen extends ConsumerWidget {
                       final txn = list[index];
                       return TransactionTile(
                         transaction: txn,
-                        onDelete: () => _confirmDelete(context, ref, txn.uuid),
+                        onTap: () => context.push(
+                          '/transactions/edit',
+                          extra: txn,
+                        ),
+                        onDelete: () => _confirmDelete(context, ref, txn),
                       )
                           .animate(delay: (index * 40).ms)
                           .fadeIn(duration: 250.ms);
@@ -71,26 +73,35 @@ class TransactionsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _confirmDelete(
+  Future<bool> _confirmDelete(
     BuildContext context,
     WidgetRef ref,
-    String uuid,
+    Transaction txn,
   ) async {
     final confirmed = await AppDialogManager.confirm(
       context,
       title: 'Delete Transaction?',
-      message: 'This action cannot be undone.',
+      message: '“${txn.title}” will be removed permanently.',
       confirmLabel: 'Delete',
     );
-    if (confirmed == true && context.mounted) {
-      await ref.read(transactionControllerProvider.notifier).delete(uuid);
-      if (context.mounted) {
-        await AppDialogManager.success(
-          context,
-          title: 'Transaction Deleted',
-        );
-      }
+    if (confirmed != true || !context.mounted) return false;
+
+    final ok =
+        await ref.read(transactionControllerProvider.notifier).delete(txn.uuid);
+    if (!context.mounted) return ok;
+    if (ok) {
+      await AppDialogManager.success(
+        context,
+        title: 'Transaction Deleted',
+      );
+    } else {
+      await AppDialogManager.error(
+        context,
+        title: 'Delete Failed',
+        message: 'Could not delete the transaction. Please try again.',
+      );
     }
+    return ok;
   }
 }
 

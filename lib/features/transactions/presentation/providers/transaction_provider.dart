@@ -33,19 +33,28 @@ class TransactionController extends AsyncNotifier<void> {
     String? note,
     PaymentMethod paymentMethod = PaymentMethod.cash,
   }) async {
-    if (amount <= 0) return false;
+    if (amount <= 0 || title.trim().isEmpty) return false;
     final repo = ref.read(transactionRepositoryProvider);
     final txn = Transaction(
       uuid: const Uuid().v4(),
-      title: title,
+      title: title.trim(),
       amount: amount,
       type: type,
       categoryId: categoryId,
       date: date,
-      note: note,
+      note: note?.trim().isEmpty == true ? null : note?.trim(),
       paymentMethod: paymentMethod,
     );
     final result = await repo.add(txn);
+    return result.isRight();
+  }
+
+  Future<bool> saveTransaction(Transaction transaction) async {
+    if (transaction.amount <= 0 || transaction.title.trim().isEmpty) {
+      return false;
+    }
+    final repo = ref.read(transactionRepositoryProvider);
+    final result = await repo.update(transaction);
     return result.isRight();
   }
 

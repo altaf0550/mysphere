@@ -61,7 +61,7 @@ class InvestmentsScreen extends ConsumerWidget {
                     const SizedBox(height: 24),
                     AnimatedButton(
                       label: 'Add Investment',
-                      onPressed: () => _showAddSheet(context, ref),
+                      onPressed: () => _showInvestmentSheet(context, ref),
                     ),
                   ],
                 ),
@@ -91,6 +91,7 @@ class InvestmentsScreen extends ConsumerWidget {
                   final inv = entry.value;
                   return InvestmentCard(
                     investment: inv,
+                    onTap: () => _showInvestmentSheet(context, ref, investment: inv),
                     onUpdateValue: () => _showUpdateSheet(context, ref, inv),
                   ).animate(delay: (entry.key * 40).ms).fadeIn(duration: 250.ms);
                 }),
@@ -100,31 +101,40 @@ class InvestmentsScreen extends ConsumerWidget {
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddSheet(context, ref),
+        onPressed: () => _showInvestmentSheet(context, ref),
         icon: const Icon(AppIcons.add),
         label: const Text('Add Investment'),
       ),
     );
   }
 
-  Future<void> _showAddSheet(BuildContext context, WidgetRef ref) async {
-    final nameController = TextEditingController();
-    final investedController = TextEditingController();
-    final currentController = TextEditingController();
-    var type = InvestmentType.mutualFund;
+  Future<void> _showInvestmentSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    Investment? investment,
+  }) async {
+    final isEdit = investment != null;
+    final nameController =
+        TextEditingController(text: investment?.name ?? '');
+    final investedController = TextEditingController(
+      text: investment != null
+          ? investment.investedAmount.toStringAsFixed(0)
+          : '',
+    );
+    final currentController = TextEditingController(
+      text: investment != null
+          ? investment.currentValue.toStringAsFixed(0)
+          : '',
+    );
+    var type = investment?.type ?? InvestmentType.mutualFund;
 
     await AppDialogManager.showBottomSheet(
       context,
-      title: 'Add Investment',
+      title: isEdit ? 'Edit Investment' : 'Add Investment',
       child: StatefulBuilder(
         builder: (context, setState) {
           return Padding(
-            padding: EdgeInsets.fromLTRB(
-              24,
-              0,
-              24,
-              MediaQuery.of(context).viewInsets.bottom + 24,
-            ),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -140,13 +150,15 @@ class InvestmentsScreen extends ConsumerWidget {
                   selected: {type},
                   onSelectionChanged: (s) => setState(() => type = s.first),
                   style: ButtonStyle(
-                    backgroundColor: WidgetStateProperty.resolveWith((states) {
+                    backgroundColor:
+                        WidgetStateProperty.resolveWith((states) {
                       if (states.contains(WidgetState.selected)) {
                         return context.portfolioColor.withValues(alpha: 0.15);
                       }
                       return null;
                     }),
-                    foregroundColor: WidgetStateProperty.resolveWith((states) {
+                    foregroundColor:
+                        WidgetStateProperty.resolveWith((states) {
                       if (states.contains(WidgetState.selected)) {
                         return context.portfolioColor;
                       }
@@ -184,40 +196,101 @@ class InvestmentsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 20),
                 AnimatedButton(
-                  label: 'Save Investment',
+                  label: isEdit ? 'Save Changes' : 'Save Investment',
                   onPressed: () async {
                     final invested =
                         double.tryParse(investedController.text.trim());
                     final current =
                         double.tryParse(currentController.text.trim());
                     if (invested == null ||
+                        invested <= 0 ||
                         current == null ||
+                        current < 0 ||
                         nameController.text.trim().isEmpty) {
                       await AppDialogManager.error(
                         context,
                         title: 'Invalid Input',
+                        message:
+                            'Enter a valid name, invested amount, and current value.',
                       );
                       return;
                     }
-                    final ok = await ref
-                        .read(investmentControllerProvider.notifier)
-                        .add(
-                          name: nameController.text,
+
+                    final controller =
+                        ref.read(investmentControllerProvider.notifier);
+                    final bool ok;
+                    if (isEdit) {
+                      ok = await controller.saveInvestment(
+                        investment.copyWith(
+                          name: nameController.text.trim(),
                           type: type,
                           investedAmount: invested,
                           currentValue: current,
-                        );
-                    if (context.mounted) {
+                          lastUpdated: DateTime.now(),
+                        ),
+                      );
+                    } else {
+                      ok = await controller.add(
+                        name: nameController.text,
+                        type: type,
+                        investedAmount: invested,
+                        currentValue: current,
+                      );
+                    }
+
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                    if (ok) {
+                      await AppDialogManager.success(
+                        context,
+                        title:
+                            isEdit ? 'Investment Updated' : 'Investment Added',
+                      );
+                    } else {
+                      await AppDialogManager.error(
+                        context,
+                        title: 'Save Failed',
+                      );
+                    }
+                  },
+                ),
+                if (isEdit) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: () async {
+                      final confirmed = await AppDialogManager.confirm(
+                        context,
+                        title: 'Delete Investment?',
+                        message:
+                            '“${investment.name}” will be removed permanently.',
+                        confirmLabel: 'Delete',
+                      );
+                      if (confirmed != true || !context.mounted) return;
+
+                      final ok = await ref
+                          .read(investmentControllerProvider.notifier)
+                          .delete(investment.uuid);
+                      if (!context.mounted) return;
                       Navigator.pop(context);
                       if (ok) {
                         await AppDialogManager.success(
                           context,
-                          title: 'Investment Added',
+                          title: 'Investment Deleted',
+                        );
+                      } else {
+                        await AppDialogManager.error(
+                          context,
+                          title: 'Delete Failed',
                         );
                       }
-                    }
-                  },
-                ),
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: context.outflowColor,
+                      side: BorderSide(color: context.outflowColor),
+                    ),
+                    child: const Text('Delete Investment'),
+                  ),
+                ],
               ],
             ),
           );
@@ -239,17 +312,13 @@ class InvestmentsScreen extends ConsumerWidget {
       context,
       title: 'Update ${investment.name}',
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          0,
-          24,
-          MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: controller,
+              autofocus: true,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
@@ -262,7 +331,7 @@ class InvestmentsScreen extends ConsumerWidget {
               label: 'Update',
               onPressed: () async {
                 final value = double.tryParse(controller.text.trim());
-                if (value == null) {
+                if (value == null || value < 0) {
                   await AppDialogManager.error(
                     context,
                     title: 'Invalid Value',
@@ -272,14 +341,18 @@ class InvestmentsScreen extends ConsumerWidget {
                 final ok = await ref
                     .read(investmentControllerProvider.notifier)
                     .updateValue(investment, value);
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  if (ok) {
-                    await AppDialogManager.success(
-                      context,
-                      title: 'Value Updated',
-                    );
-                  }
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                if (ok) {
+                  await AppDialogManager.success(
+                    context,
+                    title: 'Value Updated',
+                  );
+                } else {
+                  await AppDialogManager.error(
+                    context,
+                    title: 'Update Failed',
+                  );
                 }
               },
             ),

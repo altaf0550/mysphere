@@ -46,26 +46,41 @@ class LendRecord {
   }
 
   LendRecord copyWith({
+    String? personName,
+    double? totalAmount,
     double? paidAmount,
+    LendDirection? direction,
     LendStatus? status,
+    LendRecordKind? kind,
+    String? itemName,
+    double? monthlyEmiAmount,
+    int? totalInstallments,
     int? paidInstallments,
+    DateTime? date,
     String? note,
+    bool clearItemName = false,
+    bool clearNote = false,
+    bool clearMonthlyEmi = false,
+    bool clearTotalInstallments = false,
   }) {
     return LendRecord(
       id: id,
       uuid: uuid,
-      personName: personName,
-      totalAmount: totalAmount,
+      personName: personName ?? this.personName,
+      totalAmount: totalAmount ?? this.totalAmount,
       paidAmount: paidAmount ?? this.paidAmount,
-      direction: direction,
+      direction: direction ?? this.direction,
       status: status ?? this.status,
-      kind: kind,
-      itemName: itemName,
-      monthlyEmiAmount: monthlyEmiAmount,
-      totalInstallments: totalInstallments,
+      kind: kind ?? this.kind,
+      itemName: clearItemName ? null : (itemName ?? this.itemName),
+      monthlyEmiAmount:
+          clearMonthlyEmi ? null : (monthlyEmiAmount ?? this.monthlyEmiAmount),
+      totalInstallments: clearTotalInstallments
+          ? null
+          : (totalInstallments ?? this.totalInstallments),
       paidInstallments: paidInstallments ?? this.paidInstallments,
-      date: date,
-      note: note ?? this.note,
+      date: date ?? this.date,
+      note: clearNote ? null : (note ?? this.note),
     );
   }
 }

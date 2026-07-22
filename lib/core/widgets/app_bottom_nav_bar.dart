@@ -10,7 +10,7 @@ import 'package:mysphere/core/constants/app_icons.dart';
 class FabAboveBottomNavLocation extends FloatingActionButtonLocation {
   const FabAboveBottomNavLocation();
 
-  static const _navBarHeight = 64.0;
+  static const _navBarHeight = 62.0;
   static const _gap = 12.0;
   static const _horizontalMargin = 22.0;
   static const _bottomPadding = 22.0;
@@ -54,8 +54,8 @@ class AppBottomNavBar extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: Container(
-          height: 64,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          height: 62,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
             color: context.surfaceColor.withValues(alpha: 0.92),
             borderRadius: BorderRadius.circular(28),
@@ -166,6 +166,7 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = context.inflowColor;
+    final color = selected ? accent : context.textSecondary;
 
     return Material(
       color: Colors.transparent,
@@ -178,35 +179,32 @@ class _NavItem extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(horizontal: 2),
+          margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
           decoration: BoxDecoration(
             color: selected ? accent.withValues(alpha: 0.12) : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
           ),
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
+          child: MediaQuery.withNoTextScaling(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    destination.icon,
-                    size: 22,
-                    color: selected ? accent : context.textSecondary,
-                  ),
+                  Icon(destination.icon, size: 20, color: color),
                   const SizedBox(height: 2),
                   Text(
                     destination.label,
                     maxLines: 1,
+                    softWrap: false,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: selected ? accent : context.textSecondary,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                          fontSize: 10,
-                          height: 1.0,
-                        ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 10,
+                      height: 1,
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
                   ),
                 ],
               ),

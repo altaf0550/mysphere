@@ -100,18 +100,15 @@ class LendController extends AsyncNotifier<void> {
   Future<bool> recordPayment(LendRecord record, double amount) async {
     if (amount <= 0) return false;
     final paid = (record.paidAmount + amount).clamp(0.0, record.totalAmount);
-    final status = paid >= record.totalAmount
-        ? LendStatus.settled
-        : paid > 0
-            ? LendStatus.partial
-            : LendStatus.pending;
+    final status = _statusFor(paid, record.totalAmount);
 
     var paidInstallments = record.paidInstallments;
     if (record.isEmi &&
         record.monthlyEmiAmount != null &&
         record.monthlyEmiAmount! > 0) {
-      final newInstallments =
-          (paid / record.monthlyEmiAmount!).floor().clamp(0, record.totalInstallments ?? 999);
+      final newInstallments = (paid / record.monthlyEmiAmount!)
+          .floor()
+          .clamp(0, record.totalInstallments ?? 999);
       paidInstallments = newInstallments;
     }
 
@@ -122,6 +119,30 @@ class LendController extends AsyncNotifier<void> {
     );
     final result = await ref.read(lendRepositoryProvider).update(updated);
     return result.isRight();
+  }
+
+  Future<bool> saveRecord(LendRecord record) async {
+    if (record.totalAmount <= 0 || record.personName.trim().isEmpty) {
+      return false;
+    }
+    final paid = record.paidAmount.clamp(0.0, record.totalAmount);
+    final updated = record.copyWith(
+      personName: record.personName.trim(),
+      paidAmount: paid,
+      status: _statusFor(paid, record.totalAmount),
+      itemName: record.itemName?.trim(),
+      note: record.note?.trim(),
+      clearItemName: record.itemName == null || record.itemName!.trim().isEmpty,
+      clearNote: record.note == null || record.note!.trim().isEmpty,
+    );
+    final result = await ref.read(lendRepositoryProvider).update(updated);
+    return result.isRight();
+  }
+
+  LendStatus _statusFor(double paid, double total) {
+    if (paid >= total) return LendStatus.settled;
+    if (paid > 0) return LendStatus.partial;
+    return LendStatus.pending;
   }
 
   Future<bool> delete(String uuid) async {
@@ -160,6 +181,20 @@ class InvestmentController extends AsyncNotifier<void> {
     if (currentValue < 0) return false;
     final updated = investment.copyWith(
       currentValue: currentValue,
+      lastUpdated: DateTime.now(),
+    );
+    final result =
+        await ref.read(investmentRepositoryProvider).update(updated);
+    return result.isRight();
+  }
+
+  Future<bool> saveInvestment(Investment investment) async {
+    if (investment.name.trim().isEmpty || investment.investedAmount <= 0) {
+      return false;
+    }
+    if (investment.currentValue < 0) return false;
+    final updated = investment.copyWith(
+      name: investment.name.trim(),
       lastUpdated: DateTime.now(),
     );
     final result =

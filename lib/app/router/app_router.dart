@@ -8,6 +8,7 @@ import 'package:mysphere/features/investments/presentation/screens/investments_s
 import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
 import 'package:mysphere/features/goals/presentation/screens/sinking_funds_screen.dart';
 import 'package:mysphere/features/settings/presentation/screens/settings_screen.dart';
+import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/screens/add_transaction_screen.dart';
 import 'package:mysphere/features/transactions/presentation/screens/transactions_screen.dart';
 
@@ -86,6 +87,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               initialType: type == 'income'
                   ? TransactionTypeRoute.income
                   : TransactionTypeRoute.expense,
+            ),
+            transitionsBuilder: (context, animation, secondary, child) {
+              return SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 1),
+                  end: Offset.zero,
+                ).animate(CurvedAnimation(
+                  parent: animation,
+                  curve: Curves.easeOutCubic,
+                )),
+                child: child,
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/transactions/edit',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) {
+          final existing = state.extra;
+          return CustomTransitionPage(
+            child: AddTransactionScreen(
+              existing: existing is Transaction ? existing : null,
             ),
             transitionsBuilder: (context, animation, secondary, child) {
               return SlideTransition(

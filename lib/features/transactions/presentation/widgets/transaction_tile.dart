@@ -9,11 +9,13 @@ class TransactionTile extends StatelessWidget {
   const TransactionTile({
     super.key,
     required this.transaction,
+    this.onTap,
     this.onDelete,
   });
 
   final Transaction transaction;
-  final VoidCallback? onDelete;
+  final VoidCallback? onTap;
+  final Future<bool> Function()? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +25,12 @@ class TransactionTile extends StatelessWidget {
 
     return Dismissible(
       key: Key(transaction.uuid),
-      direction: DismissDirection.endToStart,
+      direction: onDelete == null
+          ? DismissDirection.none
+          : DismissDirection.endToStart,
+      confirmDismiss: onDelete == null
+          ? null
+          : (_) async => await onDelete!() == true,
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
@@ -34,60 +41,66 @@ class TransactionTile extends StatelessWidget {
         ),
         child: const Icon(AppIcons.trash, color: Colors.white),
       ),
-      onDismissed: (_) => onDelete?.call(),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: context.surfaceColor,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: context.borderColor),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: Color(cat?.colorHex ?? 0xFF64748B)
-                    .withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                isIncome ? AppIcons.arrowDownLeft : AppIcons.arrowUpRight,
-                color: color,
-                size: 20,
-              ),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: context.surfaceColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: context.borderColor),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    transaction.title,
-                    style: Theme.of(context).textTheme.titleSmall,
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Color(cat?.colorHex ?? 0xFF64748B)
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  Text(
-                    '${cat?.name ?? 'Other'} · ${AppDateUtils.dayMonth(transaction.date)}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              CurrencyFormatter.formatSigned(
-                transaction.amount,
-                isIncome: isIncome,
-              ),
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  child: Icon(
+                    isIncome ? AppIcons.arrowDownLeft : AppIcons.arrowUpRight,
                     color: color,
-                    fontWeight: FontWeight.w600,
+                    size: 20,
                   ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        transaction.title,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      Text(
+                        '${cat?.name ?? 'Other'} · ${AppDateUtils.dayMonth(transaction.date)}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: context.textSecondary,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  CurrencyFormatter.formatSigned(
+                    transaction.amount,
+                    isIncome: isIncome,
+                  ),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
