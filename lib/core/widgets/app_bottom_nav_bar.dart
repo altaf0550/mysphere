@@ -10,10 +10,10 @@ import 'package:mysphere/core/constants/app_icons.dart';
 class FabAboveBottomNavLocation extends FloatingActionButtonLocation {
   const FabAboveBottomNavLocation();
 
-  static const _navBarHeight = 58.0;
+  static const _navBarHeight = 64.0;
   static const _gap = 12.0;
-  static const _horizontalMargin = 20.0;
-  static const _bottomPadding = 12.0;
+  static const _horizontalMargin = 22.0;
+  static const _bottomPadding = 22.0;
 
   @override
   Offset getOffset(ScaffoldPrelayoutGeometry geometry) {
@@ -54,8 +54,8 @@ class AppBottomNavBar extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: Container(
-          height: 58,
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           decoration: BoxDecoration(
             color: context.surfaceColor.withValues(alpha: 0.92),
             borderRadius: BorderRadius.circular(28),
@@ -174,38 +174,43 @@ class _NavItem extends StatelessWidget {
           HapticFeedback.selectionClick();
           onTap();
         },
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          margin: const EdgeInsets.symmetric(horizontal: 2),
           decoration: BoxDecoration(
             color: selected ? accent.withValues(alpha: 0.12) : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                destination.icon,
-                size: 20,
-                color: selected ? accent : context.textSecondary,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    destination.icon,
+                    size: 22,
+                    color: selected ? accent : context.textSecondary,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    destination.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: selected ? accent : context.textSecondary,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          fontSize: 10,
+                          height: 1.0,
+                        ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 2),
-              Text(
-                destination.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: selected ? accent : context.textSecondary,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      fontSize: 10,
-                      height: 1.1,
-                    ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

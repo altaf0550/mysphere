@@ -111,12 +111,7 @@ class SinkingFundsScreen extends ConsumerWidget {
       child: StatefulBuilder(
         builder: (context, setState) {
           return Padding(
-            padding: EdgeInsets.fromLTRB(
-              24,
-              0,
-              24,
-              MediaQuery.of(context).viewInsets.bottom + 24,
-            ),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -285,12 +280,7 @@ class SinkingFundsScreen extends ConsumerWidget {
       context,
       title: 'Add Savings',
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          0,
-          24,
-          MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -303,6 +293,7 @@ class SinkingFundsScreen extends ConsumerWidget {
             const SizedBox(height: 16),
             TextField(
               controller: amountController,
+              autofocus: true,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
