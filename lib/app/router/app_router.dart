@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/core/widgets/app_bottom_nav_bar.dart';
 import 'package:mysphere/features/analytics/presentation/screens/analytics_screen.dart';
+import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
+import 'package:mysphere/features/auth/presentation/screens/login_screen.dart';
 import 'package:mysphere/features/home/presentation/screens/home_screen.dart';
 import 'package:mysphere/features/investments/presentation/screens/investments_screen.dart';
 import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
 import 'package:mysphere/features/goals/presentation/screens/sinking_funds_screen.dart';
+import 'package:mysphere/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:mysphere/features/profile/presentation/screens/profile_screen.dart';
 import 'package:mysphere/features/settings/presentation/screens/settings_screen.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
@@ -19,14 +22,31 @@ final _shellNavigatorTransactionsKey =
     GlobalKey<NavigatorState>(debugLabel: 'transactions');
 final _shellNavigatorAnalyticsKey =
     GlobalKey<NavigatorState>(debugLabel: 'analytics');
-final _shellNavigatorSettingsKey =
-    GlobalKey<NavigatorState>(debugLabel: 'settings');
+final _shellNavigatorProfileKey =
+    GlobalKey<NavigatorState>(debugLabel: 'profile');
 
 final appRouterProvider = Provider<GoRouter>((ref) {
+  final authAsync = ref.watch(authStateProvider);
+
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/home',
+    redirect: (context, state) {
+      final loggingIn = state.matchedLocation == '/login';
+      final user = authAsync.asData?.value;
+      final loading = authAsync.isLoading;
+
+      if (loading) return null;
+      if (user == null && !loggingIn) return '/login';
+      if (user != null && loggingIn) return '/home';
+      return null;
+    },
     routes: [
+      GoRoute(
+        path: '/login',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const LoginScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return _AppShell(navigationShell: navigationShell);
@@ -66,17 +86,55 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
-            navigatorKey: _shellNavigatorSettingsKey,
+            navigatorKey: _shellNavigatorProfileKey,
             routes: [
               GoRoute(
-                path: '/settings',
+                path: '/profile',
                 pageBuilder: (context, state) => const NoTransitionPage(
-                  child: SettingsScreen(),
+                  child: ProfileScreen(),
                 ),
               ),
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/profile/edit',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CustomTransitionPage(
+          child: const EditProfileScreen(),
+          transitionsBuilder: (context, animation, secondary, child) {
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(1, 0),
+                end: Offset.zero,
+              ).animate(CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              )),
+              child: child,
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: '/settings',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CustomTransitionPage(
+          child: const SettingsScreen(),
+          transitionsBuilder: (context, animation, secondary, child) {
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(1, 0),
+                end: Offset.zero,
+              ).animate(CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              )),
+              child: child,
+            );
+          },
+        ),
       ),
       GoRoute(
         path: '/transactions/add',
@@ -152,25 +210,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) => CustomTransitionPage(
           child: const InvestmentsScreen(),
-          transitionsBuilder: (context, animation, secondary, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(1, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            );
-          },
-        ),
-      ),
-      GoRoute(
-        path: '/profile',
-        parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) => CustomTransitionPage(
-          child: const ProfileScreen(),
           transitionsBuilder: (context, animation, secondary, child) {
             return SlideTransition(
               position: Tween<Offset>(

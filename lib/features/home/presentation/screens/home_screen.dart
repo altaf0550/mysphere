@@ -100,7 +100,7 @@ class _Header extends StatelessWidget {
     return Row(
       children: [
         GestureDetector(
-          onTap: () => context.push('/profile'),
+          onTap: () => context.go('/profile'),
           child: ProfileAvatar(profile: profile, size: 48),
         ),
         const SizedBox(width: 14),

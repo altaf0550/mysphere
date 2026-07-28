@@ -44,7 +44,7 @@ class AppBottomNavBar extends StatelessWidget {
     _NavDestination(icon: AppIcons.dashboard, label: 'Home'),
     _NavDestination(icon: AppIcons.transactions, label: 'Records'),
     _NavDestination(icon: AppIcons.analytics, label: 'Analytics'),
-    _NavDestination(icon: AppIcons.settings, label: 'Settings'),
+    _NavDestination(icon: AppIcons.user, label: 'Profile'),
   ];
 
   @override

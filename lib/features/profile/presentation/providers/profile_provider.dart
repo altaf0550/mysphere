@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mysphere/features/profile/data/storage_service.dart';
 import 'package:mysphere/features/profile/domain/entities/user_profile.dart';
 import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
 import 'package:path_provider/path_provider.dart';
@@ -16,13 +18,26 @@ class ProfileNotifier extends Notifier<UserProfile> {
   UserProfile build() {
     final prefs = ref.watch(sharedPreferencesProvider);
     final raw = prefs.getString(_profileKey);
-    if (raw == null || raw.isEmpty) return UserProfile.empty();
-    try {
-      final map = jsonDecode(raw) as Map<String, dynamic>;
-      return UserProfile.fromJson(map);
-    } catch (_) {
-      return UserProfile.empty();
+    UserProfile local = UserProfile.empty();
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        local = UserProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      } catch (_) {}
     }
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return local;
+
+    return local.copyWith(
+      displayName: local.displayName.isNotEmpty
+          ? local.displayName
+          : (user.displayName ?? ''),
+      email: local.email ?? user.email,
+      avatarUrl: local.avatarUrl ?? user.photoURL,
+      createdAt: local.isSetup
+          ? local.createdAt
+          : (user.metadata.creationTime ?? DateTime.now()),
+    );
   }
 
   Future<bool> save({
@@ -45,7 +60,24 @@ class ProfileNotifier extends Notifier<UserProfile> {
       createdAt: state.isSetup ? state.createdAt : DateTime.now(),
     );
 
-    return _persist(updated);
+    final ok = await _persist(updated);
+    if (!ok) return false;
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      try {
+        await ref.read(storageServiceProvider).syncProfile(
+              uid: uid,
+              displayName: updated.displayName,
+              email: updated.email,
+              phone: updated.phone,
+              bio: updated.bio,
+            );
+      } catch (_) {
+        // Local save succeeded; cloud sync can retry later.
+      }
+    }
+    return true;
   }
 
   Future<bool> setAvatar(String sourcePath) async {
@@ -53,7 +85,22 @@ class ProfileNotifier extends Notifier<UserProfile> {
       final dir = await getApplicationDocumentsDirectory();
       final dest = File('${dir.path}/profile_avatar.jpg');
       await File(sourcePath).copy(dest.path);
-      return _persist(state.copyWith(avatarPath: dest.path));
+
+      String? remoteUrl;
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid != null) {
+        remoteUrl = await ref.read(storageServiceProvider).uploadAvatar(
+              uid: uid,
+              localPath: dest.path,
+            );
+      }
+
+      return _persist(
+        state.copyWith(
+          avatarPath: dest.path,
+          avatarUrl: remoteUrl,
+        ),
+      );
     } catch (_) {
       return false;
     }
@@ -67,6 +114,14 @@ class ProfileNotifier extends Notifier<UserProfile> {
         if (await file.exists()) await file.delete();
       } catch (_) {}
     }
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      try {
+        await ref.read(storageServiceProvider).deleteAvatar(uid);
+      } catch (_) {}
+    }
+
     return _persist(state.copyWith(clearAvatar: true));
   }
 

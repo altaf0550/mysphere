@@ -67,7 +67,10 @@ class _AvatarContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasImage = profile.hasAvatar && File(profile.avatarPath!).existsSync();
+    final url = profile.avatarUrl?.trim();
+    final path = profile.avatarPath;
+    final hasLocal = path != null && File(path).existsSync();
+    final hasRemote = url != null && url.isNotEmpty;
 
     return Container(
       width: size,
@@ -91,18 +94,31 @@ class _AvatarContent extends StatelessWidget {
         ],
       ),
       child: ClipOval(
-        child: hasImage
-            ? Image.file(
-                File(profile.avatarPath!),
+        child: hasRemote
+            ? Image.network(
+                url,
                 fit: BoxFit.cover,
                 width: size,
                 height: size,
-                errorBuilder: (context, error, stackTrace) => _Initials(
-                  initials: profile.initials,
-                  size: size,
-                ),
+                errorBuilder: (_, error, stackTrace) => hasLocal
+                    ? Image.file(
+                        File(path),
+                        fit: BoxFit.cover,
+                        width: size,
+                        height: size,
+                      )
+                    : _Initials(initials: profile.initials, size: size),
               )
-            : _Initials(initials: profile.initials, size: size),
+            : hasLocal
+                ? Image.file(
+                    File(path),
+                    fit: BoxFit.cover,
+                    width: size,
+                    height: size,
+                    errorBuilder: (_, error, stackTrace) =>
+                        _Initials(initials: profile.initials, size: size),
+                  )
+                : _Initials(initials: profile.initials, size: size),
       ),
     );
   }

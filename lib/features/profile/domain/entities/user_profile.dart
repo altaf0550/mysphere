@@ -5,6 +5,7 @@ class UserProfile {
     this.phone,
     this.bio,
     this.avatarPath,
+    this.avatarUrl,
     required this.createdAt,
   });
 
@@ -13,10 +14,13 @@ class UserProfile {
   final String? phone;
   final String? bio;
   final String? avatarPath;
+  final String? avatarUrl;
   final DateTime createdAt;
 
-  bool get hasAvatar =>
-      avatarPath != null && avatarPath!.trim().isNotEmpty;
+  bool get hasAvatar {
+    if (avatarUrl != null && avatarUrl!.trim().isNotEmpty) return true;
+    return avatarPath != null && avatarPath!.trim().isNotEmpty;
+  }
 
   bool get isSetup => displayName.trim().isNotEmpty;
 
@@ -46,6 +50,7 @@ class UserProfile {
     String? phone,
     String? bio,
     String? avatarPath,
+    String? avatarUrl,
     DateTime? createdAt,
     bool clearEmail = false,
     bool clearPhone = false,
@@ -58,6 +63,7 @@ class UserProfile {
       phone: clearPhone ? null : (phone ?? this.phone),
       bio: clearBio ? null : (bio ?? this.bio),
       avatarPath: clearAvatar ? null : (avatarPath ?? this.avatarPath),
+      avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -68,6 +74,7 @@ class UserProfile {
         'phone': phone,
         'bio': bio,
         'avatarPath': avatarPath,
+        'avatarUrl': avatarUrl,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -78,6 +85,7 @@ class UserProfile {
       phone: json['phone'] as String?,
       bio: json['bio'] as String?,
       avatarPath: json['avatarPath'] as String?,
+      avatarUrl: json['avatarUrl'] as String?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
     );

@@ -4,12 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
-import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
-import 'package:mysphere/features/goals/presentation/providers/sinking_fund_provider.dart';
-import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
-import 'package:mysphere/features/profile/presentation/providers/profile_provider.dart';
-import 'package:mysphere/features/profile/presentation/widgets/profile_summary_card.dart';
 import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -19,32 +14,38 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final fontFamily = ref.watch(fontFamilyProvider);
-    final lends = ref.watch(lendRecordsProvider);
-    final funds = ref.watch(sinkingFundsProvider);
-    final portfolio = ref.watch(portfolioSummaryProvider);
-    final profile = ref.watch(profileProvider);
+    final canPop = GoRouter.of(context).canPop();
 
     return Scaffold(
+      appBar: canPop
+          ? AppBar(
+              title: const Text('Settings'),
+              leading: IconButton(
+                onPressed: () => context.pop(),
+                icon: const Icon(AppIcons.close),
+              ),
+            )
+          : null,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+          padding: EdgeInsets.fromLTRB(20, canPop ? 8 : 16, 20, 100),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Settings',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Customize the app and manage your finance tools.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.textSecondary,
-                    ),
-              ),
-              const SizedBox(height: 24),
-              ProfileSummaryCard(profile: profile),
-              const SizedBox(height: 24),
+              if (!canPop) ...[
+                Text(
+                  'Settings',
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Customize appearance and typography.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: context.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: 24),
+              ],
               _SectionTitle(title: 'Appearance'),
               CustomCard(
                 radius: 24,
@@ -74,7 +75,8 @@ class SettingsScreen extends ConsumerWidget {
                             icon: Icon(
                               AppIcons.monitor,
                               size: 18,
-                              color: _themeModeAccent(context, ThemeMode.system),
+                              color:
+                                  _themeModeAccent(context, ThemeMode.system),
                             ),
                             label: const Text('System'),
                           ),
@@ -98,22 +100,24 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                         ],
                         selected: {themeMode},
-                        onSelectionChanged: (s) =>
-                            ref.read(themeModeProvider.notifier).setMode(s.first),
+                        onSelectionChanged: (s) => ref
+                            .read(themeModeProvider.notifier)
+                            .setMode(s.first),
                         style: ButtonStyle(
                           padding: const WidgetStatePropertyAll(
                             EdgeInsets.symmetric(vertical: 14),
                           ),
-                          backgroundColor: WidgetStateProperty.resolveWith((states) {
+                          backgroundColor:
+                              WidgetStateProperty.resolveWith((states) {
                             if (states.contains(WidgetState.selected)) {
-                              return _themeModeAccent(
-                                context,
-                                themeMode,
-                              ).withValues(alpha: context.isDark ? 0.22 : 0.14);
+                              return _themeModeAccent(context, themeMode)
+                                  .withValues(
+                                      alpha: context.isDark ? 0.22 : 0.14);
                             }
                             return context.surfaceColor;
                           }),
-                          foregroundColor: WidgetStateProperty.resolveWith((states) {
+                          foregroundColor:
+                              WidgetStateProperty.resolveWith((states) {
                             if (states.contains(WidgetState.selected)) {
                               return _themeModeAccent(context, themeMode);
                             }
@@ -122,20 +126,11 @@ class SettingsScreen extends ConsumerWidget {
                           side: WidgetStateProperty.resolveWith((states) {
                             if (states.contains(WidgetState.selected)) {
                               return BorderSide(
-                                color: _themeModeAccent(
-                                  context,
-                                  themeMode,
-                                ).withValues(alpha: 0.35),
+                                color: _themeModeAccent(context, themeMode)
+                                    .withValues(alpha: 0.55),
                               );
                             }
                             return BorderSide(color: context.borderColor);
-                          }),
-                          textStyle: WidgetStateProperty.resolveWith((states) {
-                            return Theme.of(context).textTheme.labelLarge?.copyWith(
-                                  fontWeight: states.contains(WidgetState.selected)
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                );
                           }),
                         ),
                       ),
@@ -143,34 +138,17 @@ class SettingsScreen extends ConsumerWidget {
                     const SizedBox(height: 16),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: context.backgroundColor,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: _themeModeAccent(
-                            context,
-                            themeMode,
-                          ).withValues(alpha: 0.16),
-                        ),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: _themeModeAccent(
-                                context,
-                                themeMode,
-                              ).withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              _themeModeIcon(themeMode),
-                              color: _themeModeAccent(context, themeMode),
-                              size: 18,
-                            ),
+                          Icon(
+                            _themeModeIcon(themeMode),
+                            color: _themeModeAccent(context, themeMode),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -208,120 +186,51 @@ class SettingsScreen extends ConsumerWidget {
                 child: Column(
                   children: [
                     ...AppConstants.supportedFonts.map((font) {
-                      final selected = font == fontFamily;
-                      return InkWell(
-                        onTap: () => ref.read(fontFamilyProvider.notifier).setFont(font),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            children: [
-                              Icon(
-                                selected ? Icons.radio_button_checked : Icons.radio_button_off,
-                                color: selected ? context.inflowColor : context.textSecondary,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 12),
-                              Text(font),
-                            ],
+                      final selected = fontFamily == font;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          font,
+                          style: TextStyle(
+                            fontFamily: font,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
                           ),
                         ),
+                        trailing: selected
+                            ? Icon(AppIcons.checkCircle,
+                                color: context.portfolioColor)
+                            : null,
+                        onTap: () => ref
+                            .read(fontFamilyProvider.notifier)
+                            .setFont(font),
                       );
                     }),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: context.backgroundColor,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         children: [
-                          Text('Preview Text', style: Theme.of(context).textTheme.titleMedium),
+                          Text(
+                            'Preview Text',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
                           const SizedBox(height: 8),
                           Text(
                             'The quick brown fox jumps over the lazy dog. 0123456789',
                             textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: context.textSecondary,
-                                ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: context.textSecondary),
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              _SectionTitle(title: 'Finance Tools'),
-              CustomCard(
-                radius: 24,
-                child: Column(
-                  children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(AppIcons.lend, color: context.inflowColor),
-                      title: const Text('Split & Lend Tracker'),
-                      subtitle: lends.maybeWhen(
-                        data: (records) => Text(
-                          records.isEmpty ? 'Cash, EMI & card purchases' : '${records.length} active records',
-                        ),
-                        orElse: () => const Text('Cash, EMI & card purchases'),
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push('/lend'),
-                    ),
-                    const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(AppIcons.portfolio, color: context.portfolioColor),
-                      title: const Text('Investment Portfolio'),
-                      subtitle: portfolio.maybeWhen(
-                        data: (s) => Text(
-                          s.investments.isEmpty
-                              ? 'Mutual funds, stocks & chit funds'
-                              : CurrencyFormatter.format(s.totalValue),
-                        ),
-                        orElse: () => const Text('Mutual funds, stocks & chit funds'),
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push('/investments'),
-                    ),
-                    const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(AppIcons.piggyBank, color: context.portfolioColor),
-                      title: const Text('Sinking Funds'),
-                      subtitle: funds.maybeWhen(
-                        data: (items) => Text(
-                          items.isEmpty ? 'Create long-term reserves' : '${items.length} active funds',
-                        ),
-                        orElse: () => const Text('Create long-term reserves'),
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push('/sinking-funds'),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              _SectionTitle(title: 'Data'),
-              CustomCard(
-                radius: 24,
-                child: Column(
-                  children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(AppIcons.settings, color: context.inflowColor),
-                      title: const Text('Theme Mode'),
-                      subtitle: Text(themeMode.name),
-                    ),
-                    const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(AppIcons.wallet, color: context.portfolioColor),
-                      title: const Text('Font Family'),
-                      subtitle: Text(fontFamily),
                     ),
                   ],
                 ),
