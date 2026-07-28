@@ -25,6 +25,11 @@ abstract final class AppIcons {
   static const sun = Icons.light_mode_outlined;
   static const moon = Icons.dark_mode_outlined;
   static const userPlus = Icons.person_add_outlined;
+  static const user = Icons.person_outline;
+  static const camera = Icons.camera_alt_outlined;
+  static const chevronRight = Icons.chevron_right;
+  static const mail = Icons.mail_outline;
+  static const phone = Icons.phone_outlined;
   static const piggyBank = Icons.savings_outlined;
   static const target = Icons.flag_outlined;
   static const coins = Icons.monetization_on_outlined;

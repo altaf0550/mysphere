@@ -8,6 +8,8 @@ import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/goals/presentation/providers/sinking_fund_provider.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
+import 'package:mysphere/features/profile/presentation/providers/profile_provider.dart';
+import 'package:mysphere/features/profile/presentation/widgets/profile_summary_card.dart';
 import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -20,6 +22,7 @@ class SettingsScreen extends ConsumerWidget {
     final lends = ref.watch(lendRecordsProvider);
     final funds = ref.watch(sinkingFundsProvider);
     final portfolio = ref.watch(portfolioSummaryProvider);
+    final profile = ref.watch(profileProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -39,6 +42,8 @@ class SettingsScreen extends ConsumerWidget {
                       color: context.textSecondary,
                     ),
               ),
+              const SizedBox(height: 24),
+              ProfileSummaryCard(profile: profile),
               const SizedBox(height: 24),
               _SectionTitle(title: 'Appearance'),
               CustomCard(

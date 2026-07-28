@@ -10,6 +10,9 @@ import 'package:mysphere/features/home/presentation/widgets/expense_donut_chart.
 import 'package:mysphere/features/home/presentation/widgets/goals_preview.dart';
 import 'package:mysphere/features/home/presentation/widgets/quick_access_section.dart';
 import 'package:mysphere/features/home/presentation/widgets/recent_transactions_list.dart';
+import 'package:mysphere/features/profile/domain/entities/user_profile.dart';
+import 'package:mysphere/features/profile/presentation/providers/profile_provider.dart';
+import 'package:mysphere/features/profile/presentation/widgets/profile_avatar.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -18,6 +21,7 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboard = ref.watch(dashboardProvider);
     final month = ref.watch(selectedMonthProvider);
+    final profile = ref.watch(profileProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -32,7 +36,7 @@ class HomeScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _Header(month: month, ref: ref),
+                      _Header(month: month, ref: ref, profile: profile),
                       const SizedBox(height: 20),
                       BalanceCard(summary: summary),
                       const SizedBox(height: 20),
@@ -55,7 +59,7 @@ class HomeScreen extends ConsumerWidget {
                             onPressed: () => context.go('/transactions'),
                             child: const Text('View All'),
                           ),
-                        ], 
+                        ],
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -77,21 +81,35 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.month, required this.ref});
+  const _Header({
+    required this.month,
+    required this.ref,
+    required this.profile,
+  });
 
   final DateTime month;
   final WidgetRef ref;
+  final UserProfile profile;
 
   @override
   Widget build(BuildContext context) {
+    final title = profile.isSetup
+        ? '${_greeting()}, ${profile.firstName}'
+        : 'Dashboard';
+
     return Row(
       children: [
+        GestureDetector(
+          onTap: () => context.push('/profile'),
+          child: ProfileAvatar(profile: profile, size: 48),
+        ),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Dashboard',
+                title,
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 4),
@@ -114,6 +132,13 @@ class _Header extends StatelessWidget {
         ),
       ],
     ).animate().fadeIn(duration: 300.ms).slideY(begin: -0.1);
+  }
+
+  String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
   }
 
   String _monthLabel(DateTime date) {
