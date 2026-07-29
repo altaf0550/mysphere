@@ -8,6 +8,7 @@ import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -73,21 +74,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             children: [
               Center(
                 child: Container(
-                  width: 72,
-                  height: 72,
+                  width: 80,
+                  height: 80,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: context.surfaceColor,
-                    border: Border.all(color: context.borderColor),
-                    boxShadow: [context.cardShadow],
-                  ),
-                  child: ClipOval(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Image.asset(
-                        'assets/images/app_icon_no_bg.png',
-                        fit: BoxFit.contain,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
                       ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Image.asset(
+                      Theme.of(context).brightness == Brightness.dark
+                          ? 'assets/images/splash_logo_dark.png'
+                          : 'assets/images/app_icon_no_bg.png',
+                      width: 80,
+                      height: 80,
+                      fit: BoxFit.cover,
                     ),
                   ),
                 ),
@@ -205,12 +212,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    ClipOval(
-                      child: Image.asset(
-                        'assets/images/google_logo.png',
-                        width: 24,
-                        height: 24,
-                      ),
+                    SvgPicture.asset(
+                      'assets/images/google_logo.svg',
+                      width: 22,
+                      height: 22,
                     ),
                     const SizedBox(width: 12),
                     const Text('Continue with Google'),
