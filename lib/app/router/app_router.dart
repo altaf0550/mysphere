@@ -5,6 +5,7 @@ import 'package:mysphere/core/widgets/app_bottom_nav_bar.dart';
 import 'package:mysphere/features/analytics/presentation/screens/analytics_screen.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mysphere/features/auth/presentation/screens/login_screen.dart';
+import 'package:mysphere/features/auth/presentation/screens/onboarding_screen.dart';
 import 'package:mysphere/features/home/presentation/screens/home_screen.dart';
 import 'package:mysphere/features/investments/presentation/screens/investments_screen.dart';
 import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
@@ -37,8 +38,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final loading = authAsync.isLoading;
 
       if (loading) return null;
+      final onboarding = state.matchedLocation == '/onboarding';
+      final needsOnboard = ref.read(needsOnboardingProvider);
+
       if (user == null && !loggingIn) return '/login';
-      if (user != null && loggingIn) return '/home';
+      if (user != null && loggingIn && !needsOnboard) return '/home';
+      if (user != null && needsOnboard && !onboarding) return '/onboarding';
       return null;
     },
     routes: [
@@ -46,6 +51,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/login',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const OnboardingScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

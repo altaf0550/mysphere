@@ -186,10 +186,12 @@ class ProfileScreen extends ConsumerWidget {
                     const Divider(),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(AppIcons.trash, color: context.outflowColor),
+                      leading: Icon(Icons.logout,
+                          color: Theme.of(context).colorScheme.error),
                       title: Text(
                         'Sign Out',
-                        style: TextStyle(color: context.outflowColor),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error),
                       ),
                       onTap: () async {
                         final ok = await AppDialogManager.confirm(

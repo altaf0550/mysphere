@@ -101,7 +101,27 @@ class _Header extends StatelessWidget {
       children: [
         GestureDetector(
           onTap: () => context.go('/profile'),
-          child: ProfileAvatar(profile: profile, size: 48),
+          child: profile.hasAvatar
+              ? ProfileAvatar(profile: profile, size: 48)
+              : Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: context.surfaceColor,
+                    border: Border.all(color: context.borderColor),
+                    boxShadow: [context.cardShadow],
+                  ),
+                  child: ClipOval(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Image.asset(
+                        'assets/images/app_icon_no_bg.png',
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
         ),
         const SizedBox(width: 14),
         Expanded(
