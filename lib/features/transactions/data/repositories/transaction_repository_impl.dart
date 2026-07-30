@@ -1,5 +1,6 @@
 import 'package:fpdart/fpdart.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/data/hive_boxes.dart';
 import 'package:mysphere/core/errors/failure.dart';
@@ -8,14 +9,30 @@ import 'package:mysphere/features/transactions/domain/entities/transaction.dart'
 import 'package:mysphere/features/transactions/domain/repositories/transaction_repository.dart';
 
 class TransactionRepositoryImpl implements TransactionRepository {
-  TransactionRepositoryImpl();
+  TransactionRepositoryImpl({
+    required FirebaseAuth auth,
+    required FirebaseFirestore firestore,
+  })  : _auth = auth,
+        _firestore = firestore;
 
-  Box<Map> get _box => HiveBoxes.transactionsBox;
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+  bool _didAttemptMigration = false;
+
+  CollectionReference<Map<String, dynamic>> get _collection {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      throw const CacheFailure('User not signed in.');
+    }
+    return _firestore.collection('users').doc(uid).collection('transactions');
+  }
 
   @override
   Future<Result<List<Transaction>>> getAll() async {
     try {
-      return Right(_allSorted());
+      await _migrateLocalIfNeeded();
+      final snap = await _collection.get();
+      return Right(_sortedFromDocs(snap.docs));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
     }
@@ -24,9 +41,11 @@ class TransactionRepositoryImpl implements TransactionRepository {
   @override
   Future<Result<List<Transaction>>> getByMonth(DateTime month) async {
     try {
+      await _migrateLocalIfNeeded();
       final start = DateTime(month.year, month.month);
       final end = DateTime(month.year, month.month + 1);
-      final list = _allSorted().where((t) {
+      final snap = await _collection.get();
+      final list = _sortedFromDocs(snap.docs).where((t) {
         return !t.date.isBefore(start) && t.date.isBefore(end);
       }).toList();
       return Right(list);
@@ -48,7 +67,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
         note: transaction.note,
         paymentMethod: transaction.paymentMethod,
       );
-      await _box.put(transaction.uuid, map);
+      await _collection.doc(transaction.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -58,9 +77,6 @@ class TransactionRepositoryImpl implements TransactionRepository {
   @override
   Future<Result<Transaction>> update(Transaction transaction) async {
     try {
-      if (!_box.containsKey(transaction.uuid)) {
-        return const Left(NotFoundFailure());
-      }
       final map = transactionToMap(
         uuid: transaction.uuid,
         title: transaction.title,
@@ -71,7 +87,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
         note: transaction.note,
         paymentMethod: transaction.paymentMethod,
       );
-      await _box.put(transaction.uuid, map);
+      await _collection.doc(transaction.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -81,7 +97,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
   @override
   Future<Result<void>> delete(String uuid) async {
     try {
-      await _box.delete(uuid);
+      await _collection.doc(uuid).delete();
       return const Right(null);
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -90,15 +106,37 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Stream<List<Transaction>> watchAll() async* {
-    yield _allSorted();
-    await for (final _ in _box.watch()) {
-      yield _allSorted();
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      yield const [];
+      return;
     }
+    await _migrateLocalIfNeeded();
+    yield* _collection.snapshots().map((snap) => _sortedFromDocs(snap.docs));
   }
 
-  List<Transaction> _allSorted() {
-    return _box.values
-        .map((m) => _fromMap(Map<String, dynamic>.from(m)))
+  Future<void> _migrateLocalIfNeeded() async {
+    if (_didAttemptMigration || _auth.currentUser == null) return;
+    _didAttemptMigration = true;
+
+    final remote = await _collection.limit(1).get();
+    if (remote.docs.isNotEmpty || HiveBoxes.transactionsBox.isEmpty) return;
+
+    final batch = _firestore.batch();
+    for (final entry in HiveBoxes.transactionsBox.toMap().entries) {
+      batch.set(
+        _collection.doc(entry.key as String),
+        Map<String, dynamic>.from(entry.value),
+      );
+    }
+    await batch.commit();
+  }
+
+  List<Transaction> _sortedFromDocs(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    return docs
+        .map((doc) => _fromMap(doc.data()))
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
   }

@@ -244,15 +244,19 @@ class _AppBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
+    final media = MediaQuery.of(context);
+    final bottomInset = media.viewInsets.bottom;
+    // Keep sheet within the visible area above the keyboard.
+    final maxHeight = (media.size.height - bottomInset) * 0.9;
 
-    return Padding(
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
       padding: EdgeInsets.only(bottom: bottomInset),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          margin: const EdgeInsets.only(top: 48),
+          margin: const EdgeInsets.only(top: 24),
           decoration: BoxDecoration(
             color: context.surfaceColor,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -289,6 +293,8 @@ class _AppBottomSheet extends StatelessWidget {
               ),
               Flexible(
                 child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.only(bottom: 24),
                   child: child,
                 ),

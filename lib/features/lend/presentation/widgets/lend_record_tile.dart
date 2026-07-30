@@ -177,25 +177,14 @@ class LendRecordTile extends ConsumerWidget {
               ],
               if (record.status != LendStatus.settled &&
                   onRecordPayment != null &&
-                  !record.hasEmiSchedule) ...[
+                  !record.hasEmiSchedule &&
+                  !record.hasFinanceSchedule) ...[
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: onRecordPayment,
                     child: const Text('Record Payment'),
-                  ),
-                ),
-              ],
-              if (record.status != LendStatus.settled &&
-                  onRecordPayment != null &&
-                  record.hasEmiSchedule) ...[
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: onRecordPayment,
-                    child: const Text('Record EMI Payment'),
                   ),
                 ),
               ],

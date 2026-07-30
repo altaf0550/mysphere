@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mysphere/features/goals/data/repositories/sinking_fund_repository_impl.dart';
 import 'package:mysphere/features/home/data/repositories/dashboard_repository_impl.dart';
 import 'package:mysphere/features/investments/data/repositories/investment_repository_impl.dart';
@@ -7,21 +9,36 @@ import 'package:mysphere/features/transactions/data/repositories/transaction_rep
 import 'package:mysphere/features/transactions/domain/repositories/transaction_repository.dart';
 
 final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
-  return TransactionRepositoryImpl();
+  return TransactionRepositoryImpl(
+    auth: FirebaseAuth.instance,
+    firestore: FirebaseFirestore.instance,
+  );
 });
 
 final dashboardRepositoryProvider = Provider<DashboardRepository>((ref) {
-  return DashboardRepositoryImpl();
+  return DashboardRepositoryImpl(
+    auth: FirebaseAuth.instance,
+    firestore: FirebaseFirestore.instance,
+  );
 });
 
 final lendRepositoryProvider = Provider<LendRepository>((ref) {
-  return LendRepositoryImpl();
+  return LendRepositoryImpl(
+    auth: FirebaseAuth.instance,
+    firestore: FirebaseFirestore.instance,
+  );
 });
 
 final sinkingFundRepositoryProvider = Provider<SinkingFundRepository>((ref) {
-  return SinkingFundRepositoryImpl();
+  return SinkingFundRepositoryImpl(
+    auth: FirebaseAuth.instance,
+    firestore: FirebaseFirestore.instance,
+  );
 });
 
 final investmentRepositoryProvider = Provider<InvestmentRepository>((ref) {
-  return InvestmentRepositoryImpl();
+  return InvestmentRepositoryImpl(
+    auth: FirebaseAuth.instance,
+    firestore: FirebaseFirestore.instance,
+  );
 });

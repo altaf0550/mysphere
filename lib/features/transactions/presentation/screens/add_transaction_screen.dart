@@ -99,116 +99,101 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             ),
         ],
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _TypeToggle(
-                    type: _type,
-                    onChanged: (t) => setState(() {
-                      _type = t;
-                      final nextCategories = t == TransactionType.income
-                          ? AppCategories.income
-                          : AppCategories.expense;
-                      final stillValid =
-                          nextCategories.any((c) => c.id == _categoryId);
-                      if (!stillValid) {
-                        _categoryId = nextCategories.first.id;
-                      }
-                    }),
-                  ),
-                  const SizedBox(height: 24),
-                  AppTextField(
-                    controller: _titleController,
-                    labelText: 'Title',
-                    icon: Icons.edit_outlined,
-                  ),
-                  const SizedBox(height: 16),
-                  AppTextField(
-                    controller: _amountController,
-                    variant: AppTextFieldVariant.amount,
-                    labelText: 'Amount',
-                    prefixText: '$currencySymbol ',
-                    hintText: '0.00',
-                    icon: AppIcons.coins,
-                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                          color: _type == TransactionType.income
-                              ? context.inflowColor
-                              : context.outflowColor.withValues(alpha: 0.85),
-                        ),
-                  ),
-                  const SizedBox(height: 16),
-                  _ActionTile(
-                    icon: Icons.category_outlined,
-                    label: 'Category',
-                    value: selectedCategory.name,
-                    onTap: () => _showCategorySheet(categories),
-                  ),
-                  const SizedBox(height: 12),
-                  _ActionTile(
-                    icon: Icons.account_balance_wallet_outlined,
-                    label: 'Payment Method',
-                    value: _paymentMethod.name,
-                    onTap: _showPaymentMethodSheet,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _CompactActionTile(
-                          icon: AppIcons.calendar,
-                          label: AppDateUtils.full(_date),
-                          onTap: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: _date,
-                              firstDate: DateTime(2020),
-                              lastDate: DateTime(2030),
-                            );
-                            if (picked != null) setState(() => _date = picked);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _CompactActionTile(
-                          icon: Icons.edit_note_outlined,
-                          label: _noteController.text.trim().isEmpty
-                              ? 'Add Note'
-                              : 'Edit Note',
-                          onTap: _showNoteSheet,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _TypeToggle(
+              type: _type,
+              onChanged: (t) => setState(() {
+                _type = t;
+                final nextCategories = t == TransactionType.income
+                    ? AppCategories.income
+                    : AppCategories.expense;
+                final stillValid =
+                    nextCategories.any((c) => c.id == _categoryId);
+                if (!stillValid) {
+                  _categoryId = nextCategories.first.id;
+                }
+              }),
             ),
-          ),
-          AnimatedPadding(
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOut,
-            padding: EdgeInsets.fromLTRB(
-              20,
-              12,
-              20,
-              MediaQuery.viewInsetsOf(context).bottom +
-                  MediaQuery.paddingOf(context).bottom +
-                  20,
+            const SizedBox(height: 24),
+            AppTextField(
+              controller: _titleController,
+              labelText: 'Title',
+              icon: Icons.edit_outlined,
             ),
-            child: AnimatedButton(
-              label: _isEdit ? 'Save Changes' : 'Save Transaction',
-              isLoading: _isLoading,
-              onPressed: _save,
-              color: context.inflowColor,
+            const SizedBox(height: 16),
+            AppTextField(
+              controller: _amountController,
+              variant: AppTextFieldVariant.amount,
+              labelText: 'Amount',
+              prefixText: '$currencySymbol ',
+              hintText: '0.00',
+              icon: AppIcons.coins,
+              style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                    color: _type == TransactionType.income
+                        ? context.inflowColor
+                        : context.outflowColor.withValues(alpha: 0.85),
+                  ),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            _ActionTile(
+              icon: Icons.category_outlined,
+              label: 'Category',
+              value: selectedCategory.name,
+              onTap: () => _showCategorySheet(categories),
+            ),
+            const SizedBox(height: 12),
+            _ActionTile(
+              icon: Icons.account_balance_wallet_outlined,
+              label: 'Payment Method',
+              value: _paymentMethod.name,
+              onTap: _showPaymentMethodSheet,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _CompactActionTile(
+                    icon: AppIcons.calendar,
+                    label: AppDateUtils.full(_date),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _date,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2030),
+                      );
+                      if (picked != null) setState(() => _date = picked);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _CompactActionTile(
+                    icon: Icons.edit_note_outlined,
+                    label: _noteController.text.trim().isEmpty
+                        ? 'Add Note'
+                        : 'Edit Note',
+                    onTap: _showNoteSheet,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: AnimatedButton(
+          label: _isEdit ? 'Save Changes' : 'Save Transaction',
+          isLoading: _isLoading,
+          onPressed: _save,
+          color: context.inflowColor,
+        ),
       ),
     );
   }
@@ -263,33 +248,34 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (sheetContext) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.of(sheetContext).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppTextField(
-                controller: _noteController,
-                labelText: 'Note',
-                icon: Icons.edit_note_outlined,
-                maxLines: 3,
-                autofocus: true,
-              ),
-              const SizedBox(height: 16),
-              AnimatedButton(
-                label: 'Done',
-                onPressed: () {
-                  setState(() {});
-                  Navigator.pop(sheetContext);
-                },
-              ),
-            ],
+        final bottomInset = MediaQuery.viewInsetsOf(sheetContext).bottom;
+        return AnimatedPadding(
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppTextField(
+                  controller: _noteController,
+                  labelText: 'Note',
+                  icon: Icons.edit_note_outlined,
+                  maxLines: 3,
+                  autofocus: true,
+                ),
+                const SizedBox(height: 16),
+                AnimatedButton(
+                  label: 'Done',
+                  onPressed: () {
+                    setState(() {});
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+              ],
+            ),
           ),
         );
       },

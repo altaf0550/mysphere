@@ -1,4 +1,6 @@
 import 'package:fpdart/fpdart.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mysphere/core/data/hive_boxes.dart';
 import 'package:mysphere/core/errors/failure.dart';
 import 'package:mysphere/features/investments/data/models/investment_model.dart';
@@ -13,12 +15,30 @@ abstract class InvestmentRepository {
 }
 
 class InvestmentRepositoryImpl implements InvestmentRepository {
-  InvestmentRepositoryImpl();
+  InvestmentRepositoryImpl({
+    required FirebaseAuth auth,
+    required FirebaseFirestore firestore,
+  })  : _auth = auth,
+        _firestore = firestore;
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+  bool _didAttemptMigration = false;
+
+  CollectionReference<Map<String, dynamic>> get _collection {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      throw const CacheFailure('User not signed in.');
+    }
+    return _firestore.collection('users').doc(uid).collection('investments');
+  }
 
   @override
   Future<Result<List<Investment>>> getAll() async {
     try {
-      return Right(_all());
+      await _migrateLocalIfNeeded();
+      final snap = await _collection.get();
+      return Right(_fromDocs(snap.docs));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
     }
@@ -28,7 +48,7 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
   Future<Result<Investment>> add(Investment investment) async {
     try {
       final map = _toMap(investment);
-      await HiveBoxes.investmentsBox.put(investment.uuid, map);
+      await _collection.doc(investment.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -38,11 +58,8 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
   @override
   Future<Result<Investment>> update(Investment investment) async {
     try {
-      if (!HiveBoxes.investmentsBox.containsKey(investment.uuid)) {
-        return const Left(NotFoundFailure());
-      }
       final map = _toMap(investment);
-      await HiveBoxes.investmentsBox.put(investment.uuid, map);
+      await _collection.doc(investment.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -52,7 +69,7 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
   @override
   Future<Result<void>> delete(String uuid) async {
     try {
-      await HiveBoxes.investmentsBox.delete(uuid);
+      await _collection.doc(uuid).delete();
       return const Right(null);
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -61,15 +78,37 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
 
   @override
   Stream<List<Investment>> watchAll() async* {
-    yield _all();
-    await for (final _ in HiveBoxes.investmentsBox.watch()) {
-      yield _all();
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      yield const [];
+      return;
     }
+    await _migrateLocalIfNeeded();
+    yield* _collection.snapshots().map((snap) => _fromDocs(snap.docs));
   }
 
-  List<Investment> _all() {
-    return HiveBoxes.investmentsBox.values
-        .map((m) => _fromMap(Map<String, dynamic>.from(m)))
+  Future<void> _migrateLocalIfNeeded() async {
+    if (_didAttemptMigration || _auth.currentUser == null) return;
+    _didAttemptMigration = true;
+
+    final remote = await _collection.limit(1).get();
+    if (remote.docs.isNotEmpty || HiveBoxes.investmentsBox.isEmpty) return;
+
+    final batch = _firestore.batch();
+    for (final entry in HiveBoxes.investmentsBox.toMap().entries) {
+      batch.set(
+        _collection.doc(entry.key as String),
+        Map<String, dynamic>.from(entry.value),
+      );
+    }
+    await batch.commit();
+  }
+
+  List<Investment> _fromDocs(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    return docs
+        .map((doc) => _fromMap(doc.data()))
         .toList()
       ..sort((a, b) => b.lastUpdated.compareTo(a.lastUpdated));
   }

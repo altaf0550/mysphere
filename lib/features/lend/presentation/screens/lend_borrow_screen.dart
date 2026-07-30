@@ -89,12 +89,11 @@ class LendBorrowScreen extends ConsumerWidget {
                           _showRecordSheet(context, ref, record: record);
                         }
                       },
-                      onRecordPayment: record.status == LendStatus.settled
+                      onRecordPayment: record.status == LendStatus.settled ||
+                              record.hasEmiSchedule
                           ? null
                           : () {
-                              if (record.hasEmiSchedule) {
-                                context.push('/lend/emi/${record.uuid}');
-                              } else if (record.hasFinanceSchedule) {
+                              if (record.hasFinanceSchedule) {
                                 context.push('/lend/finance/${record.uuid}');
                               } else {
                                 _showPaymentSheet(context, ref, record);
@@ -104,7 +103,7 @@ class LendBorrowScreen extends ConsumerWidget {
                           ? () => context.push('/lend/emi/${record.uuid}')
                           : record.hasFinanceSchedule
                               ? () => context.push('/lend/finance/${record.uuid}')
-                          : null,
+                              : null,
                     ).animate(delay: (index * 40).ms).fadeIn(duration: 250.ms);
                   },
                 );

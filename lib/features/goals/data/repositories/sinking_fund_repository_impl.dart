@@ -1,4 +1,6 @@
 import 'package:fpdart/fpdart.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mysphere/core/data/hive_boxes.dart';
 import 'package:mysphere/core/errors/failure.dart';
 import 'package:mysphere/features/goals/data/models/sinking_fund_model.dart';
@@ -13,12 +15,30 @@ abstract class SinkingFundRepository {
 }
 
 class SinkingFundRepositoryImpl implements SinkingFundRepository {
-  SinkingFundRepositoryImpl();
+  SinkingFundRepositoryImpl({
+    required FirebaseAuth auth,
+    required FirebaseFirestore firestore,
+  })  : _auth = auth,
+        _firestore = firestore;
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+  bool _didAttemptMigration = false;
+
+  CollectionReference<Map<String, dynamic>> get _collection {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      throw const CacheFailure('User not signed in.');
+    }
+    return _firestore.collection('users').doc(uid).collection('sinking_funds');
+  }
 
   @override
   Future<Result<List<SinkingFund>>> getAll() async {
     try {
-      return Right(_all());
+      await _migrateLocalIfNeeded();
+      final snap = await _collection.get();
+      return Right(_fromDocs(snap.docs));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
     }
@@ -36,7 +56,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
         description: fund.description,
         iconName: fund.iconName,
       );
-      await HiveBoxes.sinkingFundsBox.put(fund.uuid, map);
+      await _collection.doc(fund.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -46,9 +66,6 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
   @override
   Future<Result<SinkingFund>> update(SinkingFund fund) async {
     try {
-      if (!HiveBoxes.sinkingFundsBox.containsKey(fund.uuid)) {
-        return const Left(NotFoundFailure());
-      }
       final map = sinkingFundToMap(
         uuid: fund.uuid,
         name: fund.name,
@@ -58,7 +75,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
         description: fund.description,
         iconName: fund.iconName,
       );
-      await HiveBoxes.sinkingFundsBox.put(fund.uuid, map);
+      await _collection.doc(fund.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -68,7 +85,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
   @override
   Future<Result<void>> delete(String uuid) async {
     try {
-      await HiveBoxes.sinkingFundsBox.delete(uuid);
+      await _collection.doc(uuid).delete();
       return const Right(null);
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -77,17 +94,34 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
 
   @override
   Stream<List<SinkingFund>> watchAll() async* {
-    yield _all();
-    await for (final _ in HiveBoxes.sinkingFundsBox.watch()) {
-      yield _all();
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      yield const [];
+      return;
     }
+    await _migrateLocalIfNeeded();
+    yield* _collection.snapshots().map((snap) => _fromDocs(snap.docs));
   }
 
-  List<SinkingFund> _all() {
-    return HiveBoxes.sinkingFundsBox.values
-        .map((m) => _fromMap(Map<String, dynamic>.from(m)))
-        .toList();
+  Future<void> _migrateLocalIfNeeded() async {
+    if (_didAttemptMigration || _auth.currentUser == null) return;
+    _didAttemptMigration = true;
+
+    final remote = await _collection.limit(1).get();
+    if (remote.docs.isNotEmpty || HiveBoxes.sinkingFundsBox.isEmpty) return;
+
+    final batch = _firestore.batch();
+    for (final entry in HiveBoxes.sinkingFundsBox.toMap().entries) {
+      batch.set(
+        _collection.doc(entry.key as String),
+        Map<String, dynamic>.from(entry.value),
+      );
+    }
+    await batch.commit();
   }
+
+  List<SinkingFund> _fromDocs(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) =>
+      docs.map((doc) => _fromMap(doc.data())).toList();
 
   SinkingFund _fromMap(Map<String, dynamic> m) => SinkingFund(
         uuid: m['uuid'] as String,

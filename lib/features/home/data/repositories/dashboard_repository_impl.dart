@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/data/hive_boxes.dart';
@@ -16,7 +18,23 @@ abstract class DashboardRepository {
 }
 
 class DashboardRepositoryImpl implements DashboardRepository {
-  DashboardRepositoryImpl();
+  DashboardRepositoryImpl({
+    required FirebaseAuth auth,
+    required FirebaseFirestore firestore,
+  })  : _auth = auth,
+        _firestore = firestore;
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+  bool _didAttemptMigration = false;
+
+  DocumentReference<Map<String, dynamic>> get _userDoc {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      throw const CacheFailure('User not signed in.');
+    }
+    return _firestore.collection('users').doc(uid);
+  }
 
   @override
   Future<Result<DashboardSummary>> getSummary(DateTime month) async {
@@ -33,10 +51,10 @@ class DashboardRepositoryImpl implements DashboardRepository {
     final controller = StreamController<void>.broadcast();
 
     final subscriptions = [
-      HiveBoxes.transactionsBox.watch().listen((_) => controller.add(null)),
-      HiveBoxes.lendRecordsBox.watch().listen((_) => controller.add(null)),
-      HiveBoxes.sinkingFundsBox.watch().listen((_) => controller.add(null)),
-      HiveBoxes.investmentsBox.watch().listen((_) => controller.add(null)),
+      _userDoc.collection('transactions').snapshots().listen((_) => controller.add(null)),
+      _userDoc.collection('lend_records').snapshots().listen((_) => controller.add(null)),
+      _userDoc.collection('sinking_funds').snapshots().listen((_) => controller.add(null)),
+      _userDoc.collection('investments').snapshots().listen((_) => controller.add(null)),
     ];
 
     try {
@@ -52,11 +70,13 @@ class DashboardRepositoryImpl implements DashboardRepository {
   }
 
   Future<DashboardSummary> _buildSummary(DateTime month) async {
+    await _migrateLocalIfNeeded();
     final start = DateTime(month.year, month.month);
     final end = DateTime(month.year, month.month + 1);
 
-    final allTxns = HiveBoxes.transactionsBox.values
-        .map((m) => _txnFromMap(Map<String, dynamic>.from(m)))
+    final txnSnap = await _userDoc.collection('transactions').get();
+    final allTxns = txnSnap.docs
+        .map((m) => _txnFromMap(m.data()))
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
 
@@ -79,8 +99,9 @@ class DashboardRepositoryImpl implements DashboardRepository {
 
     double lentOwed = 0;
     double borrowedOwed = 0;
-    for (final m in HiveBoxes.lendRecordsBox.values) {
-      final l = _lendFromMap(Map<String, dynamic>.from(m));
+    final lendSnap = await _userDoc.collection('lend_records').get();
+    for (final m in lendSnap.docs) {
+      final l = _lendFromMap(m.data());
       final remaining = l.totalAmount - l.paidAmount;
       if (l.status != LendStatus.settled) {
         if (l.direction == LendDirection.lent) {
@@ -91,13 +112,11 @@ class DashboardRepositoryImpl implements DashboardRepository {
       }
     }
 
-    final funds = HiveBoxes.sinkingFundsBox.values
-        .map((m) => _fundFromMap(Map<String, dynamic>.from(m)))
-        .toList();
+    final fundSnap = await _userDoc.collection('sinking_funds').get();
+    final funds = fundSnap.docs.map((m) => _fundFromMap(m.data())).toList();
 
-    final investments = HiveBoxes.investmentsBox.values
-        .map((m) => _invFromMap(Map<String, dynamic>.from(m)))
-        .toList();
+    final invSnap = await _userDoc.collection('investments').get();
+    final investments = invSnap.docs.map((m) => _invFromMap(m.data())).toList();
 
     return DashboardSummary(
       totalBalance: income - expense,
@@ -167,4 +186,43 @@ class DashboardRepositoryImpl implements DashboardRepository {
             : null,
         currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
       );
+
+  Future<void> _migrateLocalIfNeeded() async {
+    if (_didAttemptMigration || _auth.currentUser == null) return;
+    _didAttemptMigration = true;
+
+    await _migrateBox(
+      collection: _userDoc.collection('transactions'),
+      local: HiveBoxes.transactionsBox.toMap(),
+    );
+    await _migrateBox(
+      collection: _userDoc.collection('lend_records'),
+      local: HiveBoxes.lendRecordsBox.toMap(),
+    );
+    await _migrateBox(
+      collection: _userDoc.collection('sinking_funds'),
+      local: HiveBoxes.sinkingFundsBox.toMap(),
+    );
+    await _migrateBox(
+      collection: _userDoc.collection('investments'),
+      local: HiveBoxes.investmentsBox.toMap(),
+    );
+  }
+
+  Future<void> _migrateBox({
+    required CollectionReference<Map<String, dynamic>> collection,
+    required Map<dynamic, dynamic> local,
+  }) async {
+    final remote = await collection.limit(1).get();
+    if (remote.docs.isNotEmpty || local.isEmpty) return;
+
+    final batch = _firestore.batch();
+    for (final entry in local.entries) {
+      batch.set(
+        collection.doc(entry.key as String),
+        Map<String, dynamic>.from(entry.value),
+      );
+    }
+    await batch.commit();
+  }
 }

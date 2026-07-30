@@ -1,4 +1,6 @@
 import 'package:fpdart/fpdart.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mysphere/core/data/hive_boxes.dart';
 import 'package:mysphere/core/errors/failure.dart';
 import 'package:mysphere/features/lend/data/models/lend_record_model.dart';
@@ -15,12 +17,30 @@ abstract class LendRepository {
 }
 
 class LendRepositoryImpl implements LendRepository {
-  LendRepositoryImpl();
+  LendRepositoryImpl({
+    required FirebaseAuth auth,
+    required FirebaseFirestore firestore,
+  })  : _auth = auth,
+        _firestore = firestore;
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+  bool _didAttemptMigration = false;
+
+  CollectionReference<Map<String, dynamic>> get _collection {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      throw const CacheFailure('User not signed in.');
+    }
+    return _firestore.collection('users').doc(uid).collection('lend_records');
+  }
 
   @override
   Future<Result<List<LendRecord>>> getAll() async {
     try {
-      return Right(_allSorted());
+      await _migrateLocalIfNeeded();
+      final snap = await _collection.get();
+      return Right(_fromDocs(snap.docs));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
     }
@@ -30,7 +50,7 @@ class LendRepositoryImpl implements LendRepository {
   Future<Result<LendRecord>> add(LendRecord record) async {
     try {
       final map = _toMap(record);
-      await HiveBoxes.lendRecordsBox.put(record.uuid, map);
+      await _collection.doc(record.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -40,11 +60,8 @@ class LendRepositoryImpl implements LendRepository {
   @override
   Future<Result<LendRecord>> update(LendRecord record) async {
     try {
-      if (!HiveBoxes.lendRecordsBox.containsKey(record.uuid)) {
-        return const Left(NotFoundFailure());
-      }
       final map = _toMap(record);
-      await HiveBoxes.lendRecordsBox.put(record.uuid, map);
+      await _collection.doc(record.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -54,7 +71,7 @@ class LendRepositoryImpl implements LendRepository {
   @override
   Future<Result<void>> delete(String uuid) async {
     try {
-      await HiveBoxes.lendRecordsBox.delete(uuid);
+      await _collection.doc(uuid).delete();
       return const Right(null);
     } catch (e) {
       return Left(CacheFailure(e.toString()));
@@ -63,15 +80,37 @@ class LendRepositoryImpl implements LendRepository {
 
   @override
   Stream<List<LendRecord>> watchAll() async* {
-    yield _allSorted();
-    await for (final _ in HiveBoxes.lendRecordsBox.watch()) {
-      yield _allSorted();
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      yield const [];
+      return;
     }
+    await _migrateLocalIfNeeded();
+    yield* _collection.snapshots().map((snap) => _fromDocs(snap.docs));
   }
 
-  List<LendRecord> _allSorted() {
-    return HiveBoxes.lendRecordsBox.values
-        .map((m) => _fromMap(Map<String, dynamic>.from(m)))
+  Future<void> _migrateLocalIfNeeded() async {
+    if (_didAttemptMigration || _auth.currentUser == null) return;
+    _didAttemptMigration = true;
+
+    final remote = await _collection.limit(1).get();
+    if (remote.docs.isNotEmpty || HiveBoxes.lendRecordsBox.isEmpty) return;
+
+    final batch = _firestore.batch();
+    for (final entry in HiveBoxes.lendRecordsBox.toMap().entries) {
+      batch.set(
+        _collection.doc(entry.key as String),
+        Map<String, dynamic>.from(entry.value),
+      );
+    }
+    await batch.commit();
+  }
+
+  List<LendRecord> _fromDocs(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    return docs
+        .map((doc) => _fromMap(doc.data()))
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
   }

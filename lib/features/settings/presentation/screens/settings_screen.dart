@@ -5,7 +5,7 @@ import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_currencies.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
-import 'package:mysphere/core/widgets/app_icon_badge.dart';
+import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
 
@@ -42,331 +42,142 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Customize appearance and typography.',
+                  'Personalize how My Sphere looks and feels.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: context.textSecondary,
                       ),
                 ),
                 const SizedBox(height: 24),
               ],
-              _SectionTitle(title: 'Appearance'),
+              _SectionTitle(title: 'Preferences'),
               CustomCard(
                 radius: 24,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Theme Mode',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Choose how MySphere adapts across light and dark surfaces.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<ThemeMode>(
-                        segments: [
-                          ButtonSegment(
-                            value: ThemeMode.system,
-                            icon: Icon(
-                              AppIcons.monitor,
-                              size: 18,
-                              color:
-                                  _themeModeAccent(context, ThemeMode.system),
-                            ),
-                            label: const Text('System'),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.light,
-                            icon: Icon(
-                              AppIcons.sun,
-                              size: 18,
-                              color: _themeModeAccent(context, ThemeMode.light),
-                            ),
-                            label: const Text('Light'),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.dark,
-                            icon: Icon(
-                              AppIcons.moon,
-                              size: 18,
-                              color: _themeModeAccent(context, ThemeMode.dark),
-                            ),
-                            label: const Text('Dark'),
-                          ),
-                        ],
-                        selected: {themeMode},
-                        onSelectionChanged: (s) => ref
-                            .read(themeModeProvider.notifier)
-                            .setMode(s.first),
-                        style: ButtonStyle(
-                          padding: const WidgetStatePropertyAll(
-                            EdgeInsets.symmetric(vertical: 14),
-                          ),
-                          backgroundColor:
-                              WidgetStateProperty.resolveWith((states) {
-                            if (states.contains(WidgetState.selected)) {
-                              return _themeModeAccent(context, themeMode)
-                                  .withValues(
-                                      alpha: context.isDark ? 0.22 : 0.14);
-                            }
-                            return context.surfaceColor;
-                          }),
-                          foregroundColor:
-                              WidgetStateProperty.resolveWith((states) {
-                            if (states.contains(WidgetState.selected)) {
-                              return _themeModeAccent(context, themeMode);
-                            }
-                            return context.textSecondary;
-                          }),
-                          side: WidgetStateProperty.resolveWith((states) {
-                            if (states.contains(WidgetState.selected)) {
-                              return BorderSide(
-                                color: _themeModeAccent(context, themeMode)
-                                    .withValues(alpha: 0.55),
-                              );
-                            }
-                            return BorderSide(color: context.borderColor);
-                          }),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: context.backgroundColor,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: context.borderColor),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _themeModeIcon(themeMode),
-                            color: _themeModeAccent(context, themeMode),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _themeModeTitle(themeMode),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall
-                                      ?.copyWith(fontWeight: FontWeight.w600),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _themeModeDescription(themeMode),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(color: context.textSecondary),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              _SectionTitle(title: 'Currency'),
-              CustomCard(
-                radius: 24,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Display Currency',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Choose the currency symbol shown across balances, forms, and reports.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: context.backgroundColor,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: context.borderColor),
-                      ),
-                      child: Row(
-                        children: [
-                          AppIconBadge(
-                            icon: AppIcons.coins,
-                            accentColor: context.inflowColor,
-                            isActive: true,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  currency.label,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall
-                                      ?.copyWith(fontWeight: FontWeight.w600),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  currency.code,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(color: context.textSecondary),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            currency.symbol,
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.copyWith(
-                                  color: context.inflowColor,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ...AppCurrencies.all.map((item) {
-                      final selected = currency.code == item.code;
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Container(
-                          width: 44,
-                          height: 44,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? context.inflowColor
-                                    .withValues(alpha: 0.12)
-                                : context.backgroundColor,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: selected
-                                  ? context.inflowColor
-                                      .withValues(alpha: 0.35)
-                                  : context.borderColor,
-                            ),
-                          ),
-                          child: Text(
-                            item.symbol,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: selected
-                                      ? context.inflowColor
-                                      : context.textPrimary,
-                                ),
-                          ),
-                        ),
-                        title: Text(
-                          item.name,
-                          style: TextStyle(
-                            fontWeight:
-                                selected ? FontWeight.w700 : FontWeight.w500,
-                          ),
-                        ),
-                        subtitle: Text(item.code),
-                        trailing: selected
-                            ? Icon(AppIcons.checkCircle,
-                                color: context.inflowColor)
-                            : null,
-                        onTap: () => ref
-                            .read(selectedCurrencyProvider.notifier)
-                            .setCurrency(item),
-                      );
-                    }),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              _SectionTitle(title: 'Typography'),
-              CustomCard(
-                radius: 24,
+                padding: const EdgeInsets.all(10),
                 child: Column(
                   children: [
-                    ...AppConstants.supportedFonts.map((font) {
-                      final selected = fontFamily == font;
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          font,
-                          style: TextStyle(
-                            fontFamily: font,
-                            fontWeight:
-                                selected ? FontWeight.w700 : FontWeight.w500,
-                          ),
-                        ),
-                        trailing: selected
-                            ? Icon(AppIcons.checkCircle,
-                                color: context.portfolioColor)
-                            : null,
-                        onTap: () => ref
-                            .read(fontFamilyProvider.notifier)
-                            .setFont(font),
-                      );
-                    }),
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: context.backgroundColor,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            'Preview Text',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'The quick brown fox jumps over the lazy dog. 0123456789',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: context.textSecondary),
-                          ),
-                        ],
-                      ),
+                    _SettingsTile(
+                      icon: _themeModeIcon(themeMode),
+                      accent: _themeModeAccent(context, themeMode),
+                      title: 'Theme Mode',
+                      subtitle: _themeModeDescription(themeMode),
+                      value: _themeModeTitle(themeMode),
+                      onTap: () => _showThemePicker(context, ref, themeMode),
+                    ),
+                    _DividerLine(),
+                    _SettingsTile(
+                      icon: AppIcons.coins,
+                      accent: context.inflowColor,
+                      title: 'Display Currency',
+                      subtitle: 'Used across balances, forms, and reports.',
+                      value: '${currency.symbol} ${currency.code}',
+                      onTap: () => _showCurrencyPicker(context, ref, currency),
+                    ),
+                    _DividerLine(),
+                    _SettingsTile(
+                      icon: Icons.text_fields_rounded,
+                      accent: context.portfolioColor,
+                      title: 'Typography',
+                      subtitle: 'Choose the font style used across the app.',
+                      value: fontFamily,
+                      onTap: () => _showFontPicker(context, ref, fontFamily),
                     ),
                   ],
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showThemePicker(
+    BuildContext context,
+    WidgetRef ref,
+    ThemeMode selected,
+  ) {
+    return AppDialogManager.showBottomSheet(
+      context,
+      title: 'Theme Mode',
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+        child: Column(
+          children: ThemeMode.values.map((mode) {
+            final isSelected = mode == selected;
+            return _PickerTile(
+              icon: _themeModeIcon(mode),
+              accent: _themeModeAccent(context, mode),
+              title: _themeModeTitle(mode),
+              subtitle: _themeModeDescription(mode),
+              selected: isSelected,
+              onTap: () {
+                ref.read(themeModeProvider.notifier).setMode(mode);
+                Navigator.pop(context);
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showCurrencyPicker(
+    BuildContext context,
+    WidgetRef ref,
+    AppCurrency selected,
+  ) {
+    return AppDialogManager.showBottomSheet(
+      context,
+      title: 'Display Currency',
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+        child: Column(
+          children: AppCurrencies.all.map((item) {
+            final isSelected = item.code == selected.code;
+            return _PickerTile(
+              icon: AppIcons.coins,
+              accent: context.inflowColor,
+              title: item.name,
+              subtitle: item.code,
+              trailingText: item.symbol,
+              selected: isSelected,
+              onTap: () {
+                ref.read(selectedCurrencyProvider.notifier).setCurrency(item);
+                Navigator.pop(context);
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showFontPicker(
+    BuildContext context,
+    WidgetRef ref,
+    String selected,
+  ) {
+    return AppDialogManager.showBottomSheet(
+      context,
+      title: 'Typography',
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+        child: Column(
+          children: AppConstants.supportedFonts.map((font) {
+            final isSelected = font == selected;
+            return _PickerTile(
+              icon: Icons.text_fields_rounded,
+              accent: context.portfolioColor,
+              title: font,
+              subtitle: 'Preview in $font',
+              selected: isSelected,
+              textStyle: TextStyle(fontFamily: font),
+              onTap: () {
+                ref.read(fontFamilyProvider.notifier).setFont(font);
+                Navigator.pop(context);
+              },
+            );
+          }).toList(),
         ),
       ),
     );
@@ -420,6 +231,182 @@ class _SectionTitle extends StatelessWidget {
               color: context.textSecondary,
             ),
       ),
+    );
+  }
+}
+
+class _SettingsTile extends StatelessWidget {
+  const _SettingsTile({
+    required this.icon,
+    required this.accent,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String subtitle;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(icon, color: accent),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.textSecondary,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.right,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(Icons.chevron_right, color: context.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PickerTile extends StatelessWidget {
+  const _PickerTile({
+    required this.icon,
+    required this.accent,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+    this.trailingText,
+    this.textStyle,
+  });
+
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+  final String? trailingText;
+  final TextStyle? textStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: selected ? accent.withValues(alpha: 0.1) : context.surfaceColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? accent.withValues(alpha: 0.35) : context.borderColor,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: accent, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ).merge(textStyle),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: context.textSecondary,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailingText != null) ...[
+                Text(
+                  trailingText!,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              if (selected)
+                Icon(AppIcons.checkCircle, color: accent)
+              else
+                Icon(Icons.chevron_right, color: context.textSecondary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DividerLine extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Divider(color: context.borderColor, height: 1),
     );
   }
 }

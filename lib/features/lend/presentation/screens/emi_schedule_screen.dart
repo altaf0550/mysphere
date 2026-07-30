@@ -111,17 +111,33 @@ class _EmiScheduleBody extends ConsumerWidget {
     LendRecord record,
     EmiInstallment emi,
   ) async {
+    final money = ref.read(currencyFormatterProvider);
+    final currencySymbol = ref.read(currencySymbolProvider);
     final addonController =
         TextEditingController(text: _formatAmount(emi.addonAmount));
     final paidController =
         TextEditingController(text: _formatAmount(emi.paidAmount));
     var paidDate = emi.paidDate ?? DateTime.now();
     final noteController = TextEditingController(text: emi.note ?? '');
-    final currencySymbol = ref.read(currencySymbolProvider);
 
     double needToPay() {
       final addon = double.tryParse(addonController.text.trim()) ?? 0;
       return emi.baseEmi + addon;
+    }
+
+    final initialDue = emi.baseEmi + emi.addonAmount;
+    var payMode = emi.paidAmount > 0 &&
+            (emi.paidAmount - initialDue).abs() > 0.001
+        ? _EmiPayMode.custom
+        : _EmiPayMode.full;
+
+    void applyFullAmount() {
+      final due = needToPay();
+      paidController.text = _formatAmount(due);
+    }
+
+    if (payMode == _EmiPayMode.full && emi.paidAmount == 0) {
+      applyFullAmount();
     }
 
     await AppDialogManager.showBottomSheet(
@@ -138,13 +154,13 @@ class _EmiScheduleBody extends ConsumerWidget {
               children: [
                 _InfoRow(
                   label: 'Base EMI',
-                  value: ref.read(currencyFormatterProvider).format(emi.baseEmi),
+                  value: money.format(emi.baseEmi),
                 ),
                 _InfoRow(
                   label: 'Due Date',
                   value: AppDateUtils.full(emi.dueDate),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 AppTextField(
                   controller: addonController,
                   variant: AppTextFieldVariant.amount,
@@ -152,45 +168,81 @@ class _EmiScheduleBody extends ConsumerWidget {
                   prefixText: '$currencySymbol ',
                   hintText: '0',
                   icon: Icons.add_circle_outline,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) {
+                    setState(() {
+                      if (payMode == _EmiPayMode.full) applyFullAmount();
+                    });
+                  },
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: context.emiColor.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: context.emiColor.withValues(alpha: 0.2),
+                const SizedBox(height: 16),
+                Text(
+                  'Amount Paid',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _PayModeChip(
+                        selected: payMode == _EmiPayMode.full,
+                        title: 'Need to Pay',
+                        subtitle: money.format(due),
+                        accent: context.emiColor,
+                        onTap: () {
+                          setState(() {
+                            payMode = _EmiPayMode.full;
+                            applyFullAmount();
+                            FocusScope.of(context).unfocus();
+                          });
+                        },
+                      ),
                     ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Need to Pay',
-                        style: Theme.of(context).textTheme.titleSmall,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _PayModeChip(
+                        selected: payMode == _EmiPayMode.custom,
+                        title: 'Custom',
+                        subtitle: 'Enter manually',
+                        accent: context.emiColor,
+                        onTap: () {
+                          setState(() {
+                            payMode = _EmiPayMode.custom;
+                            if (paidController.text.trim().isEmpty) {
+                              paidController.clear();
+                            }
+                          });
+                        },
                       ),
-                      Text(
-                        ref.read(currencyFormatterProvider).format(due),
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: context.emiColor,
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 AppTextField(
                   controller: paidController,
                   variant: AppTextFieldVariant.amount,
-                  labelText: 'Amount Paid',
+                  labelText: payMode == _EmiPayMode.full
+                      ? 'Paying full due'
+                      : 'Custom amount',
                   prefixText: '$currencySymbol ',
                   hintText: due.toStringAsFixed(0),
                   icon: AppIcons.checkCircle,
-                  autofocus: emi.paidAmount == 0,
+                  readOnly: payMode == _EmiPayMode.full,
+                  autofocus: payMode == _EmiPayMode.custom &&
+                      emi.paidAmount == 0,
+                  onTap: payMode == _EmiPayMode.full
+                      ? () {
+                          setState(() {
+                            payMode = _EmiPayMode.custom;
+                          });
+                        }
+                      : null,
+                  onChanged: (_) {
+                    if (payMode == _EmiPayMode.full) {
+                      setState(() => payMode = _EmiPayMode.custom);
+                    }
+                  },
                 ),
                 const SizedBox(height: 12),
                 InkWell(
@@ -251,13 +303,16 @@ class _EmiScheduleBody extends ConsumerWidget {
                 ),
                 const SizedBox(height: 20),
                 AnimatedButton(
-                  label: 'Save Payment',
+                  label: payMode == _EmiPayMode.full
+                      ? 'Pay ${money.format(due)}'
+                      : 'Save Payment',
                   color: context.emiColor,
                   onPressed: () async {
                     final addon =
                         double.tryParse(addonController.text.trim()) ?? 0;
-                    final paid =
-                        double.tryParse(paidController.text.trim()) ?? 0;
+                    final paid = payMode == _EmiPayMode.full
+                        ? due
+                        : double.tryParse(paidController.text.trim()) ?? 0;
                     if (paid < 0) {
                       await AppDialogManager.error(
                         context,
@@ -304,6 +359,87 @@ class _EmiScheduleBody extends ConsumerWidget {
     return value == value.roundToDouble()
         ? value.toStringAsFixed(0)
         : value.toStringAsFixed(2);
+  }
+}
+
+enum _EmiPayMode { full, custom }
+
+class _PayModeChip extends StatelessWidget {
+  const _PayModeChip({
+    required this.selected,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? accent.withValues(alpha: 0.12)
+                : context.surfaceColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? accent.withValues(alpha: 0.45) : context.borderColor,
+              width: selected ? 1.4 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    selected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    size: 16,
+                    color: selected ? accent : context.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: selected ? accent : context.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: selected ? accent : context.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
