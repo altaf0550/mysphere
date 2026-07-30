@@ -7,6 +7,7 @@ import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
+import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
@@ -74,27 +75,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             children: [
               Center(
                 child: Container(
-                  width: 80,
-                  height: 80,
+                  width: 88,
+                  height: 88,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(26),
+                    gradient: context.brandGradient,
                     boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.15),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
+                      context.softShadow,
                     ],
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: Image.asset(
-                      Theme.of(context).brightness == Brightness.dark
-                          ? 'assets/images/splash_logo_dark.png'
-                          : 'assets/images/app_icon_no_bg.png',
-                      width: 80,
-                      height: 80,
-                      fit: BoxFit.cover,
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: Image.asset(
+                        'assets/images/app_icon.png',
+                        width: 88,
+                        height: 88,
+                        fit: BoxFit.cover,
+                      ),
                     ),
                   ),
                 ),
@@ -127,41 +126,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 32),
               if (_isRegister) ...[
-                TextField(
+                const SizedBox(height: 6),
+                AppTextField(
                   controller: _nameController,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Full Name',
-                    prefixIcon: Icon(AppIcons.user),
-                  ),
+                  labelText: 'Full Name',
+                  icon: AppIcons.user,
+                  iconColor: context.portfolioColor,
                 ),
                 const SizedBox(height: 14),
               ],
-              TextField(
+              AppTextField(
                 controller: _emailPhoneController,
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const [AutofillHints.email, AutofillHints.telephoneNumber],
-                decoration: InputDecoration(
-                  labelText: 'Email or Phone',
-                  hintText: 'you@email.com or +91XXXXXXXXXX',
-                  prefixIcon: Icon(_isPhone ? AppIcons.phone : AppIcons.mail),
-                ),
+                labelText: 'Email or Phone',
+                hintText: 'you@email.com or +91XXXXXXXXXX',
+                icon: _isPhone ? AppIcons.phone : AppIcons.mail,
+                iconColor: _isPhone ? context.inflowColor : context.portfolioColor,
               ),
               if (!_isPhone) ...[
                 const SizedBox(height: 14),
-                TextField(
+                AppTextField(
                   controller: _passwordController,
                   obscureText: _obscure,
                   autofillHints: _isRegister
                       ? const [AutofillHints.newPassword]
                       : const [AutofillHints.password],
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      onPressed: () => setState(() => _obscure = !_obscure),
-                      icon: Icon(_obscure ? AppIcons.eye : AppIcons.eyeOff),
-                    ),
+                  labelText: 'Password',
+                  icon: Icons.lock_outline,
+                  iconColor: context.warningColor,
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                    icon: Icon(_obscure ? AppIcons.eye : AppIcons.eyeOff),
                   ),
                 ),
               ],
@@ -202,20 +199,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               OutlinedButton(
                 onPressed: _loading ? null : _google,
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  foregroundColor: context.textPrimary,
-                  side: BorderSide(color: context.borderColor),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  backgroundColor: context.surfaceElevatedColor,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    SvgPicture.asset(
-                      'assets/images/google_logo.svg',
-                      width: 22,
-                      height: 22,
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: context.surfaceColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: context.borderColor),
+                      ),
+                      alignment: Alignment.center,
+                      child: SvgPicture.asset(
+                        'assets/images/google_logo.svg',
+                        width: 18,
+                        height: 18,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     const Text('Continue with Google'),

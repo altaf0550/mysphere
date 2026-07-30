@@ -8,6 +8,8 @@ import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/core/widgets/app_icon_badge.dart';
+import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/profile/domain/entities/user_profile.dart';
@@ -119,7 +121,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 children: [
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(AppIcons.calendar, color: context.portfolioColor),
+                    leading: AppIconBadge(
+                      icon: AppIcons.calendar,
+                      accentColor: context.portfolioColor,
+                      isActive: true,
+                    ),
                     title: const Text('Member Since'),
                     subtitle: Text(
                       profile.isSetup
@@ -130,7 +136,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   const Divider(),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(AppIcons.wallet, color: context.inflowColor),
+                    leading: AppIconBadge(
+                      icon: AppIcons.wallet,
+                      accentColor: context.inflowColor,
+                      isActive: true,
+                    ),
                     title: const Text('Currency'),
                     subtitle: Text(
                       '${AppConstants.currencyCode} (${AppConstants.currencySymbol})',
@@ -216,7 +226,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(AppIcons.camera, color: context.portfolioColor),
+              leading: AppIconBadge(
+                icon: AppIcons.camera,
+                accentColor: context.portfolioColor,
+                isActive: true,
+              ),
               title: const Text('Choose from Gallery'),
               onTap: () async {
                 Navigator.pop(context);
@@ -227,7 +241,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               const Divider(),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(AppIcons.trash, color: context.outflowColor),
+                leading: AppIconBadge(
+                  icon: AppIcons.trash,
+                  accentColor: context.outflowColor,
+                  isActive: true,
+                ),
                 title: Text(
                   'Remove Photo',
                   style: TextStyle(color: context.outflowColor),
@@ -417,19 +435,15 @@ class _ProfileField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return AppTextField(
       controller: controller,
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
       maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        prefixIcon: Icon(icon, size: 20),
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-      ),
+      labelText: label,
+      hintText: hint,
+      icon: icon,
+      iconColor: context.portfolioColor,
     );
   }
 }

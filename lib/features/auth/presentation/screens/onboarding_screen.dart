@@ -7,6 +7,7 @@ import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
+import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mysphere/features/profile/presentation/providers/profile_provider.dart';
@@ -139,14 +140,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
               ),
               const SizedBox(height: 32),
-              TextField(
+              AppTextField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Your Name',
-                  prefixIcon: Icon(AppIcons.user),
-                  hintText: 'What should we call you?',
-                ),
+                labelText: 'Your Name',
+                hintText: 'What should we call you?',
+                icon: AppIcons.user,
+                iconColor: context.portfolioColor,
               ),
               const SizedBox(height: 36),
               AnimatedButton(

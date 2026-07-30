@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
+import 'package:mysphere/core/widgets/app_icon_badge.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 import 'package:mysphere/features/home/presentation/widgets/balance_card.dart';
 import 'package:mysphere/features/home/presentation/widgets/expense_donut_chart.dart';
@@ -108,16 +109,15 @@ class _Header extends StatelessWidget {
                   height: 48,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: context.surfaceColor,
-                    border: Border.all(color: context.borderColor),
-                    boxShadow: [context.cardShadow],
+                    gradient: context.brandGradient,
+                    boxShadow: [context.softShadow],
                   ),
                   child: ClipOval(
                     child: Padding(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(2),
                       child: Image.asset(
-                        'assets/images/app_icon_no_bg.png',
-                        fit: BoxFit.contain,
+                        'assets/images/app_icon.png',
+                        fit: BoxFit.cover,
                       ),
                     ),
                   ),
@@ -144,10 +144,11 @@ class _Header extends StatelessWidget {
         ),
         IconButton(
           onPressed: () => _pickMonth(context),
-          icon: Icon(
-            AppIcons.chevronDown,
-            color: context.textSecondary,
-            size: 20,
+          icon: AppIconBadge(
+            icon: AppIcons.chevronDown,
+            size: 40,
+            iconSize: 18,
+            accentColor: context.portfolioColor,
           ),
         ),
       ],

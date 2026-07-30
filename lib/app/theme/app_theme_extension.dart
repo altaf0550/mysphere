@@ -37,9 +37,29 @@ extension AppThemeX on BuildContext {
   Color get portfolioColor =>
       isDark ? AppColors.darkPortfolio : AppColors.lightPortfolio;
 
+  Color get surfaceElevatedColor =>
+      isDark ? const Color(0xFF243244) : const Color(0xFFFDFEFF);
+
+  Color get accentTint =>
+      isDark ? const Color(0xFF112A2B) : const Color(0xFFE8F7F5);
+
+  LinearGradient get brandGradient => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: isDark
+            ? const [Color(0xFF10B981), Color(0xFF8B5CF6)]
+            : const [Color(0xFF0D9488), Color(0xFF4F46E5)],
+      );
+
   BoxShadow get cardShadow => BoxShadow(
         color: const Color(0xFF0F172A).withValues(alpha: isDark ? 0.2 : 0.04),
         blurRadius: 4,
         offset: const Offset(0, 2),
+      );
+
+  BoxShadow get softShadow => BoxShadow(
+        color: const Color(0xFF020617).withValues(alpha: isDark ? 0.22 : 0.08),
+        blurRadius: isDark ? 18 : 14,
+        offset: const Offset(0, 8),
       );
 }

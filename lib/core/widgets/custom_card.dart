@@ -10,6 +10,7 @@ class CustomCard extends StatelessWidget {
     this.onTap,
     this.radius,
     this.color,
+    this.showAccent = false,
   });
 
   final Widget child;
@@ -17,6 +18,7 @@ class CustomCard extends StatelessWidget {
   final VoidCallback? onTap;
   final double? radius;
   final Color? color;
+  final bool showAccent;
 
   @override
   Widget build(BuildContext context) {
@@ -31,16 +33,22 @@ class CustomCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        boxShadow: [context.cardShadow],
+        gradient: showAccent ? context.brandGradient : null,
+        boxShadow: [context.softShadow],
       ),
       child: Material(
-        color: surfaceColor,
+        color: showAccent ? Colors.transparent : surfaceColor,
         borderRadius: borderRadius,
         clipBehavior: Clip.antiAlias,
         child: Ink(
           decoration: BoxDecoration(
             borderRadius: borderRadius,
-            border: Border.all(color: context.borderColor),
+            color: surfaceColor,
+            border: Border.all(
+              color: showAccent
+                  ? Colors.white.withValues(alpha: context.isDark ? 0.08 : 0.2)
+                  : context.borderColor,
+            ),
           ),
           child: onTap == null
               ? cardChild

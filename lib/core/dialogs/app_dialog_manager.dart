@@ -202,6 +202,11 @@ class _AppDialogContent extends StatelessWidget {
                     },
                     style: FilledButton.styleFrom(
                       backgroundColor: color,
+                      foregroundColor: _buttonForeground(color),
+                      minimumSize: const Size.fromHeight(56),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
                     ),
                     child: Text(config.confirmLabel),
                   ),
@@ -224,6 +229,10 @@ class _AppDialogContent extends StatelessWidget {
       AppDialogType.confirm => (AppIcons.helpCircle, context.textPrimary),
       AppDialogType.info => (AppIcons.info, context.inflowColor),
     };
+  }
+
+  Color _buttonForeground(Color background) {
+    return background.computeLuminance() > 0.45 ? Colors.black : Colors.white;
   }
 }
 

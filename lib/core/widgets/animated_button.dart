@@ -12,6 +12,7 @@ class AnimatedButton extends StatefulWidget {
     this.isOutlined = false,
     this.expand = true,
     this.color,
+    this.compact = false,
   });
 
   final String label;
@@ -21,6 +22,7 @@ class AnimatedButton extends StatefulWidget {
   final bool isOutlined;
   final bool expand;
   final Color? color;
+  final bool compact;
 
   @override
   State<AnimatedButton> createState() => _AnimatedButtonState();
@@ -35,18 +37,59 @@ class _AnimatedButtonState extends State<AnimatedButton> {
     final child = AnimatedScale(
       scale: _pressed ? 0.96 : 1,
       duration: const Duration(milliseconds: 100),
-      child: widget.isOutlined
-          ? OutlinedButton.icon(
-              onPressed: widget.isLoading ? null : widget.onPressed,
-              icon: _buildIcon(color),
-              label: _buildLabel(),
-            )
-          : FilledButton.icon(
-              onPressed: widget.isLoading ? null : widget.onPressed,
-              style: FilledButton.styleFrom(backgroundColor: color),
-              icon: _buildIcon(Colors.white),
-              label: _buildLabel(color: Colors.white),
-            ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.compact ? 16 : 18),
+          gradient: widget.isOutlined
+              ? null
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    color,
+                    color.withValues(alpha: 0.84),
+                  ],
+                ),
+          boxShadow: widget.onPressed == null || widget.isOutlined
+              ? null
+              : [context.softShadow],
+        ),
+        child: widget.isOutlined
+            ? OutlinedButton.icon(
+                onPressed: widget.isLoading ? null : widget.onPressed,
+                style: OutlinedButton.styleFrom(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: widget.compact ? 12 : 15,
+                  ),
+                  side: BorderSide(color: context.borderColor),
+                  backgroundColor: context.surfaceElevatedColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.circular(widget.compact ? 16 : 18),
+                  ),
+                ),
+                icon: _buildIcon(color),
+                label: _buildLabel(),
+              )
+            : FilledButton.icon(
+                onPressed: widget.isLoading ? null : widget.onPressed,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: widget.compact ? 12 : 15,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.circular(widget.compact ? 16 : 18),
+                  ),
+                ),
+                icon: _buildIcon(Colors.white),
+                label: _buildLabel(color: Colors.white),
+              ),
+      ),
     );
 
     return GestureDetector(

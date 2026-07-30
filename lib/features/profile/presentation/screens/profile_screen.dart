@@ -7,6 +7,7 @@ import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
+import 'package:mysphere/core/widgets/app_icon_badge.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mysphere/features/goals/presentation/providers/sinking_fund_provider.dart';
@@ -46,6 +47,7 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: 24),
               CustomCard(
                 radius: 24,
+                showAccent: true,
                 onTap: () => context.push('/profile/edit'),
                 child: Row(
                   children: [
@@ -98,7 +100,11 @@ class ProfileScreen extends ConsumerWidget {
                 radius: 24,
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(AppIcons.settings, color: context.portfolioColor),
+                  leading: AppIconBadge(
+                    icon: AppIcons.settings,
+                    accentColor: context.portfolioColor,
+                    isActive: true,
+                  ),
                   title: const Text('Settings'),
                   subtitle: const Text('Theme, typography & appearance'),
                   trailing: const Icon(AppIcons.chevronRight),
@@ -113,7 +119,11 @@ class ProfileScreen extends ConsumerWidget {
                   children: [
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(AppIcons.lend, color: context.inflowColor),
+                      leading: AppIconBadge(
+                        icon: AppIcons.lend,
+                        accentColor: context.inflowColor,
+                        isActive: true,
+                      ),
                       title: const Text('Split & Lend Tracker'),
                       subtitle: lends.maybeWhen(
                         data: (records) => Text(
@@ -129,8 +139,11 @@ class ProfileScreen extends ConsumerWidget {
                     const Divider(),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading:
-                          Icon(AppIcons.portfolio, color: context.portfolioColor),
+                      leading: AppIconBadge(
+                        icon: AppIcons.portfolio,
+                        accentColor: context.portfolioColor,
+                        isActive: true,
+                      ),
                       title: const Text('Investment Portfolio'),
                       subtitle: portfolio.maybeWhen(
                         data: (s) => Text(
@@ -147,8 +160,11 @@ class ProfileScreen extends ConsumerWidget {
                     const Divider(),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading:
-                          Icon(AppIcons.piggyBank, color: context.portfolioColor),
+                      leading: AppIconBadge(
+                        icon: AppIcons.piggyBank,
+                        accentColor: context.portfolioColor,
+                        isActive: true,
+                      ),
                       title: const Text('Sinking Funds'),
                       subtitle: funds.maybeWhen(
                         data: (items) => Text(
@@ -172,22 +188,33 @@ class ProfileScreen extends ConsumerWidget {
                   children: [
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(AppIcons.info, color: context.inflowColor),
+                      leading: AppIconBadge(
+                        icon: AppIcons.info,
+                        accentColor: context.inflowColor,
+                        isActive: true,
+                      ),
                       title: const Text('Firebase Project'),
                       subtitle: const Text(AppConstants.appName),
                     ),
                     const Divider(),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(AppIcons.mail, color: context.portfolioColor),
+                      leading: AppIconBadge(
+                        icon: AppIcons.mail,
+                        accentColor: context.portfolioColor,
+                        isActive: true,
+                      ),
                       title: const Text('Signed in as'),
                       subtitle: Text(user?.email ?? 'Not signed in'),
                     ),
                     const Divider(),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.logout,
-                          color: Theme.of(context).colorScheme.error),
+                      leading: AppIconBadge(
+                        icon: Icons.logout,
+                        accentColor: Theme.of(context).colorScheme.error,
+                        isActive: true,
+                      ),
                       title: Text(
                         'Sign Out',
                         style: TextStyle(
