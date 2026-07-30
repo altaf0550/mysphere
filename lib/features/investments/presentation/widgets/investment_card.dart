@@ -66,7 +66,7 @@ class InvestmentCard extends ConsumerWidget {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
-                          investmentTypeLabel(investment.type),
+                          '${investmentTypeLabel(investment.type)} · ${investmentPlanLabel(investment.plan)}',
                           style: Theme.of(context)
                               .textTheme
                               .bodySmall
@@ -103,6 +103,13 @@ class InvestmentCard extends ConsumerWidget {
                     value: money.format(investment.investedAmount),
                   ),
                   const SizedBox(width: 24),
+                  if (investment.plan == InvestmentPlan.sip) ...[
+                    _Metric(
+                      label: 'SIP Now',
+                      value: money.format(investment.currentSipAmount ?? 0),
+                    ),
+                    const SizedBox(width: 24),
+                  ],
                   _Metric(
                     label: 'Gain/Loss',
                     value: money.format(investment.gainLoss),
@@ -110,7 +117,9 @@ class InvestmentCard extends ConsumerWidget {
                   ),
                   const Spacer(),
                   Text(
-                    'Updated ${AppDateUtils.dayMonth(investment.lastUpdated)}',
+                    investment.plan == InvestmentPlan.sip
+                        ? 'SIP ${AppDateUtils.dayMonth(investment.sipStartDate ?? investment.lastUpdated)}'
+                        : 'Invested ${AppDateUtils.dayMonth(investment.investedDate ?? investment.lastUpdated)}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: context.textSecondary,
                         ),

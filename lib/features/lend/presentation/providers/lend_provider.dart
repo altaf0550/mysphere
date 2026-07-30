@@ -363,17 +363,25 @@ class InvestmentController extends AsyncNotifier<void> {
   Future<bool> add({
     required String name,
     required InvestmentType type,
+    required InvestmentPlan plan,
     required double investedAmount,
     required double currentValue,
+    DateTime? investedDate,
+    DateTime? sipStartDate,
+    double? currentSipAmount,
   }) async {
     if (name.trim().isEmpty || investedAmount <= 0) return false;
     final investment = Investment(
       uuid: const Uuid().v4(),
       name: name.trim(),
       type: type,
+      plan: plan,
       investedAmount: investedAmount,
       currentValue: currentValue,
       lastUpdated: DateTime.now(),
+      investedDate: investedDate,
+      sipStartDate: sipStartDate,
+      currentSipAmount: currentSipAmount,
     );
     final result = await ref.read(investmentRepositoryProvider).add(investment);
     return result.isRight();

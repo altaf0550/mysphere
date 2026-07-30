@@ -78,17 +78,29 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
         uuid: m['uuid'] as String,
         name: m['name'] as String,
         type: parseInvestmentType(m['type'] as String),
+        plan: parseInvestmentPlan(m['plan'] as String?),
         investedAmount: (m['investedAmount'] as num).toDouble(),
         currentValue: (m['currentValue'] as num).toDouble(),
         lastUpdated: DateTime.parse(m['lastUpdated'] as String),
+        investedDate: m['investedDate'] != null
+            ? DateTime.parse(m['investedDate'] as String)
+            : null,
+        sipStartDate: m['sipStartDate'] != null
+            ? DateTime.parse(m['sipStartDate'] as String)
+            : null,
+        currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
       );
 
   Map<String, dynamic> _toMap(Investment investment) => investmentToMap(
         uuid: investment.uuid,
         name: investment.name,
         type: investment.type,
+        plan: investment.plan,
         investedAmount: investment.investedAmount,
         currentValue: investment.currentValue,
         lastUpdated: investment.lastUpdated,
+        investedDate: investment.investedDate,
+        sipStartDate: investment.sipStartDate,
+        currentSipAmount: investment.currentSipAmount,
       );
 }

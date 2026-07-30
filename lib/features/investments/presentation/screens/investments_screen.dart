@@ -9,6 +9,7 @@ import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
+import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
@@ -127,7 +128,15 @@ class InvestmentsScreen extends ConsumerWidget {
           ? investment.currentValue.toStringAsFixed(0)
           : '',
     );
+    final sipAmountController = TextEditingController(
+      text: investment?.currentSipAmount != null
+          ? investment!.currentSipAmount!.toStringAsFixed(0)
+          : '',
+    );
     var type = investment?.type ?? InvestmentType.mutualFund;
+    var plan = investment?.plan ?? InvestmentPlan.oneTime;
+    var investedDate = investment?.investedDate ?? DateTime.now();
+    var sipStartDate = investment?.sipStartDate ?? DateTime.now();
     final currencySymbol = ref.read(currencySymbolProvider);
 
     await AppDialogManager.showBottomSheet(
@@ -150,7 +159,12 @@ class InvestmentsScreen extends ConsumerWidget {
                       )
                       .toList(),
                   selected: {type},
-                  onSelectionChanged: (s) => setState(() => type = s.first),
+                  onSelectionChanged: (s) => setState(() {
+                    type = s.first;
+                    if (type != InvestmentType.mutualFund) {
+                      plan = InvestmentPlan.oneTime;
+                    }
+                  }),
                   style: ButtonStyle(
                     backgroundColor:
                         WidgetStateProperty.resolveWith((states) {
@@ -171,6 +185,40 @@ class InvestmentsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+                if (type == InvestmentType.mutualFund) ...[
+                  const SizedBox(height: 16),
+                  SegmentedButton<InvestmentPlan>(
+                    segments: InvestmentPlan.values
+                        .map(
+                          (p) => ButtonSegment(
+                            value: p,
+                            label: Text(investmentPlanLabel(p)),
+                          ),
+                        )
+                        .toList(),
+                    selected: {plan},
+                    onSelectionChanged: (s) => setState(() => plan = s.first),
+                    style: ButtonStyle(
+                      backgroundColor:
+                          WidgetStateProperty.resolveWith((states) {
+                        if (states.contains(WidgetState.selected)) {
+                          return context.warningColor.withValues(alpha: 0.15);
+                        }
+                        return null;
+                      }),
+                      foregroundColor:
+                          WidgetStateProperty.resolveWith((states) {
+                        if (states.contains(WidgetState.selected)) {
+                          return context.warningColor;
+                        }
+                        return context.textSecondary;
+                      }),
+                      side: WidgetStatePropertyAll(
+                        BorderSide(color: context.borderColor),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 AppTextField(
                   controller: nameController,
@@ -181,7 +229,9 @@ class InvestmentsScreen extends ConsumerWidget {
                 AppTextField(
                   controller: investedController,
                   variant: AppTextFieldVariant.amount,
-                  labelText: 'Invested Amount',
+                  labelText: plan == InvestmentPlan.sip
+                      ? 'Invested Till Now'
+                      : 'Invested Amount',
                   prefixText: '$currencySymbol ',
                   icon: AppIcons.coins,
                 ),
@@ -193,6 +243,82 @@ class InvestmentsScreen extends ConsumerWidget {
                   prefixText: '$currencySymbol ',
                   icon: AppIcons.trendingUp,
                 ),
+                const SizedBox(height: 12),
+                InkWell(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: plan == InvestmentPlan.sip
+                          ? sipStartDate
+                          : investedDate,
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime(2035),
+                    );
+                    if (picked != null) {
+                      setState(() {
+                        if (plan == InvestmentPlan.sip) {
+                          sipStartDate = picked;
+                        } else {
+                          investedDate = picked;
+                        }
+                      });
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: context.borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(AppIcons.calendar,
+                            size: 18, color: context.textSecondary),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                plan == InvestmentPlan.sip
+                                    ? 'SIP Started On'
+                                    : 'Invested On',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: context.textSecondary),
+                              ),
+                              Text(
+                                AppDateUtils.full(
+                                  plan == InvestmentPlan.sip
+                                      ? sipStartDate
+                                      : investedDate,
+                                ),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: context.textSecondary),
+                      ],
+                    ),
+                  ),
+                ),
+                if (plan == InvestmentPlan.sip) ...[
+                  const SizedBox(height: 12),
+                  AppTextField(
+                    controller: sipAmountController,
+                    variant: AppTextFieldVariant.amount,
+                    labelText: 'Current SIP Amount (from now)',
+                    prefixText: '$currencySymbol ',
+                    icon: Icons.repeat,
+                  ),
+                ],
                 const SizedBox(height: 20),
                 AnimatedButton(
                   label: isEdit ? 'Save Changes' : 'Save Investment',
@@ -201,16 +327,22 @@ class InvestmentsScreen extends ConsumerWidget {
                         double.tryParse(investedController.text.trim());
                     final current =
                         double.tryParse(currentController.text.trim());
+                    final sipAmount =
+                        double.tryParse(sipAmountController.text.trim());
                     if (invested == null ||
                         invested <= 0 ||
                         current == null ||
                         current < 0 ||
+                        (plan == InvestmentPlan.sip &&
+                            (sipAmount == null || sipAmount <= 0)) ||
                         nameController.text.trim().isEmpty) {
                       await AppDialogManager.error(
                         context,
                         title: 'Invalid Input',
                         message:
-                            'Enter a valid name, invested amount, and current value.',
+                            plan == InvestmentPlan.sip
+                                ? 'Enter valid name, invested till now, current value, and current SIP amount.'
+                                : 'Enter a valid name, invested amount, and current value.',
                       );
                       return;
                     }
@@ -223,8 +355,18 @@ class InvestmentsScreen extends ConsumerWidget {
                         investment.copyWith(
                           name: nameController.text.trim(),
                           type: type,
+                          plan: plan,
                           investedAmount: invested,
                           currentValue: current,
+                          investedDate:
+                              plan == InvestmentPlan.oneTime ? investedDate : null,
+                          sipStartDate:
+                              plan == InvestmentPlan.sip ? sipStartDate : null,
+                          currentSipAmount:
+                              plan == InvestmentPlan.sip ? sipAmount : null,
+                          clearInvestedDate: plan != InvestmentPlan.oneTime,
+                          clearSipStartDate: plan != InvestmentPlan.sip,
+                          clearCurrentSipAmount: plan != InvestmentPlan.sip,
                           lastUpdated: DateTime.now(),
                         ),
                       );
@@ -232,8 +374,15 @@ class InvestmentsScreen extends ConsumerWidget {
                       ok = await controller.add(
                         name: nameController.text,
                         type: type,
+                        plan: plan,
                         investedAmount: invested,
                         currentValue: current,
+                        investedDate:
+                            plan == InvestmentPlan.oneTime ? investedDate : null,
+                        sipStartDate:
+                            plan == InvestmentPlan.sip ? sipStartDate : null,
+                        currentSipAmount:
+                            plan == InvestmentPlan.sip ? sipAmount : null,
                       );
                     }
 

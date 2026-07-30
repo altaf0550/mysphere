@@ -1,8 +1,8 @@
 class AppConstants {
   AppConstants._();
 
-  static const appName = 'MySphere';
-  static const storeTitle = 'MySphere: Money Manager';
+  static const appName = 'My Sphere';
+  static const storeTitle = 'My Sphere';
   static const tagline = 'Your Life. Organized.';
 
   static const currencySymbol = '₹';
@@ -42,6 +42,8 @@ enum FinanceRepaymentStyle {
 enum FinanceInstallmentStatus { pending, partial, paid, overdue }
 
 enum InvestmentType { mutualFund, stock, chitFund }
+
+enum InvestmentPlan { oneTime, sip }
 
 enum AppFontFamily {
   inter('Inter'),

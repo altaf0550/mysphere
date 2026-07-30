@@ -19,3 +19,8 @@ String investmentTypeLabel(InvestmentType type) => switch (type) {
       InvestmentType.stock => 'Stock',
       InvestmentType.chitFund => 'Chit Fund',
     };
+
+String investmentPlanLabel(InvestmentPlan plan) => switch (plan) {
+      InvestmentPlan.oneTime => 'One Time',
+      InvestmentPlan.sip => 'SIP',
+    };
