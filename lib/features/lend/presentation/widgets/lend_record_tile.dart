@@ -13,11 +13,13 @@ class LendRecordTile extends ConsumerWidget {
     required this.record,
     this.onTap,
     this.onRecordPayment,
+    this.onViewSchedule,
   });
 
   final LendRecord record;
   final VoidCallback? onTap;
   final VoidCallback? onRecordPayment;
+  final VoidCallback? onViewSchedule;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -127,14 +129,85 @@ class LendRecordTile extends ConsumerWidget {
                     ),
                   ],
                 ),
+                if (record.nextDueInstallment != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Next due: ${AppDateUtils.dayMonth(record.nextDueInstallment!.dueDate)} · ${money.format(record.nextDueInstallment!.needToPay)}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: record.nextDueInstallment!.status ==
+                                  EmiInstallmentStatus.overdue
+                              ? context.outflowColor
+                              : context.textSecondary,
+                        ),
+                  ),
+                ],
               ],
-              if (record.status != LendStatus.settled && onRecordPayment != null) ...[
+              if (record.hasFinanceSchedule) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '${money.format(record.principalAmount ?? 0)} @ ${record.interestRatePerHundred ?? 0}/100 per month',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                if (record.nextDueFinanceInstallment != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Next due: ${AppDateUtils.dayMonth(record.nextDueFinanceInstallment!.dueDate)} · ${money.format(record.nextDueFinanceInstallment!.needToPay)}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: record.nextDueFinanceInstallment!.status ==
+                                  FinanceInstallmentStatus.overdue
+                              ? context.outflowColor
+                              : context.textSecondary,
+                        ),
+                  ),
+                ],
+              ],
+              if (onViewSchedule != null) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: onViewSchedule,
+                    child: Text(
+                      record.hasFinanceSchedule
+                          ? 'View Finance Schedule'
+                          : 'View EMI Schedule',
+                    ),
+                  ),
+                ),
+              ],
+              if (record.status != LendStatus.settled &&
+                  onRecordPayment != null &&
+                  !record.hasEmiSchedule) ...[
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: onRecordPayment,
                     child: const Text('Record Payment'),
+                  ),
+                ),
+              ],
+              if (record.status != LendStatus.settled &&
+                  onRecordPayment != null &&
+                  record.hasEmiSchedule) ...[
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: onRecordPayment,
+                    child: const Text('Record EMI Payment'),
+                  ),
+                ),
+              ],
+              if (record.status != LendStatus.settled &&
+                  onRecordPayment != null &&
+                  record.hasFinanceSchedule) ...[
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: onRecordPayment,
+                    child: const Text('Record Finance Payment'),
                   ),
                 ),
               ],
@@ -157,6 +230,7 @@ class _KindBadge extends StatelessWidget {
       LendRecordKind.cash => (Icons.payments_outlined, context.inflowColor),
       LendRecordKind.emi => (Icons.credit_score_outlined, context.emiColor),
       LendRecordKind.cardPurchase => (Icons.credit_card_outlined, context.cardPurchaseColor),
+      LendRecordKind.finance => (Icons.account_balance_outlined, context.warningColor),
     };
 
     return Container(

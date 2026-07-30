@@ -1,4 +1,6 @@
 import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
+import 'package:mysphere/features/lend/domain/entities/finance_installment.dart';
 
 class LendRecord {
   const LendRecord({
@@ -14,6 +16,12 @@ class LendRecord {
     this.monthlyEmiAmount,
     this.totalInstallments,
     this.paidInstallments = 0,
+    this.installments = const [],
+    this.principalAmount,
+    this.interestRatePerHundred,
+    this.financeTenureMonths,
+    this.financeRepaymentStyle,
+    this.financeInstallments = const [],
     this.note,
     this.id,
   });
@@ -30,8 +38,16 @@ class LendRecord {
   final double? monthlyEmiAmount;
   final int? totalInstallments;
   final int paidInstallments;
+  final List<EmiInstallment> installments;
+  final double? principalAmount;
+  final double? interestRatePerHundred;
+  final int? financeTenureMonths;
+  final FinanceRepaymentStyle? financeRepaymentStyle;
+  final List<FinanceInstallment> financeInstallments;
   final DateTime date;
   final String? note;
+
+  DateTime get startDate => date;
 
   double get remaining => totalAmount - paidAmount;
   double get progress => totalAmount > 0 ? paidAmount / totalAmount : 0;
@@ -39,10 +55,33 @@ class LendRecord {
   bool get isLent => direction == LendDirection.lent;
   bool get isEmi => kind == LendRecordKind.emi;
   bool get isCardPurchase => kind == LendRecordKind.cardPurchase;
+  bool get isFinance => kind == LendRecordKind.finance;
+  bool get hasEmiSchedule => isEmi && installments.isNotEmpty;
+  bool get hasFinanceSchedule => isFinance && financeInstallments.isNotEmpty;
+
+  int get computedPaidInstallments =>
+      installments.where((e) => e.isPaid).length;
 
   String? get emiProgressLabel {
     if (totalInstallments == null || totalInstallments == 0) return null;
-    return '$paidInstallments / $totalInstallments EMIs';
+    final paid = hasEmiSchedule ? computedPaidInstallments : paidInstallments;
+    return '$paid / $totalInstallments EMIs';
+  }
+
+  EmiInstallment? get nextDueInstallment {
+    if (!hasEmiSchedule) return null;
+    final unpaid = installments.where((e) => !e.isPaid).toList();
+    if (unpaid.isEmpty) return null;
+    unpaid.sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    return unpaid.first;
+  }
+
+  FinanceInstallment? get nextDueFinanceInstallment {
+    if (!hasFinanceSchedule) return null;
+    final unpaid = financeInstallments.where((e) => !e.isPaid).toList();
+    if (unpaid.isEmpty) return null;
+    unpaid.sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    return unpaid.first;
   }
 
   LendRecord copyWith({
@@ -56,12 +95,19 @@ class LendRecord {
     double? monthlyEmiAmount,
     int? totalInstallments,
     int? paidInstallments,
+    List<EmiInstallment>? installments,
+    double? principalAmount,
+    double? interestRatePerHundred,
+    int? financeTenureMonths,
+    FinanceRepaymentStyle? financeRepaymentStyle,
+    List<FinanceInstallment>? financeInstallments,
     DateTime? date,
     String? note,
     bool clearItemName = false,
     bool clearNote = false,
     bool clearMonthlyEmi = false,
     bool clearTotalInstallments = false,
+    bool clearFinance = false,
   }) {
     return LendRecord(
       id: id,
@@ -79,8 +125,47 @@ class LendRecord {
           ? null
           : (totalInstallments ?? this.totalInstallments),
       paidInstallments: paidInstallments ?? this.paidInstallments,
+      installments: installments ?? this.installments,
+      principalAmount: clearFinance ? null : (principalAmount ?? this.principalAmount),
+      interestRatePerHundred: clearFinance
+          ? null
+          : (interestRatePerHundred ?? this.interestRatePerHundred),
+      financeTenureMonths:
+          clearFinance ? null : (financeTenureMonths ?? this.financeTenureMonths),
+      financeRepaymentStyle: clearFinance
+          ? null
+          : (financeRepaymentStyle ?? this.financeRepaymentStyle),
+      financeInstallments:
+          clearFinance ? const [] : (financeInstallments ?? this.financeInstallments),
       date: date ?? this.date,
       note: clearNote ? null : (note ?? this.note),
     );
+  }
+
+  static LendRecord withSyncedEmiTotals(LendRecord record) {
+    if (!record.hasEmiSchedule) return record;
+    final paid =
+        record.installments.fold(0.0, (sum, e) => sum + e.paidAmount);
+    final paidCount = record.installments.where((e) => e.isPaid).length;
+    return record.copyWith(
+      paidAmount: paid,
+      paidInstallments: paidCount,
+      status: _statusFor(paid, record.totalAmount),
+    );
+  }
+
+  static LendRecord withSyncedFinanceTotals(LendRecord record) {
+    if (!record.hasFinanceSchedule) return record;
+    final paid = record.financeInstallments.fold(0.0, (sum, e) => sum + e.paidAmount);
+    return record.copyWith(
+      paidAmount: paid,
+      status: _statusFor(paid, record.totalAmount),
+    );
+  }
+
+  static LendStatus _statusFor(double paid, double total) {
+    if (paid >= total) return LendStatus.settled;
+    if (paid > 0) return LendStatus.partial;
+    return LendStatus.pending;
   }
 }

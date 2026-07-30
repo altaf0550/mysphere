@@ -30,7 +30,16 @@ enum LendDirection { lent, borrowed }
 
 enum LendStatus { pending, partial, settled }
 
-enum LendRecordKind { cash, emi, cardPurchase }
+enum LendRecordKind { cash, emi, cardPurchase, finance }
+
+enum EmiInstallmentStatus { pending, partial, paid, overdue }
+
+enum FinanceRepaymentStyle {
+  interestOnlyThenPrincipal,
+  fullSettlementAtEnd,
+}
+
+enum FinanceInstallmentStatus { pending, partial, paid, overdue }
 
 enum InvestmentType { mutualFund, stock, chitFund }
 

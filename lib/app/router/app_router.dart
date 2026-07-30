@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/core/widgets/app_bottom_nav_bar.dart';
 import 'package:mysphere/features/analytics/presentation/screens/analytics_screen.dart';
@@ -8,6 +9,8 @@ import 'package:mysphere/features/auth/presentation/screens/login_screen.dart';
 import 'package:mysphere/features/auth/presentation/screens/onboarding_screen.dart';
 import 'package:mysphere/features/home/presentation/screens/home_screen.dart';
 import 'package:mysphere/features/investments/presentation/screens/investments_screen.dart';
+import 'package:mysphere/features/lend/presentation/screens/emi_schedule_screen.dart';
+import 'package:mysphere/features/lend/presentation/screens/finance_schedule_screen.dart';
 import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
 import 'package:mysphere/features/goals/presentation/screens/sinking_funds_screen.dart';
 import 'package:mysphere/features/profile/presentation/screens/edit_profile_screen.dart';
@@ -27,13 +30,12 @@ final _shellNavigatorProfileKey =
     GlobalKey<NavigatorState>(debugLabel: 'profile');
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final authAsync = ref.watch(authStateProvider);
-
-  return GoRouter(
+  final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/home',
     redirect: (context, state) {
       final loggingIn = state.matchedLocation == '/login';
+      final authAsync = ref.read(authStateProvider);
       final user = authAsync.asData?.value;
       final loading = authAsync.isLoading;
 
@@ -214,6 +216,52 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             );
           },
         ),
+        routes: [
+          GoRoute(
+            path: 'emi/:uuid',
+            parentNavigatorKey: _rootNavigatorKey,
+            pageBuilder: (context, state) {
+              final uuid = state.pathParameters['uuid']!;
+              return CustomTransitionPage(
+                child: EmiScheduleScreen(recordUuid: uuid),
+                transitionsBuilder: (context, animation, secondary, child) {
+                  return SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(1, 0),
+                      end: Offset.zero,
+                    ).animate(CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeOutCubic,
+                    )),
+                    child: child,
+                  );
+                },
+              );
+            },
+          ),
+          GoRoute(
+            path: 'finance/:uuid',
+            parentNavigatorKey: _rootNavigatorKey,
+            pageBuilder: (context, state) {
+              final uuid = state.pathParameters['uuid']!;
+              return CustomTransitionPage(
+                child: FinanceScheduleScreen(recordUuid: uuid),
+                transitionsBuilder: (context, animation, secondary, child) {
+                  return SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(1, 0),
+                      end: Offset.zero,
+                    ).animate(CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeOutCubic,
+                    )),
+                    child: child,
+                  );
+                },
+              );
+            },
+          ),
+        ],
       ),
       GoRoute(
         path: '/investments',
@@ -255,6 +303,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  ref.listen<AsyncValue<User?>>(authStateProvider, (_, _) {
+    router.refresh();
+  });
+  ref.listen<bool>(needsOnboardingProvider, (_, _) {
+    router.refresh();
+  });
+
+  ref.onDispose(router.dispose);
+  return router;
 });
 
 enum TransactionTypeRoute { income, expense }

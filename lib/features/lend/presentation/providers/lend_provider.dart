@@ -2,6 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/providers/repository_providers.dart';
 import 'package:mysphere/features/investments/domain/entities/investment.dart';
+import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
+import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
+import 'package:mysphere/features/lend/domain/entities/finance_installment.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 import 'package:uuid/uuid.dart';
 
@@ -75,11 +78,50 @@ class LendController extends AsyncNotifier<void> {
     String? itemName,
     double? monthlyEmiAmount,
     int? totalInstallments,
+    DateTime? startDate,
     String? note,
+    List<double>? installmentAmounts,
+    double? principalAmount,
+    double? interestRatePerHundred,
+    int? financeTenureMonths,
+    FinanceRepaymentStyle? financeRepaymentStyle,
   }) async {
     if (totalAmount <= 0 || personName.trim().isEmpty) return false;
+
+    final takenDate = startDate ?? DateTime.now();
+    List<EmiInstallment> installments = const [];
+    if (kind == LendRecordKind.emi &&
+        monthlyEmiAmount != null &&
+        monthlyEmiAmount > 0 &&
+        totalInstallments != null &&
+        totalInstallments > 0) {
+      installments = buildEmiSchedule(
+        startDate: takenDate,
+        monthlyEmi: monthlyEmiAmount,
+        count: totalInstallments,
+        installmentAmounts: installmentAmounts,
+      );
+    }
+    var financeInstallments = const <FinanceInstallment>[];
+    if (kind == LendRecordKind.finance &&
+        principalAmount != null &&
+        principalAmount > 0 &&
+        interestRatePerHundred != null &&
+        interestRatePerHundred > 0 &&
+        financeTenureMonths != null &&
+        financeTenureMonths > 0 &&
+        financeRepaymentStyle != null) {
+      financeInstallments = buildFinanceSchedule(
+        principalAmount: principalAmount,
+        ratePerHundredPerMonth: interestRatePerHundred,
+        tenureMonths: financeTenureMonths,
+        style: financeRepaymentStyle,
+        startDate: takenDate,
+      );
+    }
+
     final repo = ref.read(lendRepositoryProvider);
-    final record = LendRecord(
+    var record = LendRecord(
       uuid: const Uuid().v4(),
       personName: personName.trim(),
       totalAmount: totalAmount,
@@ -90,51 +132,211 @@ class LendController extends AsyncNotifier<void> {
       itemName: itemName?.trim(),
       monthlyEmiAmount: monthlyEmiAmount,
       totalInstallments: totalInstallments,
-      date: DateTime.now(),
+      installments: installments,
+      principalAmount: principalAmount,
+      interestRatePerHundred: interestRatePerHundred,
+      financeTenureMonths: financeTenureMonths,
+      financeRepaymentStyle: financeRepaymentStyle,
+      financeInstallments: financeInstallments,
+      date: takenDate,
       note: note,
     );
+    record = LendRecord.withSyncedEmiTotals(record);
+    record = LendRecord.withSyncedFinanceTotals(record);
     final result = await repo.add(record);
     return result.isRight();
   }
 
   Future<bool> recordPayment(LendRecord record, double amount) async {
     if (amount <= 0) return false;
-    final paid = (record.paidAmount + amount).clamp(0.0, record.totalAmount);
-    final status = _statusFor(paid, record.totalAmount);
 
-    var paidInstallments = record.paidInstallments;
-    if (record.isEmi &&
-        record.monthlyEmiAmount != null &&
-        record.monthlyEmiAmount! > 0) {
-      final newInstallments = (paid / record.monthlyEmiAmount!)
-          .floor()
-          .clamp(0, record.totalInstallments ?? 999);
-      paidInstallments = newInstallments;
+    if (record.hasEmiSchedule) {
+      final next = record.nextDueInstallment;
+      if (next == null) return false;
+      return recordEmiPayment(
+        record,
+        next.number,
+        addonAmount: next.addonAmount,
+        paidAmount: amount,
+        paidDate: DateTime.now(),
+      );
     }
 
+    if (record.hasFinanceSchedule) {
+      final next = record.nextDueFinanceInstallment;
+      if (next == null) return false;
+      return recordFinancePayment(
+        record,
+        next.number,
+        paidAmount: amount,
+        paidDate: DateTime.now(),
+      );
+    }
+
+    final paid = (record.paidAmount + amount).clamp(0.0, record.totalAmount);
     final updated = record.copyWith(
       paidAmount: paid,
-      status: status,
-      paidInstallments: paidInstallments,
+      status: _statusFor(paid, record.totalAmount),
     );
     final result = await ref.read(lendRepositoryProvider).update(updated);
     return result.isRight();
   }
 
-  Future<bool> saveRecord(LendRecord record) async {
+  Future<bool> recordEmiPayment(
+    LendRecord record,
+    int installmentNumber, {
+    required double addonAmount,
+    required double paidAmount,
+    DateTime? paidDate,
+    String? note,
+  }) async {
+    if (!record.hasEmiSchedule || paidAmount < 0) return false;
+
+    final updatedInstallments = record.installments.map((emi) {
+      if (emi.number != installmentNumber) return emi;
+      return emi.copyWith(
+        addonAmount: addonAmount,
+        paidAmount: paidAmount,
+        paidDate: paidDate ?? DateTime.now(),
+        note: note?.trim(),
+        clearNote: note == null || note.trim().isEmpty,
+      );
+    }).toList();
+
+    var updated = record.copyWith(installments: updatedInstallments);
+    updated = LendRecord.withSyncedEmiTotals(updated);
+    final result = await ref.read(lendRepositoryProvider).update(updated);
+    return result.isRight();
+  }
+
+  Future<bool> updateEmiAddon(
+    LendRecord record,
+    int installmentNumber,
+    double addonAmount,
+  ) async {
+    if (!record.hasEmiSchedule) return false;
+
+    final updatedInstallments = record.installments.map((emi) {
+      if (emi.number != installmentNumber) return emi;
+      return emi.copyWith(addonAmount: addonAmount);
+    }).toList();
+
+    var updated = record.copyWith(installments: updatedInstallments);
+    updated = LendRecord.withSyncedEmiTotals(updated);
+    final result = await ref.read(lendRepositoryProvider).update(updated);
+    return result.isRight();
+  }
+
+  Future<bool> recordFinancePayment(
+    LendRecord record,
+    int installmentNumber, {
+    required double paidAmount,
+    DateTime? paidDate,
+    String? note,
+  }) async {
+    if (!record.hasFinanceSchedule || paidAmount < 0) return false;
+
+    final updatedInstallments = record.financeInstallments.map((entry) {
+      if (entry.number != installmentNumber) return entry;
+      return entry.copyWith(
+        paidAmount: paidAmount,
+        paidDate: paidDate ?? DateTime.now(),
+        note: note?.trim(),
+        clearNote: note == null || note.trim().isEmpty,
+      );
+    }).toList();
+
+    var updated = record.copyWith(financeInstallments: updatedInstallments);
+    updated = LendRecord.withSyncedFinanceTotals(updated);
+    final result = await ref.read(lendRepositoryProvider).update(updated);
+    return result.isRight();
+  }
+
+  Future<bool> saveRecord(
+    LendRecord record, {
+    List<double>? installmentAmounts,
+    DateTime? startDate,
+  }) async {
     if (record.totalAmount <= 0 || record.personName.trim().isEmpty) {
       return false;
     }
-    final paid = record.paidAmount.clamp(0.0, record.totalAmount);
-    final updated = record.copyWith(
+
+    var updated = record.copyWith(
       personName: record.personName.trim(),
-      paidAmount: paid,
-      status: _statusFor(paid, record.totalAmount),
       itemName: record.itemName?.trim(),
       note: record.note?.trim(),
+      date: startDate ?? record.date,
       clearItemName: record.itemName == null || record.itemName!.trim().isEmpty,
       clearNote: record.note == null || record.note!.trim().isEmpty,
     );
+
+    if (updated.isEmi &&
+        updated.monthlyEmiAmount != null &&
+        updated.totalInstallments != null &&
+        updated.totalInstallments! > 0) {
+      final amounts = installmentAmounts ??
+          List.filled(updated.totalInstallments!, updated.monthlyEmiAmount!);
+      final schedule = updated.installments.isNotEmpty
+          ? rebuildEmiSchedulePreservingPayments(
+              startDate: updated.date,
+              installmentAmounts: amounts,
+              existing: updated.installments,
+            )
+          : buildEmiSchedule(
+              startDate: updated.date,
+              monthlyEmi: updated.monthlyEmiAmount!,
+              count: updated.totalInstallments!,
+              installmentAmounts: amounts,
+            );
+      updated = updated.copyWith(installments: schedule);
+    } else if (updated.isEmi &&
+        updated.installments.isEmpty &&
+        updated.monthlyEmiAmount != null &&
+        updated.totalInstallments != null &&
+        updated.totalInstallments! > 0) {
+      final schedule = buildEmiScheduleWithLegacyPaid(
+        startDate: updated.date,
+        monthlyEmi: updated.monthlyEmiAmount!,
+        count: updated.totalInstallments!,
+        legacyPaidAmount: updated.paidAmount,
+      );
+      updated = updated.copyWith(installments: schedule);
+    }
+
+    if (updated.isFinance &&
+        updated.principalAmount != null &&
+        updated.interestRatePerHundred != null &&
+        updated.financeTenureMonths != null &&
+        updated.financeTenureMonths! > 0 &&
+        updated.financeRepaymentStyle != null) {
+      final fresh = buildFinanceSchedule(
+        principalAmount: updated.principalAmount!,
+        ratePerHundredPerMonth: updated.interestRatePerHundred!,
+        tenureMonths: updated.financeTenureMonths!,
+        style: updated.financeRepaymentStyle!,
+        startDate: updated.date,
+      );
+      final schedule = updated.financeInstallments.isNotEmpty
+          ? rebuildFinanceSchedulePreservingPayments(
+              fresh: fresh,
+              existing: updated.financeInstallments,
+            )
+          : fresh;
+      updated = updated.copyWith(financeInstallments: schedule);
+    }
+
+    if (updated.hasEmiSchedule) {
+      updated = LendRecord.withSyncedEmiTotals(updated);
+    } else if (updated.hasFinanceSchedule) {
+      updated = LendRecord.withSyncedFinanceTotals(updated);
+    } else {
+      final paid = updated.paidAmount.clamp(0.0, updated.totalAmount);
+      updated = updated.copyWith(
+        paidAmount: paid,
+        status: _statusFor(paid, updated.totalAmount),
+      );
+    }
+
     final result = await ref.read(lendRepositoryProvider).update(updated);
     return result.isRight();
   }

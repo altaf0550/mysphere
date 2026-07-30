@@ -2,6 +2,8 @@ import 'package:fpdart/fpdart.dart';
 import 'package:mysphere/core/data/hive_boxes.dart';
 import 'package:mysphere/core/errors/failure.dart';
 import 'package:mysphere/features/lend/data/models/lend_record_model.dart';
+import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
+import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 
 abstract class LendRepository {
@@ -74,21 +76,73 @@ class LendRepositoryImpl implements LendRepository {
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  LendRecord _fromMap(Map<String, dynamic> m) => LendRecord(
-        uuid: m['uuid'] as String,
-        personName: m['personName'] as String,
-        totalAmount: (m['totalAmount'] as num).toDouble(),
-        paidAmount: (m['paidAmount'] as num).toDouble(),
-        direction: parseLendDirection(m['direction'] as String),
-        status: parseLendStatus(m['status'] as String),
-        kind: parseLendRecordKind(m['kind'] as String?),
-        itemName: m['itemName'] as String?,
-        monthlyEmiAmount: (m['monthlyEmiAmount'] as num?)?.toDouble(),
-        totalInstallments: m['totalInstallments'] as int?,
-        paidInstallments: m['paidInstallments'] as int? ?? 0,
-        date: DateTime.parse(m['date'] as String),
-        note: m['note'] as String?,
+  LendRecord _fromMap(Map<String, dynamic> m) {
+    final installments = parseInstallments(m['installments']);
+    final financeInstallments = parseFinanceInstallments(m['financeInstallments']);
+    final record = LendRecord(
+      uuid: m['uuid'] as String,
+      personName: m['personName'] as String,
+      totalAmount: (m['totalAmount'] as num).toDouble(),
+      paidAmount: (m['paidAmount'] as num).toDouble(),
+      direction: parseLendDirection(m['direction'] as String),
+      status: parseLendStatus(m['status'] as String),
+      kind: parseLendRecordKind(m['kind'] as String?),
+      itemName: m['itemName'] as String?,
+      monthlyEmiAmount: (m['monthlyEmiAmount'] as num?)?.toDouble(),
+      totalInstallments: m['totalInstallments'] as int?,
+      paidInstallments: m['paidInstallments'] as int? ?? 0,
+      installments: installments,
+      principalAmount: (m['principalAmount'] as num?)?.toDouble(),
+      interestRatePerHundred:
+          (m['interestRatePerHundred'] as num?)?.toDouble(),
+      financeTenureMonths: m['financeTenureMonths'] as int?,
+      financeRepaymentStyle:
+          parseFinanceRepaymentStyle(m['financeRepaymentStyle'] as String?),
+      financeInstallments: financeInstallments,
+      date: DateTime.parse(m['date'] as String),
+      note: m['note'] as String?,
+    );
+    return _migrateRecordIfNeeded(record);
+  }
+
+  LendRecord _migrateRecordIfNeeded(LendRecord record) {
+    if (record.isEmi &&
+        record.installments.isEmpty &&
+        record.monthlyEmiAmount != null &&
+        record.totalInstallments != null &&
+        record.totalInstallments! > 0) {
+      final schedule = buildEmiScheduleWithLegacyPaid(
+        startDate: record.date,
+        monthlyEmi: record.monthlyEmiAmount!,
+        count: record.totalInstallments!,
+        legacyPaidAmount: record.paidAmount,
       );
+      return LendRecord.withSyncedEmiTotals(
+        record.copyWith(installments: schedule),
+      );
+    }
+
+    if (record.isFinance &&
+        record.financeInstallments.isEmpty &&
+        record.principalAmount != null &&
+        record.interestRatePerHundred != null &&
+        record.financeTenureMonths != null &&
+        record.financeTenureMonths! > 0 &&
+        record.financeRepaymentStyle != null) {
+      final schedule = buildFinanceSchedule(
+        principalAmount: record.principalAmount!,
+        ratePerHundredPerMonth: record.interestRatePerHundred!,
+        tenureMonths: record.financeTenureMonths!,
+        style: record.financeRepaymentStyle!,
+        startDate: record.date,
+      );
+      return LendRecord.withSyncedFinanceTotals(
+        record.copyWith(financeInstallments: schedule),
+      );
+    }
+
+    return record;
+  }
 
   Map<String, dynamic> _toMap(LendRecord record) => lendRecordToMap(
         uuid: record.uuid,
@@ -103,6 +157,12 @@ class LendRepositoryImpl implements LendRepository {
         monthlyEmiAmount: record.monthlyEmiAmount,
         totalInstallments: record.totalInstallments,
         paidInstallments: record.paidInstallments,
+        installments: record.installments,
+        principalAmount: record.principalAmount,
+        interestRatePerHundred: record.interestRatePerHundred,
+        financeTenureMonths: record.financeTenureMonths,
+        financeRepaymentStyle: record.financeRepaymentStyle,
+        financeInstallments: record.financeInstallments,
         note: record.note,
       );
 }

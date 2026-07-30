@@ -1,0 +1,738 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mysphere/app/theme/app_theme_extension.dart';
+import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/constants/app_icons.dart';
+import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
+import 'package:mysphere/core/utils/currency_formatter.dart';
+import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/app_text_field.dart';
+import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
+import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
+import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
+
+class EmiScheduleScreen extends ConsumerWidget {
+  const EmiScheduleScreen({super.key, required this.recordUuid});
+
+  final String recordUuid;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final records = ref.watch(lendRecordsProvider);
+    return records.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => Scaffold(
+        appBar: AppBar(),
+        body: Center(child: Text('Error: $e')),
+      ),
+      data: (list) {
+        final record = list.cast<LendRecord?>().firstWhere(
+              (r) => r?.uuid == recordUuid,
+              orElse: () => null,
+            );
+        if (record == null || !record.hasEmiSchedule) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const Center(child: Text('EMI schedule not found')),
+          );
+        }
+        return _EmiScheduleBody(record: record);
+      },
+    );
+  }
+}
+
+class _EmiScheduleBody extends ConsumerWidget {
+  const _EmiScheduleBody({required this.record});
+
+  final LendRecord record;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final money = ref.watch(currencyFormatterProvider);
+    final accent = record.isLent ? context.inflowColor : context.outflowColor;
+    final nextDue = record.nextDueInstallment;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(record.itemName ?? 'EMI Schedule'),
+        leading: IconButton(
+          onPressed: () => context.pop(),
+          icon: const Icon(AppIcons.close),
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              children: [
+                _HeaderCard(record: record, accent: accent, money: money),
+                const SizedBox(height: 16),
+                if (nextDue != null) ...[
+                  _NextDueBanner(
+                    installment: nextDue,
+                    personName: record.personName,
+                    accent: accent,
+                    money: money,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                Text(
+                  'EMI Schedule',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                _ScheduleTableHeader(money: money),
+                ...record.installments.map(
+                  (emi) => _InstallmentRow(
+                    emi: emi,
+                    money: money,
+                    onTap: () => _showPaymentSheet(context, ref, record, emi),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showPaymentSheet(
+    BuildContext context,
+    WidgetRef ref,
+    LendRecord record,
+    EmiInstallment emi,
+  ) async {
+    final addonController =
+        TextEditingController(text: _formatAmount(emi.addonAmount));
+    final paidController =
+        TextEditingController(text: _formatAmount(emi.paidAmount));
+    var paidDate = emi.paidDate ?? DateTime.now();
+    final noteController = TextEditingController(text: emi.note ?? '');
+    final currencySymbol = ref.read(currencySymbolProvider);
+
+    double needToPay() {
+      final addon = double.tryParse(addonController.text.trim()) ?? 0;
+      return emi.baseEmi + addon;
+    }
+
+    await AppDialogManager.showBottomSheet(
+      context,
+      title: 'EMI #${emi.number}',
+      child: StatefulBuilder(
+        builder: (context, setState) {
+          final due = needToPay();
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _InfoRow(
+                  label: 'Base EMI',
+                  value: ref.read(currencyFormatterProvider).format(emi.baseEmi),
+                ),
+                _InfoRow(
+                  label: 'Due Date',
+                  value: AppDateUtils.full(emi.dueDate),
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: addonController,
+                  variant: AppTextFieldVariant.amount,
+                  labelText: 'Add-on (penalty / extra)',
+                  prefixText: '$currencySymbol ',
+                  hintText: '0',
+                  icon: Icons.add_circle_outline,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: context.emiColor.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: context.emiColor.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Need to Pay',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      Text(
+                        ref.read(currencyFormatterProvider).format(due),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: context.emiColor,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: paidController,
+                  variant: AppTextFieldVariant.amount,
+                  labelText: 'Amount Paid',
+                  prefixText: '$currencySymbol ',
+                  hintText: due.toStringAsFixed(0),
+                  icon: AppIcons.checkCircle,
+                  autofocus: emi.paidAmount == 0,
+                ),
+                const SizedBox(height: 12),
+                InkWell(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: paidDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2030),
+                    );
+                    if (picked != null) setState(() => paidDate = picked);
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: context.borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(AppIcons.calendar,
+                            size: 18, color: context.textSecondary),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Paid Date',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: context.textSecondary),
+                              ),
+                              Text(
+                                AppDateUtils.full(paidDate),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: context.textSecondary),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: noteController,
+                  labelText: 'Note (optional)',
+                  icon: Icons.edit_note_outlined,
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 20),
+                AnimatedButton(
+                  label: 'Save Payment',
+                  color: context.emiColor,
+                  onPressed: () async {
+                    final addon =
+                        double.tryParse(addonController.text.trim()) ?? 0;
+                    final paid =
+                        double.tryParse(paidController.text.trim()) ?? 0;
+                    if (paid < 0) {
+                      await AppDialogManager.error(
+                        context,
+                        title: 'Invalid Amount',
+                        message: 'Paid amount cannot be negative.',
+                      );
+                      return;
+                    }
+                    final ok = await ref
+                        .read(lendControllerProvider.notifier)
+                        .recordEmiPayment(
+                          record,
+                          emi.number,
+                          addonAmount: addon,
+                          paidAmount: paid,
+                          paidDate: paidDate,
+                          note: noteController.text.trim(),
+                        );
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                    if (ok) {
+                      await AppDialogManager.success(
+                        context,
+                        title: 'EMI #${emi.number} Updated',
+                      );
+                    } else {
+                      await AppDialogManager.error(
+                        context,
+                        title: 'Save Failed',
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  String _formatAmount(double value) {
+    if (value == 0) return '';
+    return value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(2);
+  }
+}
+
+class _HeaderCard extends StatelessWidget {
+  const _HeaderCard({
+    required this.record,
+    required this.accent,
+    required this.money,
+  });
+
+  final LendRecord record;
+  final Color accent;
+  final CurrencyFormatter money;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.surfaceColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            record.personName,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          if (record.itemName != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              record.itemName!,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: context.textSecondary),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _StatTile(
+                  label: 'Taken On',
+                  value: AppDateUtils.full(record.startDate),
+                ),
+              ),
+              Expanded(
+                child: _StatTile(
+                  label: 'Monthly EMI',
+                  value: money.format(record.monthlyEmiAmount ?? 0),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _StatTile(
+                  label: 'Total Paid',
+                  value: money.format(record.paidAmount),
+                  valueColor: accent,
+                ),
+              ),
+              Expanded(
+                child: _StatTile(
+                  label: 'Remaining',
+                  value: money.format(record.remaining),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: record.progress,
+              minHeight: 6,
+              backgroundColor: accent.withValues(alpha: 0.15),
+              color: accent,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            record.emiProgressLabel ?? '',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: context.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(color: context.textSecondary),
+        ),
+        Text(
+          value,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: valueColor,
+              ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NextDueBanner extends StatelessWidget {
+  const _NextDueBanner({
+    required this.installment,
+    required this.personName,
+    required this.accent,
+    required this.money,
+  });
+
+  final EmiInstallment installment;
+  final String personName;
+  final Color accent;
+  final CurrencyFormatter money;
+
+  @override
+  Widget build(BuildContext context) {
+    final isOverdue = installment.status == EmiInstallmentStatus.overdue;
+    final color = isOverdue ? context.outflowColor : accent;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isOverdue ? Icons.warning_amber_rounded : Icons.event_outlined,
+            color: color,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isOverdue
+                      ? 'EMI #${installment.number} Overdue'
+                      : 'Next Due: EMI #${installment.number}',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+                Text(
+                  '${AppDateUtils.full(installment.dueDate)} · ${money.format(installment.needToPay)} due from $personName',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: context.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScheduleTableHeader extends StatelessWidget {
+  const _ScheduleTableHeader({required this.money});
+
+  final CurrencyFormatter money;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: context.backgroundColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        border: Border.all(color: context.borderColor),
+      ),
+      child: Row(
+        children: const [
+          _HeaderCell('#', flex: 1),
+          _HeaderCell('EMI', flex: 2),
+          _HeaderCell('Add-on', flex: 2),
+          _HeaderCell('Due', flex: 2),
+          _HeaderCell('Paid', flex: 2),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderCell extends StatelessWidget {
+  const _HeaderCell(this.label, {required this.flex});
+
+  final String label;
+  final int flex;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      flex: flex,
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: context.textSecondary,
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+    );
+  }
+}
+
+class _InstallmentRow extends StatelessWidget {
+  const _InstallmentRow({
+    required this.emi,
+    required this.money,
+    required this.onTap,
+  });
+
+  final EmiInstallment emi;
+  final CurrencyFormatter money;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = switch (emi.status) {
+      EmiInstallmentStatus.paid => context.inflowColor,
+      EmiInstallmentStatus.partial => context.warningColor,
+      EmiInstallmentStatus.overdue => context.outflowColor,
+      EmiInstallmentStatus.pending => context.textSecondary,
+    };
+
+    return Material(
+      color: context.surfaceColor,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: context.borderColor),
+              right: BorderSide(color: context.borderColor),
+              bottom: BorderSide(color: context.borderColor),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _DataCell('${emi.number}', flex: 1, bold: true),
+                  _DataCell(money.format(emi.baseEmi), flex: 2),
+                  _DataCell(
+                    emi.addonAmount == 0
+                        ? '—'
+                        : money.format(emi.addonAmount),
+                    flex: 2,
+                    color: emi.addonAmount > 0
+                        ? context.outflowColor
+                        : context.inflowColor,
+                  ),
+                  _DataCell(
+                    money.format(emi.needToPay),
+                    flex: 2,
+                    bold: true,
+                  ),
+                  _DataCell(
+                    emi.paidAmount == 0
+                        ? '—'
+                        : money.format(emi.paidAmount),
+                    flex: 2,
+                    color: statusColor,
+                    bold: emi.paidAmount > 0,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  _StatusPill(status: emi.status),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Due ${AppDateUtils.dayMonth(emi.dueDate)}',
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelSmall
+                        ?.copyWith(color: context.textSecondary),
+                  ),
+                  if (emi.paidDate != null) ...[
+                    Text(
+                      ' · Paid ${AppDateUtils.dayMonth(emi.paidDate!)}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelSmall
+                          ?.copyWith(color: context.textSecondary),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DataCell extends StatelessWidget {
+  const _DataCell(
+    this.value, {
+    required this.flex,
+    this.color,
+    this.bold = false,
+  });
+
+  final String value;
+  final int flex;
+  final Color? color;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      flex: flex,
+      child: Text(
+        value,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: color,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+            ),
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.status});
+
+  final EmiInstallmentStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (status) {
+      EmiInstallmentStatus.paid => ('Paid', context.inflowColor),
+      EmiInstallmentStatus.partial => ('Partial', context.warningColor),
+      EmiInstallmentStatus.overdue => ('Overdue', context.outflowColor),
+      EmiInstallmentStatus.pending => ('Pending', context.textSecondary),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: context.textSecondary),
+          ),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}

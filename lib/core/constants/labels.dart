@@ -4,6 +4,14 @@ String lendKindLabel(LendRecordKind kind) => switch (kind) {
       LendRecordKind.cash => 'Cash',
       LendRecordKind.emi => 'EMI',
       LendRecordKind.cardPurchase => 'Card Purchase',
+      LendRecordKind.finance => 'Finance',
+    };
+
+String financeRepaymentStyleLabel(FinanceRepaymentStyle style) => switch (style) {
+      FinanceRepaymentStyle.interestOnlyThenPrincipal =>
+        'Monthly Interest + Principal at End',
+      FinanceRepaymentStyle.fullSettlementAtEnd =>
+        'Full Settlement at End',
     };
 
 String investmentTypeLabel(InvestmentType type) => switch (type) {
