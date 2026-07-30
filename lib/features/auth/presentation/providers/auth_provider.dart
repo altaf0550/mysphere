@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -25,6 +27,18 @@ final authControllerProvider = Provider<AuthController>((ref) {
 /// True when user needs onboarding (first Google sign-in with no Firestore doc)
 final needsOnboardingProvider = StateProvider<bool>((ref) => false);
 
+enum EmailAccountType { googleOnly, emailPassword, notFound, ambiguous }
+
+class EmailLookupResult {
+  const EmailLookupResult({
+    required this.type,
+    required this.providers,
+  });
+
+  final EmailAccountType type;
+  final List<String> providers;
+}
+
 class AuthController {
   AuthController(this._auth);
 
@@ -45,6 +59,73 @@ class AuthController {
         [];
   }
 
+  Future<EmailLookupResult> lookupEmail(String email) async {
+    try {
+      final key = _emailKey(email);
+      final snap = await FirebaseFirestore.instance
+          .collection('auth_emails')
+          .doc(key)
+          .get();
+
+      if (!snap.exists) {
+        return const EmailLookupResult(
+          type: EmailAccountType.notFound,
+          providers: [],
+        );
+      }
+
+      final providers =
+          List<String>.from(snap.data()?['providers'] as List? ?? []);
+      if (providers.isEmpty) {
+        return const EmailLookupResult(
+          type: EmailAccountType.ambiguous,
+          providers: [],
+        );
+      }
+
+      final hasGoogle = providers.contains('google.com');
+      final hasPassword = providers.contains('password');
+      if (hasGoogle && !hasPassword) {
+        return EmailLookupResult(
+          type: EmailAccountType.googleOnly,
+          providers: providers,
+        );
+      }
+      if (hasPassword) {
+        return EmailLookupResult(
+          type: EmailAccountType.emailPassword,
+          providers: providers,
+        );
+      }
+      return EmailLookupResult(
+        type: EmailAccountType.ambiguous,
+        providers: providers,
+      );
+    } catch (_) {
+      return const EmailLookupResult(
+        type: EmailAccountType.ambiguous,
+        providers: [],
+      );
+    }
+  }
+
+  Future<void> _indexAuthEmail(String? email, String provider) async {
+    if (email == null || email.trim().isEmpty) return;
+    final normalized = email.trim().toLowerCase();
+    await FirebaseFirestore.instance
+        .collection('auth_emails')
+        .doc(_emailKey(normalized))
+        .set({
+      'email': normalized,
+      'providers': FieldValue.arrayUnion([provider]),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  String _emailKey(String email) {
+    return email.trim().toLowerCase().replaceAll('@', '_at_');
+  }
+
   Future<String?> signInWithEmail({
     required String email,
     required String password,
@@ -55,6 +136,7 @@ class AuthController {
         password: password,
       );
       await _bindUser(cred.user, method: 'email');
+      await _indexAuthEmail(cred.user?.email, 'password');
       return null;
     } on FirebaseAuthException catch (e) {
       return _messageFor(e);
@@ -64,13 +146,12 @@ class AuthController {
     }
   }
 
-  Future<String?> signInWithPhone({
-    required String phone,
-    required Future<String?> Function(String verificationId) onCodeSent,
-  }) async {
+  /// Returns (error, verificationId). verificationId is set when OTP is sent.
+  Future<(String?, String?)> sendPhoneOtp(String phone) async {
     try {
       String? verificationIdResult;
       String? errorMessage;
+      final completer = Completer<void>();
 
       await _auth.verifyPhoneNumber(
         phoneNumber: phone.trim(),
@@ -78,28 +159,45 @@ class AuthController {
         verificationCompleted: (credential) async {
           final cred = await _auth.signInWithCredential(credential);
           await _bindUser(cred.user, method: 'phone');
+          if (!completer.isCompleted) completer.complete();
         },
         verificationFailed: (e) {
           errorMessage = _messageFor(e);
+          if (!completer.isCompleted) completer.complete();
         },
         codeSent: (id, _) {
           verificationIdResult = id;
+          if (!completer.isCompleted) completer.complete();
         },
-        codeAutoRetrievalTimeout: (_) {},
+        codeAutoRetrievalTimeout: (_) {
+          if (!completer.isCompleted) completer.complete();
+        },
       );
 
-      // Wait briefly for callbacks
-      await Future.delayed(const Duration(seconds: 2));
+      await completer.future;
 
-      if (errorMessage != null) return errorMessage;
-      if (verificationIdResult == null) return 'Could not send OTP. Try again.';
+      if (errorMessage != null) return (errorMessage, null);
+      if (_auth.currentUser != null) return (null, null);
+      if (verificationIdResult == null) {
+        return ('Could not send OTP. Try again.', null);
+      }
+      return (null, verificationIdResult);
+    } on FirebaseAuthException catch (e) {
+      return (_messageFor(e), null);
+    } catch (e, st) {
+      await FirebaseCrashlytics.instance.recordError(e, st);
+      return ('Phone sign-in failed. Please try again.', null);
+    }
+  }
 
-      final smsCode = await onCodeSent(verificationIdResult!);
-      if (smsCode == null || smsCode.isEmpty) return null; // user cancelled
-
+  Future<String?> verifyPhoneOtp({
+    required String verificationId,
+    required String smsCode,
+  }) async {
+    try {
       final credential = PhoneAuthProvider.credential(
-        verificationId: verificationIdResult!,
-        smsCode: smsCode,
+        verificationId: verificationId,
+        smsCode: smsCode.trim(),
       );
       final cred = await _auth.signInWithCredential(credential);
       await _bindUser(cred.user, method: 'phone');
@@ -108,7 +206,7 @@ class AuthController {
       return _messageFor(e);
     } catch (e, st) {
       await FirebaseCrashlytics.instance.recordError(e, st);
-      return 'Phone sign-in failed. Please try again.';
+      return 'OTP verification failed. Please try again.';
     }
   }
 
@@ -125,6 +223,7 @@ class AuthController {
       await cred.user?.updateDisplayName(name.trim());
       await cred.user?.reload();
       await _bindUser(_auth.currentUser, method: 'email');
+      await _indexAuthEmail(email, 'password');
       await FirebaseAnalytics.instance.logSignUp(signUpMethod: 'email');
       return null;
     } on FirebaseAuthException catch (e) {
@@ -143,6 +242,10 @@ class AuthController {
         final cred = await _auth.signInWithPopup(provider);
         final isNew = cred.additionalUserInfo?.isNewUser ?? false;
         await _bindUser(cred.user, method: 'google');
+        await _indexAuthEmail(cred.user?.email, 'google.com');
+        if (isNew && cred.user != null) {
+          await _createUserDoc(cred.user!);
+        }
         return (null, isNew);
       }
 
@@ -154,6 +257,7 @@ class AuthController {
       final cred = await _auth.signInWithCredential(credential);
       final isNew = cred.additionalUserInfo?.isNewUser ?? false;
       await _bindUser(cred.user, method: 'google');
+      await _indexAuthEmail(cred.user?.email, 'google.com');
 
       if (isNew && cred.user != null) {
         await _createUserDoc(cred.user!);

@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
-import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
+
+enum _LoginStep { identity, password, signup, googleOnly, phoneOtp }
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -20,47 +22,47 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _emailPhoneController = TextEditingController();
+  final _identityController = TextEditingController();
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
-  bool _isRegister = false;
+  final _otpController = TextEditingController();
+
+  _LoginStep _step = _LoginStep.identity;
   bool _obscure = true;
   bool _loading = false;
+  String? _verificationId;
+  String _resolvedEmail = '';
 
   bool get _isPhone {
-    final text = _emailPhoneController.text.trim();
+    final text = _identityController.text.trim();
     if (text.isEmpty) return false;
     return text.startsWith('+') || RegExp(r'^\d{7,}$').hasMatch(text);
   }
 
-  bool get _formValid {
-    final identity = _emailPhoneController.text.trim();
-    final password = _passwordController.text;
-    if (identity.isEmpty) return false;
-    if (_isPhone) return true;
-    if (password.isEmpty) return false;
-    if (_isRegister && _nameController.text.trim().isEmpty) return false;
-    return true;
-  }
+  bool get _identityValid => _identityController.text.trim().isNotEmpty;
+
+  bool get _passwordValid => _passwordController.text.isNotEmpty;
+
+  bool get _signupValid =>
+      _nameController.text.trim().isNotEmpty && _passwordController.text.length >= 6;
 
   @override
   void initState() {
     super.initState();
-    _emailPhoneController.addListener(_onChanged);
+    _identityController.addListener(_onChanged);
     _passwordController.addListener(_onChanged);
     _nameController.addListener(_onChanged);
+    _otpController.addListener(_onChanged);
   }
 
   void _onChanged() => setState(() {});
 
   @override
   void dispose() {
-    _emailPhoneController.removeListener(_onChanged);
-    _passwordController.removeListener(_onChanged);
-    _nameController.removeListener(_onChanged);
-    _emailPhoneController.dispose();
+    _identityController.dispose();
     _passwordController.dispose();
     _nameController.dispose();
+    _otpController.dispose();
     super.dispose();
   }
 
@@ -73,171 +75,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 88,
-                  height: 88,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(26),
-                    gradient: context.brandGradient,
-                    boxShadow: [
-                      context.softShadow,
-                    ],
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: Image.asset(
-                        'assets/images/app_icon.png',
-                        width: 88,
-                        height: 88,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                ),
-              ).animate().fadeIn(duration: 300.ms).scale(begin: const Offset(0.8, 0.8)),
-              const SizedBox(height: 20),
-              Text(
-                AppConstants.appName,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                AppConstants.tagline,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: context.textSecondary,
-                    ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _isRegister
-                    ? 'Create your account to get started.'
-                    : 'Sign in to continue.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.textSecondary,
-                    ),
-              ),
-              const SizedBox(height: 32),
-              if (_isRegister) ...[
-                const SizedBox(height: 6),
-                AppTextField(
-                  controller: _nameController,
-                  textCapitalization: TextCapitalization.words,
-                  labelText: 'Full Name',
-                  icon: AppIcons.user,
-                  iconColor: context.portfolioColor,
-                ),
-                const SizedBox(height: 14),
-              ],
-              AppTextField(
-                controller: _emailPhoneController,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email, AutofillHints.telephoneNumber],
-                labelText: 'Email or Phone',
-                hintText: 'you@email.com or +91XXXXXXXXXX',
-                icon: _isPhone ? AppIcons.phone : AppIcons.mail,
-                iconColor: _isPhone ? context.inflowColor : context.portfolioColor,
-              ),
-              if (!_isPhone) ...[
-                const SizedBox(height: 14),
-                AppTextField(
-                  controller: _passwordController,
-                  obscureText: _obscure,
-                  autofillHints: _isRegister
-                      ? const [AutofillHints.newPassword]
-                      : const [AutofillHints.password],
-                  labelText: 'Password',
-                  icon: Icons.lock_outline,
-                  iconColor: context.warningColor,
-                  suffixIcon: IconButton(
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                    icon: Icon(_obscure ? AppIcons.eye : AppIcons.eyeOff),
-                  ),
-                ),
-              ],
-              if (!_isRegister && !_isPhone) ...[
+              if (_step != _LoginStep.identity) ...[
                 Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _loading ? null : _resetPassword,
-                    child: const Text('Forgot password?'),
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(
+                    onPressed: _loading ? null : _goBack,
+                    icon: const Icon(Icons.arrow_back),
                   ),
                 ),
-              ] else
-                const SizedBox(height: 20),
-              AnimatedButton(
-                label: _isPhone
-                    ? 'Send OTP'
-                    : (_isRegister ? 'Create Account' : 'Sign In'),
-                isLoading: _loading,
-                onPressed: _formValid ? _submit : null,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(child: Divider(color: context.borderColor)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      'or',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
-                    ),
-                  ),
-                  Expanded(child: Divider(color: context.borderColor)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton(
-                onPressed: _loading ? null : _google,
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: context.surfaceElevatedColor,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: context.surfaceColor,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: context.borderColor),
-                      ),
-                      alignment: Alignment.center,
-                      child: SvgPicture.asset(
-                        'assets/images/google_logo.svg',
-                        width: 18,
-                        height: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Text('Continue with Google'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              TextButton(
-                onPressed: _loading
-                    ? null
-                    : () => setState(() {
-                          _isRegister = !_isRegister;
-                          _passwordController.clear();
-                        }),
-                child: Text(
-                  _isRegister
-                      ? 'Already have an account? Sign in'
-                      : 'New here? Create an account',
-                ),
-              ),
+                const SizedBox(height: 4),
+              ],
+              _buildHeader(),
+              const SizedBox(height: 28),
+              ..._buildStepContent(),
+              if (_step == _LoginStep.identity) ...[
+                const SizedBox(height: 16),
+                _buildDivider(),
+                const SizedBox(height: 16),
+                _buildGoogleButton(),
+              ],
             ],
           ),
         ),
@@ -245,91 +101,447 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Future<void> _submit() async {
-    if (_isPhone) {
-      await _phoneSignIn();
-      return;
-    }
+  Widget _buildHeader() {
+    final (title, subtitle) = switch (_step) {
+      _LoginStep.identity => (
+          AppConstants.appName,
+          'Sign in with email or phone to continue.',
+        ),
+      _LoginStep.password => (
+          'Welcome back',
+          'Enter your password for\n$_resolvedEmail',
+        ),
+      _LoginStep.signup => (
+          'Create account',
+          'Set up your account for\n$_resolvedEmail',
+        ),
+      _LoginStep.googleOnly => (
+          'Google account found',
+          'This email uses Google Sign-In.\nContinue with Google to access $_resolvedEmail',
+        ),
+      _LoginStep.phoneOtp => (
+          'Verify phone',
+          'Enter the OTP sent to\n${_identityController.text.trim()}',
+        ),
+    };
 
-    final email = _emailPhoneController.text.trim();
-    final password = _passwordController.text;
-
-    setState(() => _loading = true);
-    final auth = ref.read(authControllerProvider);
-    final error = _isRegister
-        ? await auth.registerWithEmail(
-            name: _nameController.text,
-            email: email,
-            password: password,
-          )
-        : await auth.signInWithEmail(email: email, password: password);
-    if (!mounted) return;
-    setState(() => _loading = false);
-
-    if (error != null) {
-      await AppDialogManager.error(context,
-          title: 'Auth Failed', message: error);
-      return;
-    }
-    if (mounted) context.go('/home');
-  }
-
-  Future<void> _phoneSignIn() async {
-    final phone = _emailPhoneController.text.trim();
-    setState(() => _loading = true);
-
-    final error = await ref.read(authControllerProvider).signInWithPhone(
-      phone: phone,
-      onCodeSent: (verificationId) async {
-        return _showOtpDialog();
-      },
+    return Column(
+      children: [
+        if (_step == _LoginStep.identity)
+          Center(
+            child: Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26),
+                gradient: context.brandGradient,
+                boxShadow: [context.softShadow],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Image.asset(
+                    'assets/images/app_icon.png',
+                    width: 88,
+                    height: 88,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            ),
+          ).animate().fadeIn(duration: 300.ms).scale(begin: const Offset(0.8, 0.8)),
+        if (_step == _LoginStep.identity) const SizedBox(height: 20),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          subtitle,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: context.textSecondary,
+              ),
+        ),
+      ],
     );
-
-    if (!mounted) return;
-    setState(() => _loading = false);
-
-    if (error != null) {
-      await AppDialogManager.error(context,
-          title: 'Phone Sign-In', message: error);
-      return;
-    }
-    if (mounted && ref.read(authControllerProvider).currentUser != null) {
-      context.go('/home');
-    }
   }
 
-  Future<String?> _showOtpDialog() async {
-    final otpController = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Enter OTP'),
-        content: TextField(
-          controller: otpController,
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          autofocus: true,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(
-            hintText: '6-digit code',
-            counterText: '',
+  List<Widget> _buildStepContent() {
+    return switch (_step) {
+      _LoginStep.identity => _identityStep(),
+      _LoginStep.password => _passwordStep(),
+      _LoginStep.signup => _signupStep(),
+      _LoginStep.googleOnly => _googleOnlyStep(),
+      _LoginStep.phoneOtp => _phoneOtpStep(),
+    };
+  }
+
+  List<Widget> _identityStep() {
+    return [
+      AppTextField(
+        controller: _identityController,
+        keyboardType: TextInputType.emailAddress,
+        autofillHints: const [AutofillHints.email, AutofillHints.telephoneNumber],
+        labelText: 'Email or Phone',
+        hintText: 'you@email.com or +91XXXXXXXXXX',
+        icon: _isPhone ? AppIcons.phone : AppIcons.mail,
+        iconColor: _isPhone ? context.inflowColor : context.portfolioColor,
+      ),
+      const SizedBox(height: 20),
+      AnimatedButton(
+        label: 'Continue',
+        isLoading: _loading,
+        onPressed: _identityValid ? _onContinue : null,
+      ),
+    ];
+  }
+
+  List<Widget> _passwordStep() {
+    return [
+      AppTextField(
+        controller: _passwordController,
+        obscureText: _obscure,
+        autofillHints: const [AutofillHints.password],
+        labelText: 'Password',
+        icon: Icons.lock_outline,
+        iconColor: context.warningColor,
+        suffixIcon: IconButton(
+          onPressed: () => setState(() => _obscure = !_obscure),
+          icon: Icon(_obscure ? AppIcons.eye : AppIcons.eyeOff),
+        ),
+      ),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          onPressed: _loading ? null : _resetPassword,
+          child: const Text('Forgot password?'),
+        ),
+      ),
+      const SizedBox(height: 8),
+      AnimatedButton(
+        label: 'Sign In',
+        isLoading: _loading,
+        onPressed: _passwordValid ? _signInWithPassword : null,
+      ),
+      const SizedBox(height: 12),
+      _buildGoogleButton(label: 'Sign in with Google instead'),
+      const SizedBox(height: 8),
+      TextButton(
+        onPressed: _loading
+            ? null
+            : () => setState(() {
+                  _step = _LoginStep.signup;
+                  _passwordController.clear();
+                }),
+        child: const Text('Create a new account instead'),
+      ),
+    ];
+  }
+
+  List<Widget> _signupStep() {
+    return [
+      AppTextField(
+        controller: _nameController,
+        textCapitalization: TextCapitalization.words,
+        labelText: 'Full Name',
+        icon: AppIcons.user,
+        iconColor: context.portfolioColor,
+      ),
+      const SizedBox(height: 14),
+      AppTextField(
+        controller: _passwordController,
+        obscureText: _obscure,
+        autofillHints: const [AutofillHints.newPassword],
+        labelText: 'Password',
+        hintText: 'At least 6 characters',
+        icon: Icons.lock_outline,
+        iconColor: context.warningColor,
+        suffixIcon: IconButton(
+          onPressed: () => setState(() => _obscure = !_obscure),
+          icon: Icon(_obscure ? AppIcons.eye : AppIcons.eyeOff),
+        ),
+      ),
+      const SizedBox(height: 20),
+      AnimatedButton(
+        label: 'Create Account',
+        isLoading: _loading,
+        onPressed: _signupValid ? _createAccount : null,
+      ),
+      const SizedBox(height: 12),
+      TextButton(
+        onPressed: _loading
+            ? null
+            : () => setState(() {
+                  _step = _LoginStep.password;
+                  _passwordController.clear();
+                }),
+        child: const Text('Already have an account? Sign in'),
+      ),
+    ];
+  }
+
+  List<Widget> _googleOnlyStep() {
+    return [
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: context.accentTint.withValues(alpha: context.isDark ? 0.35 : 0.6),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: context.borderColor),
+        ),
+        child: Row(
+          children: [
+            Icon(AppIcons.info, color: context.portfolioColor),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'No password is set for this email. Use Google to sign in safely.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.textSecondary,
+                    ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
+      _buildGoogleButton(label: 'Continue with Google'),
+      const SizedBox(height: 12),
+      TextButton(
+        onPressed: _loading ? null : _goBack,
+        child: const Text('Use a different email'),
+      ),
+    ];
+  }
+
+  List<Widget> _phoneOtpStep() {
+    return [
+      AppTextField(
+        controller: _otpController,
+        keyboardType: TextInputType.number,
+        maxLength: 6,
+        autofocus: true,
+        labelText: 'OTP',
+        hintText: '6-digit code',
+        icon: Icons.pin_outlined,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      ),
+      const SizedBox(height: 20),
+      AnimatedButton(
+        label: 'Verify & Sign In',
+        isLoading: _loading,
+        onPressed: _otpController.text.trim().length == 6 ? _verifyPhoneOtp : null,
+      ),
+      const SizedBox(height: 12),
+      TextButton(
+        onPressed: _loading ? null : _onContinue,
+        child: const Text('Resend OTP'),
+      ),
+    ];
+  }
+
+  Widget _buildDivider() {
+    return Row(
+      children: [
+        Expanded(child: Divider(color: context.borderColor)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            'or',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: context.textSecondary,
+                ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+        Expanded(child: Divider(color: context.borderColor)),
+      ],
+    );
+  }
+
+  Widget _buildGoogleButton({String label = 'Continue with Google'}) {
+    return OutlinedButton(
+      onPressed: _loading ? null : _google,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(56),
+        backgroundColor: context.surfaceElevatedColor,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: context.surfaceColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: context.borderColor),
+            ),
+            alignment: Alignment.center,
+            child: SvgPicture.asset(
+              'assets/images/google_logo.svg',
+              width: 18,
+              height: 18,
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, otpController.text.trim()),
-            child: const Text('Verify'),
-          ),
+          const SizedBox(width: 12),
+          Text(label),
         ],
       ),
     );
-    otpController.dispose();
-    return result;
+  }
+
+  void _goBack() {
+    setState(() {
+      _step = _LoginStep.identity;
+      _passwordController.clear();
+      _nameController.clear();
+      _otpController.clear();
+      _verificationId = null;
+      _resolvedEmail = '';
+    });
+  }
+
+  Future<void> _onContinue() async {
+    final identity = _identityController.text.trim();
+    if (identity.isEmpty) return;
+
+    if (_isPhone) {
+      await _startPhoneFlow();
+      return;
+    }
+
+    if (!identity.contains('@')) {
+      await AppDialogManager.error(
+        context,
+        title: 'Invalid Email',
+        message: 'Enter a valid email address or phone number with country code.',
+      );
+      return;
+    }
+
+    setState(() => _loading = true);
+    final lookup = await ref.read(authControllerProvider).lookupEmail(identity);
+    if (!mounted) return;
+    setState(() => _loading = false);
+
+    _resolvedEmail = identity;
+    _passwordController.clear();
+    _nameController.clear();
+
+    setState(() {
+      _step = switch (lookup.type) {
+        EmailAccountType.googleOnly => _LoginStep.googleOnly,
+        EmailAccountType.emailPassword => _LoginStep.password,
+        EmailAccountType.notFound => _LoginStep.signup,
+        EmailAccountType.ambiguous => _LoginStep.password,
+      };
+    });
+  }
+
+  Future<void> _startPhoneFlow() async {
+    setState(() => _loading = true);
+    final phone = _identityController.text.trim();
+
+    final (error, verificationId) =
+        await ref.read(authControllerProvider).sendPhoneOtp(phone);
+
+    if (!mounted) return;
+    setState(() => _loading = false);
+
+    if (error != null) {
+      await AppDialogManager.error(context, title: 'Phone Sign-In', message: error);
+      return;
+    }
+
+    if (ref.read(authControllerProvider).currentUser != null) {
+      await _finishAuth(isNew: false);
+      return;
+    }
+
+    if (verificationId != null) {
+      setState(() {
+        _verificationId = verificationId;
+        _step = _LoginStep.phoneOtp;
+        _otpController.clear();
+      });
+    }
+  }
+
+  Future<void> _verifyPhoneOtp() async {
+    final code = _otpController.text.trim();
+    final verificationId = _verificationId;
+    if (verificationId == null || code.length != 6) return;
+
+    setState(() => _loading = true);
+    final error = await ref.read(authControllerProvider).verifyPhoneOtp(
+          verificationId: verificationId,
+          smsCode: code,
+        );
+    if (!mounted) return;
+    setState(() => _loading = false);
+
+    if (error != null) {
+      await AppDialogManager.error(context, title: 'Invalid OTP', message: error);
+      return;
+    }
+
+    await _finishAuth(isNew: false);
+  }
+
+  Future<void> _signInWithPassword() async {
+    setState(() => _loading = true);
+    final error = await ref.read(authControllerProvider).signInWithEmail(
+          email: _resolvedEmail,
+          password: _passwordController.text,
+        );
+    if (!mounted) return;
+    setState(() => _loading = false);
+
+    if (error != null) {
+      if (error.contains('No account found')) {
+        setState(() => _step = _LoginStep.signup);
+        return;
+      }
+      if (error.contains('Incorrect') || error.contains('invalid-credential')) {
+        await AppDialogManager.error(
+          context,
+          title: 'Sign In Failed',
+          message:
+              '$error\n\nIf you signed up with Google, tap "Sign in with Google instead".',
+        );
+        return;
+      }
+      await AppDialogManager.error(context, title: 'Sign In Failed', message: error);
+      return;
+    }
+
+    await _finishAuth(isNew: false);
+  }
+
+  Future<void> _createAccount() async {
+    setState(() => _loading = true);
+    final error = await ref.read(authControllerProvider).registerWithEmail(
+          name: _nameController.text,
+          email: _resolvedEmail,
+          password: _passwordController.text,
+        );
+    if (!mounted) return;
+    setState(() => _loading = false);
+
+    if (error != null) {
+      if (error.contains('already exists')) {
+        setState(() => _step = _LoginStep.password);
+      }
+      await AppDialogManager.error(context, title: 'Sign Up Failed', message: error);
+      return;
+    }
+
+    await _finishAuth(isNew: true);
   }
 
   Future<void> _google() async {
@@ -340,43 +552,49 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _loading = false);
 
     if (error != null) {
-      await AppDialogManager.error(context,
-          title: 'Google Sign-In', message: error);
+      await AppDialogManager.error(context, title: 'Google Sign-In', message: error);
       return;
     }
 
     if (ref.read(authControllerProvider).currentUser == null) return;
-
-    if (isNew) {
-      ref.read(needsOnboardingProvider.notifier).state = true;
-      if (mounted) context.go('/onboarding');
-    } else {
-      if (mounted) context.go('/home');
-    }
+    await _finishAuth(isNew: isNew);
   }
 
   Future<void> _resetPassword() async {
-    final email = _emailPhoneController.text.trim();
-    if (email.isEmpty || _isPhone) {
+    if (_resolvedEmail.isEmpty) {
       await AppDialogManager.error(
         context,
         title: 'Email Required',
-        message: 'Enter your email first, then tap Forgot password.',
+        message: 'Go back and enter your email first.',
       );
       return;
     }
+
+    setState(() => _loading = true);
     final error =
-        await ref.read(authControllerProvider).sendPasswordReset(email);
+        await ref.read(authControllerProvider).sendPasswordReset(_resolvedEmail);
     if (!mounted) return;
+    setState(() => _loading = false);
+
     if (error != null) {
-      await AppDialogManager.error(context,
-          title: 'Reset Failed', message: error);
-    } else {
-      await AppDialogManager.success(
-        context,
-        title: 'Email Sent',
-        message: 'Check your inbox for a password reset link.',
-      );
+      await AppDialogManager.error(context, title: 'Reset Failed', message: error);
+      return;
+    }
+
+    await AppDialogManager.success(
+      context,
+      title: 'Reset Link Sent',
+      message:
+          'We sent a password reset link to $_resolvedEmail. Check your inbox and spam folder.',
+    );
+  }
+
+  Future<void> _finishAuth({required bool isNew}) async {
+    if (isNew) {
+      ref.read(needsOnboardingProvider.notifier).state = true;
+      if (mounted) context.go('/onboarding');
+    } else if (mounted) {
+      context.go('/home');
     }
   }
 }

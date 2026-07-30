@@ -11,6 +11,7 @@ import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/investments/domain/entities/investment.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
@@ -127,6 +128,7 @@ class InvestmentsScreen extends ConsumerWidget {
           : '',
     );
     var type = investment?.type ?? InvestmentType.mutualFund;
+    final currencySymbol = ref.read(currencySymbolProvider);
 
     await AppDialogManager.showBottomSheet(
       context,
@@ -170,29 +172,26 @@ class InvestmentsScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                TextField(
+                AppTextField(
                   controller: nameController,
-                  decoration: const InputDecoration(labelText: 'Name'),
+                  labelText: 'Name',
+                  icon: AppIcons.portfolio,
                 ),
                 const SizedBox(height: 12),
-                TextField(
+                AppTextField(
                   controller: investedController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                    labelText: 'Invested Amount',
-                    prefixText: '${AppConstants.currencySymbol} ',
-                  ),
+                  variant: AppTextFieldVariant.amount,
+                  labelText: 'Invested Amount',
+                  prefixText: '$currencySymbol ',
+                  icon: AppIcons.coins,
                 ),
                 const SizedBox(height: 12),
-                TextField(
+                AppTextField(
                   controller: currentController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                    labelText: 'Current Value',
-                    prefixText: '${AppConstants.currencySymbol} ',
-                  ),
+                  variant: AppTextFieldVariant.amount,
+                  labelText: 'Current Value',
+                  prefixText: '$currencySymbol ',
+                  icon: AppIcons.trendingUp,
                 ),
                 const SizedBox(height: 20),
                 AnimatedButton(
@@ -307,6 +306,7 @@ class InvestmentsScreen extends ConsumerWidget {
     final controller = TextEditingController(
       text: investment.currentValue.toStringAsFixed(0),
     );
+    final currencySymbol = ref.read(currencySymbolProvider);
 
     await AppDialogManager.showBottomSheet(
       context,
@@ -316,15 +316,13 @@ class InvestmentsScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
+            AppTextField(
               controller: controller,
               autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: 'Current Value',
-                prefixText: '${AppConstants.currencySymbol} ',
-              ),
+              variant: AppTextFieldVariant.amount,
+              labelText: 'Current Value',
+              prefixText: '$currencySymbol ',
+              icon: AppIcons.trendingUp,
             ),
             const SizedBox(height: 20),
             AnimatedButton(
@@ -363,13 +361,14 @@ class InvestmentsScreen extends ConsumerWidget {
   }
 }
 
-class _PortfolioHeader extends StatelessWidget {
+class _PortfolioHeader extends ConsumerWidget {
   const _PortfolioHeader({required this.summary});
 
   final PortfolioSummary summary;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final money = ref.watch(currencyFormatterProvider);
     final color =
         summary.totalGainLoss >= 0 ? context.inflowColor : context.outflowColor;
 
@@ -405,7 +404,7 @@ class _PortfolioHeader extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            CurrencyFormatter.format(summary.totalValue),
+            money.format(summary.totalValue),
             style: Theme.of(context).textTheme.displaySmall?.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
@@ -425,7 +424,7 @@ class _PortfolioHeader extends StatelessWidget {
                           ),
                     ),
                     Text(
-                      CurrencyFormatter.format(summary.totalInvested),
+                      money.format(summary.totalInvested),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             color: Colors.white,
                           ),
@@ -444,7 +443,7 @@ class _PortfolioHeader extends StatelessWidget {
                           ),
                     ),
                     Text(
-                      '${summary.totalGainLoss >= 0 ? '+' : ''}${CurrencyFormatter.format(summary.totalGainLoss)}',
+                      '${summary.totalGainLoss >= 0 ? '+' : ''}${money.format(summary.totalGainLoss)}',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             color: color == context.inflowColor
                                 ? Colors.white

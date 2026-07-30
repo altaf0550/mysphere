@@ -25,6 +25,7 @@ class ProfileScreen extends ConsumerWidget {
     final lends = ref.watch(lendRecordsProvider);
     final funds = ref.watch(sinkingFundsProvider);
     final portfolio = ref.watch(portfolioSummaryProvider);
+    final money = ref.watch(currencyFormatterProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -149,7 +150,7 @@ class ProfileScreen extends ConsumerWidget {
                         data: (s) => Text(
                           s.investments.isEmpty
                               ? 'Mutual funds, stocks & chit funds'
-                              : CurrencyFormatter.format(s.totalValue),
+                              : money.format(s.totalValue),
                         ),
                         orElse: () =>
                             const Text('Mutual funds, stocks & chit funds'),

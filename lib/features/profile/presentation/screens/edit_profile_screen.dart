@@ -15,6 +15,7 @@ import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/profile/domain/entities/user_profile.dart';
 import 'package:mysphere/features/profile/presentation/providers/profile_provider.dart';
 import 'package:mysphere/features/profile/presentation/widgets/profile_avatar.dart';
+import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -53,6 +54,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider);
     _loadProfile(profile);
+    final currency = ref.watch(selectedCurrencyProvider);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Scaffold(
@@ -105,12 +107,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             _SectionLabel(title: 'About'),
             CustomCard(
               radius: 24,
-              child: _ProfileField(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: AppTextField(
                 controller: _bioController,
-                label: 'Bio',
-                icon: AppIcons.info,
-                maxLines: 3,
-                hint: 'A short note about your financial goals…',
+                labelText: 'Bio',
+                hintText: 'A short note about your financial goals…',
+                maxLines: 4,
+                minLines: 3,
+                dense: true,
+                variant: AppTextFieldVariant.minimal,
               ),
             ).animate(delay: 120.ms).fadeIn(duration: 300.ms),
             const SizedBox(height: 24),
@@ -143,7 +148,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     ),
                     title: const Text('Currency'),
                     subtitle: Text(
-                      '${AppConstants.currencyCode} (${AppConstants.currencySymbol})',
+                      '${currency.code} (${currency.symbol})',
                     ),
                   ),
                 ],
@@ -361,34 +366,6 @@ class _ProfileHero extends StatelessWidget {
                 ),
             textAlign: TextAlign.center,
           ),
-          if (profile.isSetup) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: context.surfaceColor.withValues(alpha: 0.8),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    AppIcons.calendar,
-                    size: 14,
-                    color: context.portfolioColor,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Member since ${AppDateUtils.dayMonth(profile.createdAt)}',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: context.portfolioColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -421,8 +398,6 @@ class _ProfileField extends StatelessWidget {
     required this.icon,
     this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
-    this.maxLines = 1,
-    this.hint,
   });
 
   final TextEditingController controller;
@@ -430,8 +405,6 @@ class _ProfileField extends StatelessWidget {
   final IconData icon;
   final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
-  final int maxLines;
-  final String? hint;
 
   @override
   Widget build(BuildContext context) {
@@ -439,11 +412,11 @@ class _ProfileField extends StatelessWidget {
       controller: controller,
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
-      maxLines: maxLines,
       labelText: label,
-      hintText: hint,
       icon: icon,
       iconColor: context.portfolioColor,
+      variant: AppTextFieldVariant.minimal,
+      dense: true,
     );
   }
 }

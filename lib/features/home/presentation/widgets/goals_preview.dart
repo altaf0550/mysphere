@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
@@ -6,13 +7,14 @@ import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
 
-class GoalsPreview extends StatelessWidget {
+class GoalsPreview extends ConsumerWidget {
   const GoalsPreview({super.key, required this.funds});
 
   final List<SinkingFund> funds;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final money = ref.watch(currencyFormatterProvider);
     return CustomCard(
       radius: 24,
       onTap: () => context.push('/sinking-funds'),
@@ -98,7 +100,7 @@ class GoalsPreview extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '${CurrencyFormatter.format(fund.savedAmount)} / ${CurrencyFormatter.format(fund.targetAmount)}',
+                                '${money.format(fund.savedAmount)} / ${money.format(fund.targetAmount)}',
                                 style: Theme.of(context)
                                     .textTheme
                                     .bodySmall

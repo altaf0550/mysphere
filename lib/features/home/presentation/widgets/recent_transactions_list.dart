@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
@@ -45,16 +46,17 @@ class RecentTransactionsList extends StatelessWidget {
   }
 }
 
-class _TransactionTile extends StatelessWidget {
+class _TransactionTile extends ConsumerWidget {
   const _TransactionTile({required this.txn, required this.cat});
 
   final Transaction txn;
   final CategoryItem? cat;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isIncome = txn.isIncome;
     final color = isIncome ? context.inflowColor : context.outflowColor;
+    final money = ref.watch(currencyFormatterProvider);
 
     return Material(
       color: Colors.transparent,
@@ -104,7 +106,7 @@ class _TransactionTile extends StatelessWidget {
                 ),
               ),
               Text(
-                CurrencyFormatter.formatSigned(txn.amount, isIncome: isIncome),
+                money.formatSigned(txn.amount, isIncome: isIncome),
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: color,
                       fontWeight: FontWeight.w600,

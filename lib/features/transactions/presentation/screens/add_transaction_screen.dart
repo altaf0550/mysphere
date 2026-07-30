@@ -7,7 +7,9 @@ import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/providers/transaction_provider.dart';
 
@@ -82,8 +84,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           (c) => c?.id == _categoryId,
           orElse: () => categories.first,
         )!;
+    final currencySymbol = ref.watch(currencySymbolProvider);
 
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit Transaction' : 'Add Transaction'),
         actions: [
@@ -95,108 +99,116 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _TypeToggle(
-              type: _type,
-              onChanged: (t) => setState(() {
-                _type = t;
-                final nextCategories = t == TransactionType.income
-                    ? AppCategories.income
-                    : AppCategories.expense;
-                final stillValid =
-                    nextCategories.any((c) => c.id == _categoryId);
-                if (!stillValid) {
-                  _categoryId = nextCategories.first.id;
-                }
-              }),
-            ),
-            const SizedBox(height: 24),
-            TextField(
-              controller: _titleController,
-              decoration: const InputDecoration(labelText: 'Title'),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Amount',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _TypeToggle(
+                    type: _type,
+                    onChanged: (t) => setState(() {
+                      _type = t;
+                      final nextCategories = t == TransactionType.income
+                          ? AppCategories.income
+                          : AppCategories.expense;
+                      final stillValid =
+                          nextCategories.any((c) => c.id == _categoryId);
+                      if (!stillValid) {
+                        _categoryId = nextCategories.first.id;
+                      }
+                    }),
                   ),
-            ),
-            TextField(
-              controller: _amountController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textAlign: TextAlign.left,
-              style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                    color: _type == TransactionType.income
-                        ? context.inflowColor
-                        : context.outflowColor.withValues(alpha: 0.85),
+                  const SizedBox(height: 24),
+                  AppTextField(
+                    controller: _titleController,
+                    labelText: 'Title',
+                    icon: Icons.edit_outlined,
                   ),
-              decoration: InputDecoration(
-                prefixText: '${AppConstants.currencySymbol} ',
-                hintText: '0.00',
+                  const SizedBox(height: 16),
+                  AppTextField(
+                    controller: _amountController,
+                    variant: AppTextFieldVariant.amount,
+                    labelText: 'Amount',
+                    prefixText: '$currencySymbol ',
+                    hintText: '0.00',
+                    icon: AppIcons.coins,
+                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                          color: _type == TransactionType.income
+                              ? context.inflowColor
+                              : context.outflowColor.withValues(alpha: 0.85),
+                        ),
+                  ),
+                  const SizedBox(height: 16),
+                  _ActionTile(
+                    icon: Icons.category_outlined,
+                    label: 'Category',
+                    value: selectedCategory.name,
+                    onTap: () => _showCategorySheet(categories),
+                  ),
+                  const SizedBox(height: 12),
+                  _ActionTile(
+                    icon: Icons.account_balance_wallet_outlined,
+                    label: 'Payment Method',
+                    value: _paymentMethod.name,
+                    onTap: _showPaymentMethodSheet,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _CompactActionTile(
+                          icon: AppIcons.calendar,
+                          label: AppDateUtils.full(_date),
+                          onTap: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: _date,
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime(2030),
+                            );
+                            if (picked != null) setState(() => _date = picked);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _CompactActionTile(
+                          icon: Icons.edit_note_outlined,
+                          label: _noteController.text.trim().isEmpty
+                              ? 'Add Note'
+                              : 'Edit Note',
+                          onTap: _showNoteSheet,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-            _ActionTile(
-              icon: Icons.category_outlined,
-              label: 'Category',
-              value: selectedCategory.name,
-              onTap: () => _showCategorySheet(categories),
+          ),
+          AnimatedPadding(
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              MediaQuery.viewInsetsOf(context).bottom +
+                  MediaQuery.paddingOf(context).bottom +
+                  20,
             ),
-            const SizedBox(height: 12),
-            _ActionTile(
-              icon: Icons.account_balance_wallet_outlined,
-              label: 'Payment Method',
-              value: _paymentMethod.name,
-              onTap: _showPaymentMethodSheet,
+            child: AnimatedButton(
+              label: _isEdit ? 'Save Changes' : 'Save Transaction',
+              isLoading: _isLoading,
+              onPressed: _save,
+              color: context.inflowColor,
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _CompactActionTile(
-                    icon: AppIcons.calendar,
-                    label: AppDateUtils.full(_date),
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _date,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime(2030),
-                      );
-                      if (picked != null) setState(() => _date = picked);
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _CompactActionTile(
-                    icon: Icons.edit_note_outlined,
-                    label: _noteController.text.trim().isEmpty
-                        ? 'Add Note'
-                        : 'Edit Note',
-                    onTap: _showNoteSheet,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        child: AnimatedButton(
-          label: _isEdit ? 'Save Changes' : 'Save Transaction',
-          isLoading: _isLoading,
-          onPressed: _save,
-          color: context.inflowColor,
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -262,9 +274,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
+              AppTextField(
                 controller: _noteController,
-                decoration: const InputDecoration(labelText: 'Note'),
+                labelText: 'Note',
+                icon: Icons.edit_note_outlined,
                 maxLines: 3,
                 autofocus: true,
               ),

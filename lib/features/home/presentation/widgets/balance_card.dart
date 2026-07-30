@@ -16,6 +16,7 @@ class BalanceCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final visible = ref.watch(balanceVisibleProvider);
     final savings = summary.totalIncome - summary.totalExpense;
+    final money = ref.watch(currencyFormatterProvider);
 
     return Container(
       width: double.infinity,
@@ -65,7 +66,7 @@ class BalanceCard extends ConsumerWidget {
           const SizedBox(height: 8),
           Text(
             visible
-                ? CurrencyFormatter.format(summary.totalBalance)
+                ? money.format(summary.totalBalance)
                 : '••••••',
             style: Theme.of(context).textTheme.displaySmall?.copyWith(
                   color: Colors.white,
@@ -79,7 +80,7 @@ class BalanceCard extends ConsumerWidget {
                 child: _StatItem(
                   label: 'Income',
                   value: visible
-                      ? CurrencyFormatter.format(summary.totalIncome)
+                      ? money.format(summary.totalIncome)
                       : '••••••',
                 ),
               ),
@@ -87,7 +88,7 @@ class BalanceCard extends ConsumerWidget {
                 child: _StatItem(
                   label: 'Expense',
                   value: visible
-                      ? CurrencyFormatter.format(summary.totalExpense)
+                      ? money.format(summary.totalExpense)
                       : '••••••',
                 ),
               ),
@@ -95,7 +96,7 @@ class BalanceCard extends ConsumerWidget {
                 child: _StatItem(
                   label: 'Savings',
                   value: visible
-                      ? CurrencyFormatter.format(savings)
+                      ? money.format(savings)
                       : '••••••',
                 ),
               ),

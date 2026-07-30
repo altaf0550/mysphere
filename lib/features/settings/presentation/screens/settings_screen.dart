@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/constants/app_currencies.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
+import 'package:mysphere/core/widgets/app_icon_badge.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
 
@@ -14,6 +16,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final fontFamily = ref.watch(fontFamilyProvider);
+    final currency = ref.watch(selectedCurrencyProvider);
     final canPop = GoRouter.of(context).canPop();
 
     return Scaffold(
@@ -176,6 +179,133 @@ class SettingsScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              _SectionTitle(title: 'Currency'),
+              CustomCard(
+                radius: 24,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Display Currency',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Choose the currency symbol shown across balances, forms, and reports.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: context.textSecondary,
+                          ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: context.backgroundColor,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: context.borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          AppIconBadge(
+                            icon: AppIcons.coins,
+                            accentColor: context.inflowColor,
+                            isActive: true,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  currency.label,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  currency.code,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(color: context.textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            currency.symbol,
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineSmall
+                                ?.copyWith(
+                                  color: context.inflowColor,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ...AppCurrencies.all.map((item) {
+                      final selected = currency.code == item.code;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? context.inflowColor
+                                    .withValues(alpha: 0.12)
+                                : context.backgroundColor,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selected
+                                  ? context.inflowColor
+                                      .withValues(alpha: 0.35)
+                                  : context.borderColor,
+                            ),
+                          ),
+                          child: Text(
+                            item.symbol,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: selected
+                                      ? context.inflowColor
+                                      : context.textPrimary,
+                                ),
+                          ),
+                        ),
+                        title: Text(
+                          item.name,
+                          style: TextStyle(
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                        subtitle: Text(item.code),
+                        trailing: selected
+                            ? Icon(AppIcons.checkCircle,
+                                color: context.inflowColor)
+                            : null,
+                        onTap: () => ref
+                            .read(selectedCurrencyProvider.notifier)
+                            .setCurrency(item),
+                      );
+                    }),
                   ],
                 ),
               ),

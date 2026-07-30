@@ -3,11 +3,12 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
-import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/goals/presentation/providers/sinking_fund_provider.dart';
 import 'package:mysphere/features/goals/presentation/widgets/sinking_fund_card.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
@@ -104,6 +105,7 @@ class SinkingFundsScreen extends ConsumerWidget {
     );
     var targetDate =
         fund?.targetDate ?? DateTime.now().add(const Duration(days: 365));
+    final currencySymbol = ref.read(currencySymbolProvider);
 
     await AppDialogManager.showBottomSheet(
       context,
@@ -116,38 +118,34 @@ class SinkingFundsScreen extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TextField(
+                  AppTextField(
                     controller: nameController,
-                    decoration: const InputDecoration(labelText: 'Fund Name'),
+                    labelText: 'Fund Name',
+                    icon: AppIcons.piggyBank,
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: descriptionController,
-                    decoration: const InputDecoration(
-                      labelText: 'Description (optional)',
-                      hintText: 'e.g. Annual life insurance premium',
-                    ),
+                    labelText: 'Description (optional)',
+                    hintText: 'e.g. Annual life insurance premium',
+                    icon: AppIcons.info,
                     maxLines: 3,
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: targetController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: 'Target Amount',
-                      prefixText: '${AppConstants.currencySymbol} ',
-                    ),
+                    variant: AppTextFieldVariant.amount,
+                    labelText: 'Target Amount',
+                    prefixText: '$currencySymbol ',
+                    icon: AppIcons.target,
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: savedController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: 'Saved Amount',
-                      prefixText: '${AppConstants.currencySymbol} ',
-                    ),
+                    variant: AppTextFieldVariant.amount,
+                    labelText: 'Saved Amount',
+                    prefixText: '$currencySymbol ',
+                    icon: AppIcons.coins,
                   ),
                   const SizedBox(height: 12),
                   ListTile(
@@ -275,6 +273,7 @@ class SinkingFundsScreen extends ConsumerWidget {
     final amountController = TextEditingController(
       text: fund.remaining > 0 ? fund.remaining.toStringAsFixed(0) : '',
     );
+    final currencySymbol = ref.read(currencySymbolProvider);
 
     await AppDialogManager.showBottomSheet(
       context,
@@ -291,15 +290,13 @@ class SinkingFundsScreen extends ConsumerWidget {
                   ),
             ),
             const SizedBox(height: 16),
-            TextField(
+            AppTextField(
               controller: amountController,
               autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: 'Amount to Add',
-                prefixText: '${AppConstants.currencySymbol} ',
-              ),
+              variant: AppTextFieldVariant.amount,
+              labelText: 'Amount to Add',
+              prefixText: '$currencySymbol ',
+              icon: AppIcons.coins,
             ),
             const SizedBox(height: 20),
             AnimatedButton(

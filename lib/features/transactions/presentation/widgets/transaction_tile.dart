@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 
-class TransactionTile extends StatelessWidget {
+class TransactionTile extends ConsumerWidget {
   const TransactionTile({
     super.key,
     required this.transaction,
@@ -18,10 +19,11 @@ class TransactionTile extends StatelessWidget {
   final Future<bool> Function()? onDelete;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final cat = transaction.category;
     final isIncome = transaction.isIncome;
     final color = isIncome ? context.inflowColor : context.outflowColor;
+    final money = ref.watch(currencyFormatterProvider);
 
     return Dismissible(
       key: Key(transaction.uuid),
@@ -89,7 +91,7 @@ class TransactionTile extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  CurrencyFormatter.formatSigned(
+                  money.formatSigned(
                     transaction.amount,
                     isIncome: isIncome,
                   ),

@@ -1,18 +1,20 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/app/theme/app_colors.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 
-class ExpenseDonutChart extends StatelessWidget {
+class ExpenseDonutChart extends ConsumerWidget {
   const ExpenseDonutChart({super.key, required this.breakdown});
 
   final Map<String, double> breakdown;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final money = ref.watch(currencyFormatterProvider);
     final total = breakdown.values.fold(0.0, (a, b) => a + b);
     if (total <= 0) return const SizedBox.shrink();
 
@@ -52,7 +54,7 @@ class ExpenseDonutChart extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      CurrencyFormatter.format(total, compact: true),
+                      money.format(total, compact: true),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text(
@@ -92,7 +94,7 @@ class ExpenseDonutChart extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        CurrencyFormatter.format(e.value, compact: true),
+                        money.format(e.value, compact: true),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),

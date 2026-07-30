@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/labels.dart';
@@ -6,7 +7,7 @@ import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 
-class LendRecordTile extends StatelessWidget {
+class LendRecordTile extends ConsumerWidget {
   const LendRecordTile({
     super.key,
     required this.record,
@@ -19,8 +20,9 @@ class LendRecordTile extends StatelessWidget {
   final VoidCallback? onRecordPayment;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final color = record.isLent ? context.inflowColor : context.outflowColor;
+    final money = ref.watch(currencyFormatterProvider);
 
     return Material(
       color: Colors.transparent,
@@ -81,14 +83,14 @@ class LendRecordTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        CurrencyFormatter.format(record.remaining),
+                        money.format(record.remaining),
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
                               color: color,
                               fontWeight: FontWeight.w600,
                             ),
                       ),
                       Text(
-                        'of ${CurrencyFormatter.format(record.totalAmount)}',
+                        'of ${money.format(record.totalAmount)}',
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall
@@ -113,7 +115,7 @@ class LendRecordTile extends StatelessWidget {
                 Row(
                   children: [
                     Text(
-                      '${CurrencyFormatter.format(record.monthlyEmiAmount ?? 0)}/mo',
+                      '${money.format(record.monthlyEmiAmount ?? 0)}/mo',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const Spacer(),

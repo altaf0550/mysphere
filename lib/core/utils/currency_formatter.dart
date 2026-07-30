@@ -1,30 +1,43 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/constants/app_currencies.dart';
+import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
 
 class CurrencyFormatter {
-  CurrencyFormatter._();
+  CurrencyFormatter(this.currency);
 
-  static final _formatter = NumberFormat.currency(
-    locale: AppConstants.locale,
-    symbol: AppConstants.currencySymbol,
+  final AppCurrency currency;
+
+  late final NumberFormat _formatter = NumberFormat.currency(
+    locale: currency.locale,
+    symbol: currency.symbol,
     decimalDigits: 2,
   );
 
-  static final _compactFormatter = NumberFormat.compactCurrency(
-    locale: AppConstants.locale,
-    symbol: AppConstants.currencySymbol,
+  late final NumberFormat _compactFormatter = NumberFormat.compactCurrency(
+    locale: currency.locale,
+    symbol: currency.symbol,
     decimalDigits: 0,
   );
 
-  static String format(double amount, {bool compact = false}) {
+  String format(double amount, {bool compact = false}) {
     if (compact && amount.abs() >= 100000) {
       return _compactFormatter.format(amount);
     }
     return _formatter.format(amount);
   }
 
-  static String formatSigned(double amount, {bool isIncome = false}) {
+  String formatSigned(double amount, {bool isIncome = false}) {
     final prefix = isIncome ? '+' : '-';
     return '$prefix${format(amount.abs())}';
   }
 }
+
+final currencyFormatterProvider = Provider<CurrencyFormatter>((ref) {
+  final currency = ref.watch(selectedCurrencyProvider);
+  return CurrencyFormatter(currency);
+});
+
+final currencySymbolProvider = Provider<String>((ref) {
+  return ref.watch(selectedCurrencyProvider).symbol;
+});

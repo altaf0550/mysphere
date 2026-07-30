@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
@@ -6,13 +7,14 @@ import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
 
-class QuickAccessSection extends StatelessWidget {
+class QuickAccessSection extends ConsumerWidget {
   const QuickAccessSection({super.key, required this.summary});
 
   final DashboardSummary summary;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final money = ref.watch(currencyFormatterProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -30,7 +32,7 @@ class QuickAccessSection extends StatelessWidget {
                 icon: AppIcons.lend,
                 label: 'Split & Lend',
                 subtitle: summary.totalLentOwed > 0 || summary.totalBorrowedOwed > 0
-                    ? '${CurrencyFormatter.format(summary.totalLentOwed)} owed'
+                    ? '${money.format(summary.totalLentOwed)} owed'
                     : 'Cash · EMI · Card',
                 color: context.inflowColor,
                 onTap: () => context.push('/lend'),
@@ -42,7 +44,7 @@ class QuickAccessSection extends StatelessWidget {
                 icon: AppIcons.portfolio,
                 label: 'Portfolio',
                 subtitle: summary.investments.isNotEmpty
-                    ? CurrencyFormatter.format(summary.totalPortfolioValue)
+                    ? money.format(summary.totalPortfolioValue)
                     : 'MF · Stocks · Chit',
                 color: context.portfolioColor,
                 onTap: () => context.push('/investments'),

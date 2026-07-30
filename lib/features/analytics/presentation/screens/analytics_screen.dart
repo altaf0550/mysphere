@@ -15,6 +15,7 @@ class AnalyticsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final money = ref.watch(currencyFormatterProvider);
     final analytics = ref.watch(analyticsProvider);
 
     return Scaffold(
@@ -44,7 +45,7 @@ class AnalyticsScreen extends ConsumerWidget {
                     Expanded(
                       child: _MetricTile(
                         title: 'Income',
-                        value: CurrencyFormatter.format(data.income),
+                        value: money.format(data.income),
                         icon: AppIcons.arrowUpRight,
                         tint: context.inflowColor,
                       ),
@@ -53,7 +54,7 @@ class AnalyticsScreen extends ConsumerWidget {
                     Expanded(
                       child: _MetricTile(
                         title: 'Expense',
-                        value: CurrencyFormatter.format(data.expense),
+                        value: money.format(data.expense),
                         icon: AppIcons.trendingDown,
                         tint: context.outflowColor,
                       ),
@@ -174,13 +175,14 @@ String _topCategoryName(Map<String, double> breakdown) {
   return AppCategories.findById(sorted.first.key)?.name ?? sorted.first.key;
 }
 
-class _ExpenseBreakdownHero extends StatelessWidget {
+class _ExpenseBreakdownHero extends ConsumerWidget {
   const _ExpenseBreakdownHero({required this.data});
 
   final dynamic data;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final money = ref.watch(currencyFormatterProvider);
     final breakdown = data.categoryBreakdown as Map<String, double>;
     if (breakdown.isEmpty) {
       return Text(
@@ -219,7 +221,7 @@ class _ExpenseBreakdownHero extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    CurrencyFormatter.format(total, compact: true),
+                    money.format(total, compact: true),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   Text(

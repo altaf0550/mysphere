@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/labels.dart';
@@ -6,7 +7,7 @@ import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/features/investments/domain/entities/investment.dart';
 
-class InvestmentCard extends StatelessWidget {
+class InvestmentCard extends ConsumerWidget {
   const InvestmentCard({
     super.key,
     required this.investment,
@@ -19,8 +20,9 @@ class InvestmentCard extends StatelessWidget {
   final VoidCallback? onUpdateValue;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final color = investment.isProfit ? context.inflowColor : context.outflowColor;
+    final money = ref.watch(currencyFormatterProvider);
     final icon = switch (investment.type) {
       InvestmentType.mutualFund => Icons.pie_chart_outline,
       InvestmentType.stock => Icons.show_chart,
@@ -77,7 +79,7 @@ class InvestmentCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        CurrencyFormatter.format(investment.currentValue),
+                        money.format(investment.currentValue),
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
@@ -98,12 +100,12 @@ class InvestmentCard extends StatelessWidget {
                 children: [
                   _Metric(
                     label: 'Invested',
-                    value: CurrencyFormatter.format(investment.investedAmount),
+                    value: money.format(investment.investedAmount),
                   ),
                   const SizedBox(width: 24),
                   _Metric(
                     label: 'Gain/Loss',
-                    value: CurrencyFormatter.format(investment.gainLoss),
+                    value: money.format(investment.gainLoss),
                     color: color,
                   ),
                   const Spacer(),

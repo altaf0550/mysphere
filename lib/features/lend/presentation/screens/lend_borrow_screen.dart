@@ -9,6 +9,7 @@ import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
 import 'package:mysphere/features/lend/presentation/widgets/lend_record_tile.dart';
@@ -106,6 +107,7 @@ class LendBorrowScreen extends ConsumerWidget {
           ? record.monthlyEmiAmount!.toStringAsFixed(0)
           : record.remaining.toStringAsFixed(0),
     );
+    final currencySymbol = ref.read(currencySymbolProvider);
 
     await AppDialogManager.showBottomSheet(
       context,
@@ -122,15 +124,13 @@ class LendBorrowScreen extends ConsumerWidget {
                   ),
             ),
             const SizedBox(height: 16),
-            TextField(
+            AppTextField(
               controller: amountController,
               autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: 'Amount',
-                prefixText: '${AppConstants.currencySymbol} ',
-              ),
+              variant: AppTextFieldVariant.amount,
+              labelText: 'Amount',
+              prefixText: '$currencySymbol ',
+              icon: AppIcons.coins,
             ),
             const SizedBox(height: 20),
             AnimatedButton(
@@ -192,6 +192,7 @@ class LendBorrowScreen extends ConsumerWidget {
     );
     var direction = record?.direction ?? LendDirection.lent;
     var kind = record?.kind ?? LendRecordKind.cash;
+    final currencySymbol = ref.read(currencySymbolProvider);
 
     await AppDialogManager.showBottomSheet(
       context,
@@ -281,65 +282,58 @@ class LendBorrowScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                TextField(
+                AppTextField(
                   controller: nameController,
-                  decoration: const InputDecoration(labelText: 'Person Name'),
+                  labelText: 'Person Name',
+                  icon: AppIcons.user,
                 ),
                 if (kind != LendRecordKind.cash) ...[
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: itemController,
-                    decoration: InputDecoration(
-                      labelText: kind == LendRecordKind.emi
-                          ? 'Item (e.g. Bike EMI)'
-                          : 'Purchase Item',
-                    ),
+                    labelText: kind == LendRecordKind.emi
+                        ? 'Item (e.g. Bike EMI)'
+                        : 'Purchase Item',
+                    icon: kind == LendRecordKind.emi
+                        ? AppIcons.emi
+                        : AppIcons.creditCard,
                   ),
                 ],
                 const SizedBox(height: 12),
-                TextField(
+                AppTextField(
                   controller: amountController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                    labelText: kind == LendRecordKind.emi
-                        ? 'Total EMI Amount'
-                        : 'Total Amount',
-                    prefixText: '${AppConstants.currencySymbol} ',
-                  ),
+                  variant: AppTextFieldVariant.amount,
+                  labelText: kind == LendRecordKind.emi
+                      ? 'Total EMI Amount'
+                      : 'Total Amount',
+                  prefixText: '$currencySymbol ',
+                  icon: AppIcons.coins,
                 ),
                 if (isEdit) ...[
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: paidController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: 'Paid Amount',
-                      prefixText: '${AppConstants.currencySymbol} ',
-                    ),
+                    variant: AppTextFieldVariant.amount,
+                    labelText: 'Paid Amount',
+                    prefixText: '$currencySymbol ',
+                    icon: AppIcons.checkCircle,
                   ),
                 ],
                 if (kind == LendRecordKind.emi) ...[
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: emiController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: 'Monthly EMI',
-                      prefixText: '${AppConstants.currencySymbol} ',
-                    ),
+                    variant: AppTextFieldVariant.amount,
+                    labelText: 'Monthly EMI',
+                    prefixText: '$currencySymbol ',
+                    icon: AppIcons.emi,
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: installmentsController,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Total Installments',
-                    ),
+                    labelText: 'Total Installments',
+                    icon: AppIcons.calendar,
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -525,7 +519,7 @@ class _SummaryStrip extends ConsumerWidget {
   }
 }
 
-class _SummaryCard extends StatelessWidget {
+class _SummaryCard extends ConsumerWidget {
   const _SummaryCard({
     required this.label,
     required this.amount,
@@ -537,7 +531,8 @@ class _SummaryCard extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final money = ref.watch(currencyFormatterProvider);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -555,7 +550,7 @@ class _SummaryCard extends StatelessWidget {
                 ),
           ),
           Text(
-            CurrencyFormatter.format(amount),
+            money.format(amount),
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   color: color,
                   fontWeight: FontWeight.w600,
