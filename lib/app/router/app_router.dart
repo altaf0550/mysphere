@@ -12,6 +12,7 @@ import 'package:mysphere/features/investments/presentation/screens/investments_s
 import 'package:mysphere/features/lend/presentation/screens/emi_schedule_screen.dart';
 import 'package:mysphere/features/lend/presentation/screens/finance_schedule_screen.dart';
 import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
+import 'package:mysphere/features/budgets/presentation/screens/budgets_screen.dart';
 import 'package:mysphere/features/goals/presentation/screens/sinking_funds_screen.dart';
 import 'package:mysphere/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:mysphere/features/profile/presentation/screens/profile_screen.dart';
@@ -268,6 +269,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) => CustomTransitionPage(
           child: const InvestmentsScreen(),
+          transitionsBuilder: (context, animation, secondary, child) {
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(1, 0),
+                end: Offset.zero,
+              ).animate(CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              )),
+              child: child,
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: '/budgets',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CustomTransitionPage(
+          child: const BudgetsScreen(),
           transitionsBuilder: (context, animation, secondary, child) {
             return SlideTransition(
               position: Tween<Offset>(

@@ -23,6 +23,14 @@ service cloud.firestore {
       match /category_budgets/{docId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
+
+      match /budget_months/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      match /budget_savings/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
     }
 
     match /auth_emails/{emailKey} {

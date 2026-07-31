@@ -2,18 +2,15 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_colors.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
-import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
-import 'package:mysphere/core/widgets/animated_button.dart';
-import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/analytics/presentation/providers/analytics_provider.dart';
 import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
-import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 
 class AnalyticsScreen extends ConsumerWidget {
@@ -24,7 +21,6 @@ class AnalyticsScreen extends ConsumerWidget {
     final money = ref.watch(currencyFormatterProvider);
     final analytics = ref.watch(analyticsProvider);
     final month = ref.watch(selectedMonthProvider);
-    final currencySymbol = ref.watch(currencySymbolProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -118,7 +114,7 @@ class AnalyticsScreen extends ConsumerWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   data.trackedBudgetCount == 0
-                                      ? 'Set monthly limits to track yourself'
+                                      ? 'Allocate salary to track category envelopes'
                                       : '${data.underBudgetCount} on track · ${data.overBudgetCount} over',
                                   style: Theme.of(context)
                                       .textTheme
@@ -129,12 +125,8 @@ class AnalyticsScreen extends ConsumerWidget {
                             ),
                           ),
                           TextButton(
-                            onPressed: () => _showBudgetEditor(
-                              context,
-                              ref,
-                              currencySymbol: currencySymbol,
-                            ),
-                            child: const Text('Set limits'),
+                            onPressed: () => context.push('/budgets'),
+                            child: const Text('Budgets'),
                           ),
                         ],
                       ),
@@ -315,146 +307,6 @@ class AnalyticsScreen extends ConsumerWidget {
   }
 }
 
-Future<void> _showBudgetEditor(
-  BuildContext context,
-  WidgetRef ref, {
-  required String currencySymbol,
-}) async {
-  await AppDialogManager.showBottomSheet(
-    context,
-    title: 'Monthly category limits',
-    child: _BudgetEditorSheet(currencySymbol: currencySymbol),
-  );
-}
-
-class _BudgetEditorSheet extends ConsumerWidget {
-  const _BudgetEditorSheet({required this.currencySymbol});
-
-  final String currencySymbol;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final budgets = ref.watch(categoryBudgetsProvider).valueOrNull ?? [];
-    final map = {for (final b in budgets) b.categoryId: b.monthlyLimit};
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Set a monthly ceiling for each spend category. Analytics will show if you stayed disciplined.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                ),
-          ),
-          const SizedBox(height: 16),
-          ...AppCategories.expense.map((cat) {
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(cat.name),
-              subtitle: Text(
-                map[cat.id] != null
-                    ? 'Limit: $currencySymbol${map[cat.id]!.toStringAsFixed(0)}'
-                    : 'No limit set',
-              ),
-              trailing: const Icon(Icons.edit_outlined, size: 18),
-              onTap: () => _editLimit(
-                context,
-                ref,
-                categoryId: cat.id,
-                categoryName: cat.name,
-                currencySymbol: currencySymbol,
-                current: map[cat.id],
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _editLimit(
-    BuildContext context,
-    WidgetRef ref, {
-    required String categoryId,
-    required String categoryName,
-    required String currencySymbol,
-    double? current,
-  }) async {
-    final controller = TextEditingController(
-      text: current == null || current == 0
-          ? ''
-          : current.toStringAsFixed(0),
-    );
-
-    await AppDialogManager.showBottomSheet(
-      context,
-      title: '$categoryName limit',
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppTextField(
-              controller: controller,
-              variant: AppTextFieldVariant.amount,
-              labelText: 'Monthly limit',
-              prefixText: '$currencySymbol ',
-              icon: AppIcons.target,
-              autofocus: true,
-            ),
-            const SizedBox(height: 16),
-            AnimatedButton(
-              label: 'Save limit',
-              onPressed: () async {
-                final value = double.tryParse(controller.text.trim());
-                if (value == null || value < 0) {
-                  await AppDialogManager.error(
-                    context,
-                    title: 'Invalid amount',
-                  );
-                  return;
-                }
-                final ok = await ref
-                    .read(budgetControllerProvider)
-                    .setLimit(categoryId, value);
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                if (!ok) {
-                  await AppDialogManager.error(context, title: 'Save failed');
-                }
-              },
-            ),
-            if (current != null) ...[
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () async {
-                  final ok = await ref
-                      .read(budgetControllerProvider)
-                      .clearLimit(categoryId);
-                  if (!context.mounted) return;
-                  Navigator.pop(context);
-                  if (!ok) {
-                    await AppDialogManager.error(
-                      context,
-                      title: 'Could not clear',
-                    );
-                  }
-                },
-                child: Text(
-                  'Remove limit',
-                  style: TextStyle(color: context.outflowColor),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _MoneyFlowCard extends StatelessWidget {
   const _MoneyFlowCard({required this.data, required this.money});
 
@@ -526,10 +378,10 @@ class _DisciplineRow extends StatelessWidget {
       BudgetDisciplineStatus.unset => context.textSecondary,
     };
     final statusLabel = switch (item.status) {
-      BudgetDisciplineStatus.over => 'Over',
+      BudgetDisciplineStatus.over => 'Over · from savings',
       BudgetDisciplineStatus.near => 'Near limit',
       BudgetDisciplineStatus.under => 'On track',
-      BudgetDisciplineStatus.unset => 'No limit',
+      BudgetDisciplineStatus.unset => 'No plan',
     };
 
     return Padding(

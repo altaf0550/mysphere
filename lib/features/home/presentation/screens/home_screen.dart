@@ -6,6 +6,7 @@ import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 import 'package:mysphere/features/home/presentation/widgets/balance_card.dart';
 import 'package:mysphere/features/home/presentation/widgets/expense_donut_chart.dart';
@@ -21,6 +22,7 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(budgetAutoSettleProvider);
     final dashboard = ref.watch(dashboardProvider);
     final month = ref.watch(selectedMonthProvider);
     final profile = ref.watch(profileProvider);

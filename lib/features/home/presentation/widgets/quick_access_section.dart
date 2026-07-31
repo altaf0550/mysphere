@@ -54,6 +54,14 @@ class QuickAccessSection extends ConsumerWidget {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        _QuickCard(
+          icon: AppIcons.wallet,
+          label: 'Salary Budgets',
+          subtitle: 'Allocate · track · savings buffer',
+          color: context.warningColor,
+          onTap: () => context.push('/budgets'),
+        ),
       ],
     );
   }

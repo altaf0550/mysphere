@@ -10,6 +10,8 @@ import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
+import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
+import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/providers/transaction_provider.dart';
 
@@ -146,6 +148,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               value: selectedCategory.name,
               onTap: () => _showCategorySheet(categories),
             ),
+            if (_type == TransactionType.expense) ...[
+              const SizedBox(height: 8),
+              _BudgetEnvelopeHint(categoryId: _categoryId),
+            ],
             const SizedBox(height: 12),
             _ActionTile(
               icon: Icons.account_balance_wallet_outlined,
@@ -382,6 +388,61 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         message: 'Could not delete the transaction. Please try again.',
       );
     }
+  }
+}
+
+class _BudgetEnvelopeHint extends ConsumerWidget {
+  const _BudgetEnvelopeHint({required this.categoryId});
+
+  final String categoryId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final money = ref.watch(currencyFormatterProvider);
+    final view = ref.watch(monthBudgetViewProvider).valueOrNull;
+    if (view == null) return const SizedBox.shrink();
+
+    CategoryDiscipline? row;
+    for (final c in view.categories) {
+      if (c.categoryId == categoryId) {
+        row = c;
+        break;
+      }
+    }
+    if (row == null || row.limit == null) {
+      return Text(
+        'No envelope yet — open Salary Budgets and allocate this month.',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: context.textSecondary,
+            ),
+      );
+    }
+
+    final color = row.isOver
+        ? context.outflowColor
+        : row.status == BudgetDisciplineStatus.near
+            ? context.warningColor
+            : context.inflowColor;
+    final text = row.isOver
+        ? 'Over by ${money.format(row.overspend)} — covering from savings'
+        : '${money.format(row.spare)} left in this month’s ${AppCategories.findById(categoryId)?.name ?? 'budget'}';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+      ),
+    );
   }
 }
 
