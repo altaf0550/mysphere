@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
+import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
 
@@ -6,27 +8,48 @@ class AnalyticsData {
   const AnalyticsData({
     required this.income,
     required this.expense,
-    required this.categoryBreakdown,
+    required this.investmentOutflow,
+    required this.debtPaid,
+    required this.debtDue,
+    required this.borrowedOwed,
     required this.lentRecovery,
     required this.lentTotal,
+    required this.categoryBreakdown,
+    required this.discipline,
   });
 
   final double income;
   final double expense;
-  final Map<String, double> categoryBreakdown;
+  final double investmentOutflow;
+  final double debtPaid;
+  final double debtDue;
+  final double borrowedOwed;
   final double lentRecovery;
   final double lentTotal;
+  final Map<String, double> categoryBreakdown;
+  final List<CategoryDiscipline> discipline;
 
-  double get surplus => income - expense;
+  double get totalOutflow => expense + investmentOutflow + debtPaid;
+  double get available => income - totalOutflow;
   double get lentRecoveryPercent =>
       lentTotal > 0 ? lentRecovery / lentTotal : 0;
+
+  int get overBudgetCount =>
+      discipline.where((d) => d.status == BudgetDisciplineStatus.over).length;
+
+  int get underBudgetCount =>
+      discipline.where((d) => d.status == BudgetDisciplineStatus.under).length;
+
+  int get trackedBudgetCount =>
+      discipline.where((d) => d.status != BudgetDisciplineStatus.unset).length;
 }
 
 final analyticsProvider = Provider<AsyncValue<AnalyticsData>>((ref) {
   final dashboard = ref.watch(dashboardProvider);
   final lends = ref.watch(lendRecordsProvider);
+  final discipline = ref.watch(categoryDisciplineProvider);
 
-  if (dashboard.isLoading || lends.isLoading) {
+  if (dashboard.isLoading || lends.isLoading || discipline.isLoading) {
     return const AsyncValue.loading();
   }
   if (dashboard.hasError) {
@@ -34,6 +57,9 @@ final analyticsProvider = Provider<AsyncValue<AnalyticsData>>((ref) {
   }
   if (lends.hasError) {
     return AsyncValue.error(lends.error!, lends.stackTrace!);
+  }
+  if (discipline.hasError) {
+    return AsyncValue.error(discipline.error!, discipline.stackTrace!);
   }
 
   final summary = dashboard.value!;
@@ -46,11 +72,18 @@ final analyticsProvider = Provider<AsyncValue<AnalyticsData>>((ref) {
     lentRecovery += r.paidAmount;
   }
 
-  return AsyncValue.data(AnalyticsData(
-    income: summary.totalIncome,
-    expense: summary.totalExpense,
-    categoryBreakdown: summary.categoryBreakdown,
-    lentRecovery: lentRecovery,
-    lentTotal: lentTotal,
-  ));
+  return AsyncValue.data(
+    AnalyticsData(
+      income: summary.totalIncome,
+      expense: summary.totalExpense,
+      investmentOutflow: summary.investmentOutflow,
+      debtPaid: summary.debtPaidThisMonth,
+      debtDue: summary.debtDueThisMonth,
+      borrowedOwed: summary.totalBorrowedOwed,
+      lentRecovery: lentRecovery,
+      lentTotal: lentTotal,
+      categoryBreakdown: summary.categoryBreakdown,
+      discipline: discipline.value!,
+    ),
+  );
 });

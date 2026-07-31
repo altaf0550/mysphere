@@ -31,9 +31,11 @@ class QuickAccessSection extends ConsumerWidget {
               child: _QuickCard(
                 icon: AppIcons.lend,
                 label: 'Split & Lend',
-                subtitle: summary.totalLentOwed > 0 || summary.totalBorrowedOwed > 0
-                    ? '${money.format(summary.totalLentOwed)} owed'
-                    : 'Cash · EMI · Card',
+                subtitle: summary.totalBorrowedOwed > 0
+                    ? 'You owe ${money.format(summary.totalBorrowedOwed)}'
+                    : summary.totalLentOwed > 0
+                        ? '${money.format(summary.totalLentOwed)} owed to you'
+                        : 'Cash · EMI · Card',
                 color: context.inflowColor,
                 onTap: () => context.push('/lend'),
               ),

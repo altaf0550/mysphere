@@ -61,11 +61,16 @@ class SinkingFund {
   }
 }
 
+/// Month cashflow snapshot used by Home + Analytics.
+///
+/// Available = income − spending − investments − debt payments.
 class DashboardSummary {
   const DashboardSummary({
-    required this.totalBalance,
     required this.totalIncome,
     required this.totalExpense,
+    required this.investmentOutflow,
+    required this.debtPaidThisMonth,
+    required this.debtDueThisMonth,
     required this.recentTransactions,
     required this.categoryBreakdown,
     required this.totalLentOwed,
@@ -75,9 +80,11 @@ class DashboardSummary {
   });
 
   static const empty = DashboardSummary(
-    totalBalance: 0,
     totalIncome: 0,
     totalExpense: 0,
+    investmentOutflow: 0,
+    debtPaidThisMonth: 0,
+    debtDueThisMonth: 0,
     recentTransactions: [],
     categoryBreakdown: {},
     totalLentOwed: 0,
@@ -86,15 +93,40 @@ class DashboardSummary {
     investments: [],
   );
 
-  final double totalBalance;
+  /// Transaction income this month.
   final double totalIncome;
+
+  /// Lifestyle expense transactions this month (by category).
   final double totalExpense;
+
+  /// Money put into investments this month (SIP / new invest).
+  final double investmentOutflow;
+
+  /// EMI / finance / borrow repayments paid this month.
+  final double debtPaidThisMonth;
+
+  /// Borrowed installments still due in this month.
+  final double debtDueThisMonth;
+
   final List<Transaction> recentTransactions;
   final Map<String, double> categoryBreakdown;
   final double totalLentOwed;
   final double totalBorrowedOwed;
   final List<SinkingFund> sinkingFunds;
   final List<Investment> investments;
+
+  /// All money that left your pocket this month.
+  double get totalOutflow =>
+      totalExpense + investmentOutflow + debtPaidThisMonth;
+
+  /// What remains after spend, invest, and debt payments.
+  double get available => totalIncome - totalOutflow;
+
+  /// Legacy alias used by older widgets — prefer [available].
+  double get totalBalance => available;
+
+  double get disciplineRate =>
+      totalIncome > 0 ? (available / totalIncome).clamp(-1.0, 1.0) : 0;
 
   double get totalPortfolioValue =>
       investments.fold(0.0, (sum, i) => sum + i.currentValue);

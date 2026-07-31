@@ -106,9 +106,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
     for (final doc in txnSnap.docs) {
       try {
         allTxns.add(_txnFromMap(doc.data()));
-      } catch (_) {
-        // Skip malformed remote docs so one bad record doesn't blank Home.
-      }
+      } catch (_) {}
     }
     allTxns.sort((a, b) => b.date.compareTo(a.date));
 
@@ -131,17 +129,25 @@ class DashboardRepositoryImpl implements DashboardRepository {
 
     double lentOwed = 0;
     double borrowedOwed = 0;
+    double debtPaid = 0;
+    double debtDue = 0;
     final lendSnap = await userDoc.collection('lend_records').get();
     for (final doc in lendSnap.docs) {
       try {
         final l = _lendFromMap(doc.data());
-        final remaining = l.totalAmount - l.paidAmount;
+        final remaining = (l.totalAmount - l.paidAmount).clamp(0.0, double.infinity);
         if (l.status != LendStatus.settled) {
-          if (l.direction == LendDirection.lent) {
+          if (l.isLent) {
             lentOwed += remaining;
           } else {
             borrowedOwed += remaining;
           }
+        }
+
+        if (!l.isLent) {
+          final paidAndDue = _borrowedMonthImpact(l, start, end);
+          debtPaid += paidAndDue.$1;
+          debtDue += paidAndDue.$2;
         }
       } catch (_) {}
     }
@@ -162,10 +168,14 @@ class DashboardRepositoryImpl implements DashboardRepository {
       } catch (_) {}
     }
 
+    final investmentOutflow = _investmentOutflowForMonth(investments, start, end);
+
     return DashboardSummary(
-      totalBalance: income - expense,
       totalIncome: income,
       totalExpense: expense,
+      investmentOutflow: investmentOutflow,
+      debtPaidThisMonth: debtPaid,
+      debtDueThisMonth: debtDue,
       recentTransactions: allTxns.take(5).toList(),
       categoryBreakdown: breakdown,
       totalLentOwed: lentOwed,
@@ -174,6 +184,74 @@ class DashboardRepositoryImpl implements DashboardRepository {
       investments: investments,
     );
   }
+
+  /// Returns (paidThisMonth, stillDueThisMonth) for borrowed records.
+  (double, double) _borrowedMonthImpact(
+    LendRecord record,
+    DateTime start,
+    DateTime end,
+  ) {
+    double paid = 0;
+    double due = 0;
+
+    if (record.hasEmiSchedule) {
+      for (final emi in record.installments) {
+        if (emi.paidDate != null && _inMonth(emi.paidDate!, start, end)) {
+          paid += emi.paidAmount;
+        } else if (_inMonth(emi.dueDate, start, end) && !emi.isPaid) {
+          due += emi.balance;
+        }
+      }
+      return (paid, due);
+    }
+
+    if (record.hasFinanceSchedule) {
+      for (final entry in record.financeInstallments) {
+        if (entry.paidDate != null && _inMonth(entry.paidDate!, start, end)) {
+          paid += entry.paidAmount;
+        } else if (_inMonth(entry.dueDate, start, end) &&
+            entry.paidAmount < entry.needToPay) {
+          due += (entry.needToPay - entry.paidAmount).clamp(0.0, double.infinity);
+        }
+      }
+      return (paid, due);
+    }
+
+    // Cash / card without schedule: attribute unpaid remaining as due if
+    // the borrow started this month or is still open; payments aren't dated.
+    if (record.status != LendStatus.settled) {
+      if (_inMonth(record.date, start, end)) {
+        due += (record.totalAmount - record.paidAmount).clamp(0.0, double.infinity);
+      }
+    }
+    return (paid, due);
+  }
+
+  double _investmentOutflowForMonth(
+    List<Investment> investments,
+    DateTime start,
+    DateTime end,
+  ) {
+    double total = 0;
+    for (final inv in investments) {
+      if (inv.plan == InvestmentPlan.sip) {
+        final sipStart = inv.sipStartDate ?? inv.investedDate ?? inv.lastUpdated;
+        final sipMonth = DateTime(sipStart.year, sipStart.month);
+        if (!start.isBefore(sipMonth) && (inv.currentSipAmount ?? 0) > 0) {
+          total += inv.currentSipAmount!;
+        }
+      } else {
+        final investedOn = inv.investedDate ?? inv.lastUpdated;
+        if (_inMonth(investedOn, start, end)) {
+          total += inv.investedAmount;
+        }
+      }
+    }
+    return total;
+  }
+
+  bool _inMonth(DateTime date, DateTime start, DateTime end) =>
+      !date.isBefore(start) && date.isBefore(end);
 
   Transaction _txnFromMap(Map<String, dynamic> m) => Transaction(
         uuid: m['uuid'] as String,
@@ -188,21 +266,30 @@ class DashboardRepositoryImpl implements DashboardRepository {
         ),
       );
 
-  LendRecord _lendFromMap(Map<String, dynamic> m) => LendRecord(
-        uuid: m['uuid'] as String,
-        personName: m['personName'] as String,
-        totalAmount: (m['totalAmount'] as num).toDouble(),
-        paidAmount: (m['paidAmount'] as num).toDouble(),
-        direction: parseLendDirection(m['direction'] as String),
-        status: parseLendStatus(m['status'] as String),
-        kind: parseLendRecordKind(m['kind'] as String?),
-        itemName: m['itemName'] as String?,
-        monthlyEmiAmount: (m['monthlyEmiAmount'] as num?)?.toDouble(),
-        totalInstallments: m['totalInstallments'] as int?,
-        paidInstallments: m['paidInstallments'] as int? ?? 0,
-        date: DateTime.parse(m['date'] as String),
-        note: m['note'] as String?,
-      );
+  LendRecord _lendFromMap(Map<String, dynamic> m) {
+    return LendRecord(
+      uuid: m['uuid'] as String,
+      personName: m['personName'] as String,
+      totalAmount: (m['totalAmount'] as num).toDouble(),
+      paidAmount: (m['paidAmount'] as num).toDouble(),
+      direction: parseLendDirection(m['direction'] as String),
+      status: parseLendStatus(m['status'] as String),
+      kind: parseLendRecordKind(m['kind'] as String?),
+      itemName: m['itemName'] as String?,
+      monthlyEmiAmount: (m['monthlyEmiAmount'] as num?)?.toDouble(),
+      totalInstallments: m['totalInstallments'] as int?,
+      paidInstallments: m['paidInstallments'] as int? ?? 0,
+      installments: parseInstallments(m['installments']),
+      principalAmount: (m['principalAmount'] as num?)?.toDouble(),
+      interestRatePerHundred: (m['interestRatePerHundred'] as num?)?.toDouble(),
+      financeTenureMonths: m['financeTenureMonths'] as int?,
+      financeRepaymentStyle:
+          parseFinanceRepaymentStyle(m['financeRepaymentStyle'] as String?),
+      financeInstallments: parseFinanceInstallments(m['financeInstallments']),
+      date: DateTime.parse(m['date'] as String),
+      note: m['note'] as String?,
+    );
+  }
 
   SinkingFund _fundFromMap(Map<String, dynamic> m) => SinkingFund(
         uuid: m['uuid'] as String,

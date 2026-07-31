@@ -15,8 +15,8 @@ class BalanceCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final visible = ref.watch(balanceVisibleProvider);
-    final savings = summary.totalIncome - summary.totalExpense;
     final money = ref.watch(currencyFormatterProvider);
+    final available = summary.available;
 
     return Container(
       width: double.infinity,
@@ -45,16 +45,15 @@ class BalanceCard extends ConsumerWidget {
           Row(
             children: [
               Text(
-                'Total Balance',
+                'Available this month',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Colors.white.withValues(alpha: 0.85),
                     ),
               ),
               const Spacer(),
               GestureDetector(
-                onTap: () => ref
-                    .read(balanceVisibleProvider.notifier)
-                    .state = !visible,
+                onTap: () => ref.read(balanceVisibleProvider.notifier).state =
+                    !visible,
                 child: Icon(
                   visible ? AppIcons.eye : AppIcons.eyeOff,
                   color: Colors.white.withValues(alpha: 0.85),
@@ -65,15 +64,20 @@ class BalanceCard extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            visible
-                ? money.format(summary.totalBalance)
-                : '••••••',
+            visible ? money.format(available) : '••••••',
             style: Theme.of(context).textTheme.displaySmall?.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
                 ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 4),
+          Text(
+            'Income − spend − invest − debt paid',
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Colors.white.withValues(alpha: 0.7),
+                ),
+          ),
+          const SizedBox(height: 18),
           Row(
             children: [
               Expanded(
@@ -86,21 +90,56 @@ class BalanceCard extends ConsumerWidget {
               ),
               Expanded(
                 child: _StatItem(
-                  label: 'Expense',
+                  label: 'Outflow',
                   value: visible
-                      ? money.format(summary.totalExpense)
+                      ? money.format(summary.totalOutflow)
                       : '••••••',
                 ),
               ),
               Expanded(
                 child: _StatItem(
-                  label: 'Savings',
-                  value: visible
-                      ? money.format(savings)
-                      : '••••••',
+                  label: 'Left',
+                  value: visible ? money.format(available) : '••••••',
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _MiniOutflow(
+                    label: 'Spend',
+                    value: visible
+                        ? money.format(summary.totalExpense, compact: true)
+                        : '••',
+                  ),
+                ),
+                Expanded(
+                  child: _MiniOutflow(
+                    label: 'Invest',
+                    value: visible
+                        ? money.format(summary.investmentOutflow, compact: true)
+                        : '••',
+                  ),
+                ),
+                Expanded(
+                  child: _MiniOutflow(
+                    label: 'Debt paid',
+                    value: visible
+                        ? money.format(summary.debtPaidThisMonth, compact: true)
+                        : '••',
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -134,6 +173,35 @@ class _StatItem extends StatelessWidget {
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
+              ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MiniOutflow extends StatelessWidget {
+  const _MiniOutflow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Colors.white.withValues(alpha: 0.72),
+              ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
               ),
         ),
       ],
