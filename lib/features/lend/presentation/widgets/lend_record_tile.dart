@@ -25,8 +25,24 @@ class LendRecordTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final color = record.isLent ? context.inflowColor : context.outflowColor;
+    final accent = record.isLent ? context.inflowColor : context.outflowColor;
+    final kindColor = _kindColor(context, record.kind);
     final money = ref.watch(currencyFormatterProvider);
+    final showPay = record.status != LendStatus.settled &&
+        onRecordPayment != null &&
+        !record.hasEmiSchedule &&
+        !record.hasFinanceSchedule;
+    final showActions =
+        onEdit != null || onViewSchedule != null || showPay;
+
+    final subtitleParts = <String>[
+      record.isLent ? 'Owes you' : 'You owe',
+      lendKindLabel(record.kind),
+      AppDateUtils.dayMonth(record.date),
+    ];
+    if (record.itemName != null && record.itemName!.trim().isNotEmpty) {
+      subtitleParts.insert(1, record.itemName!.trim());
+    }
 
     return Material(
       color: Colors.transparent,
@@ -35,7 +51,7 @@ class LendRecordTile extends ConsumerWidget {
         borderRadius: BorderRadius.circular(16),
         child: Container(
           margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
           decoration: BoxDecoration(
             color: context.surfaceColor,
             borderRadius: BorderRadius.circular(16),
@@ -45,173 +61,173 @@ class LendRecordTile extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _KindBadge(kind: record.kind),
-                  const Spacer(),
-                  _StatusChip(status: record.status),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: kindColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      _kindIcon(record.kind),
+                      size: 20,
+                      color: kindColor,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                record.personName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _StatusChip(status: record.status),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitleParts.join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: context.textSecondary,
+                                  ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          record.personName,
-                          style: Theme.of(context).textTheme.titleMedium,
+                          record.status == LendStatus.settled
+                              ? 'Settled'
+                              : 'Remaining',
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: context.textSecondary,
+                                    letterSpacing: 0.2,
+                                  ),
                         ),
-                        if (record.itemName != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            record.itemName!,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: context.textSecondary),
-                          ),
-                        ],
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Text(
-                          '${record.isLent ? 'Owes you' : 'You owe'} · ${AppDateUtils.dayMonth(record.date)}',
+                          money.format(
+                            record.status == LendStatus.settled
+                                ? record.totalAmount
+                                : record.remaining,
+                          ),
                           style: Theme.of(context)
                               .textTheme
-                              .bodySmall
-                              ?.copyWith(color: context.textSecondary),
+                              .titleMedium
+                              ?.copyWith(
+                                color: accent,
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
                       ],
                     ),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        money.format(record.remaining),
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: color,
-                              fontWeight: FontWeight.w600,
-                            ),
-                      ),
-                      Text(
-                        'of ${money.format(record.totalAmount)}',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: context.textSecondary),
-                      ),
-                    ],
+                  Text(
+                    'Total ${money.format(record.totalAmount)}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.textSecondary,
+                        ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: record.progress,
-                  minHeight: 6,
-                  backgroundColor: color.withValues(alpha: 0.15),
-                  color: color,
+              if (record.status != LendStatus.settled) ...[
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: record.progress.clamp(0.0, 1.0),
+                    minHeight: 5,
+                    backgroundColor: accent.withValues(alpha: 0.12),
+                    color: accent,
+                  ),
                 ),
-              ),
-              if (record.emiProgressLabel != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Paid ${money.format(record.paidAmount)}'
+                  '${_progressSuffix(record)}',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: context.textSecondary,
+                      ),
+                ),
+              ],
+              if (_scheduleLine(context, money) case final line?) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: context.backgroundColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    line.$1,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: line.$2,
+                          height: 1.35,
+                        ),
+                  ),
+                ),
+              ],
+              if (showActions) ...[
                 const SizedBox(height: 8),
+                Divider(height: 1, color: context.borderColor),
+                const SizedBox(height: 2),
                 Row(
                   children: [
-                    Text(
-                      '${money.format(record.monthlyEmiAmount ?? 0)}/mo',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                    if (onEdit != null)
+                      _ActionLink(
+                        label: 'Edit',
+                        icon: Icons.edit_outlined,
+                        onPressed: onEdit!,
+                      ),
+                    if (onViewSchedule != null)
+                      _ActionLink(
+                        label: 'Schedule',
+                        icon: Icons.calendar_month_outlined,
+                        onPressed: onViewSchedule!,
+                      ),
+                    if (showPay)
+                      _ActionLink(
+                        label: 'Pay',
+                        icon: Icons.payments_outlined,
+                        onPressed: onRecordPayment!,
+                      ),
                     const Spacer(),
-                    Text(
-                      record.emiProgressLabel!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
-                    ),
+                    if (onViewSchedule != null || onTap != null)
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: context.textSecondary,
+                      ),
                   ],
-                ),
-                if (record.nextDueInstallment != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Next due: ${AppDateUtils.dayMonth(record.nextDueInstallment!.dueDate)} · ${money.format(record.nextDueInstallment!.needToPay)}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: record.nextDueInstallment!.status ==
-                                  EmiInstallmentStatus.overdue
-                              ? context.outflowColor
-                              : context.textSecondary,
-                        ),
-                  ),
-                ],
-              ],
-              if (record.hasFinanceSchedule) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '${money.format(record.principalAmount ?? 0)} @ ${record.interestRatePerHundred ?? 0}/100 per month',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                if (record.nextDueFinanceInstallment != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Next due: ${AppDateUtils.dayMonth(record.nextDueFinanceInstallment!.dueDate)} · ${money.format(record.nextDueFinanceInstallment!.needToPay)}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: record.nextDueFinanceInstallment!.status ==
-                                  FinanceInstallmentStatus.overdue
-                              ? context.outflowColor
-                              : context.textSecondary,
-                        ),
-                  ),
-                ],
-              ],
-              if (onEdit != null || onViewSchedule != null) ...[
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(
-                    spacing: 4,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      if (onEdit != null)
-                        TextButton(
-                          onPressed: onEdit,
-                          child: const Text('Edit'),
-                        ),
-                      if (onViewSchedule != null)
-                        TextButton(
-                          onPressed: onViewSchedule,
-                          child: Text(
-                            record.hasFinanceSchedule
-                                ? 'View Finance Schedule'
-                                : 'View EMI Schedule',
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-              if (record.status != LendStatus.settled &&
-                  onRecordPayment != null &&
-                  !record.hasEmiSchedule &&
-                  !record.hasFinanceSchedule) ...[
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: onRecordPayment,
-                    child: const Text('Record Payment'),
-                  ),
-                ),
-              ],
-              if (record.status != LendStatus.settled &&
-                  onRecordPayment != null &&
-                  record.hasFinanceSchedule) ...[
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: onRecordPayment,
-                    child: const Text('Record Finance Payment'),
-                  ),
                 ),
               ],
             ],
@@ -220,37 +236,117 @@ class LendRecordTile extends ConsumerWidget {
       ),
     );
   }
+
+  String _progressSuffix(LendRecord record) {
+    if (record.emiProgressLabel != null) {
+      return ' · ${record.emiProgressLabel}';
+    }
+    if (record.hasFinanceSchedule && record.financeTenureMonths != null) {
+      final paid = record.financeInstallments.where((e) => e.isPaid).length;
+      final total = record.financeTenureMonths!;
+      return ' · $paid / $total months';
+    }
+    return '';
+  }
+
+  (String, Color)? _scheduleLine(
+    BuildContext context,
+    CurrencyFormatter money,
+  ) {
+    if (record.hasEmiSchedule) {
+      final parts = <String>[
+        if (record.monthlyEmiAmount != null)
+          '${money.format(record.monthlyEmiAmount!)}/mo',
+      ];
+      final next = record.nextDueInstallment;
+      if (next != null) {
+        parts.add(
+          'Next ${AppDateUtils.dayMonth(next.dueDate)} · ${money.format(next.needToPay)}',
+        );
+        final overdue = next.status == EmiInstallmentStatus.overdue;
+        return (
+          parts.join(' · '),
+          overdue ? context.outflowColor : context.textSecondary,
+        );
+      }
+      if (parts.isNotEmpty) {
+        return (parts.join(' · '), context.textSecondary);
+      }
+    }
+
+    if (record.hasFinanceSchedule) {
+      final parts = <String>[
+        if (record.principalAmount != null)
+          'Principal ${money.format(record.principalAmount!)}',
+        if (record.interestRatePerHundred != null)
+          '${record.interestRatePerHundred}/100 mo',
+      ];
+      final next = record.nextDueFinanceInstallment;
+      if (next != null) {
+        parts.add(
+          'Next ${AppDateUtils.dayMonth(next.dueDate)} · ${money.format(next.needToPay)}',
+        );
+        final overdue = next.status == FinanceInstallmentStatus.overdue;
+        return (
+          parts.join(' · '),
+          overdue ? context.outflowColor : context.textSecondary,
+        );
+      }
+      if (parts.isNotEmpty) {
+        return (parts.join(' · '), context.textSecondary);
+      }
+    }
+
+    return null;
+  }
+
+  static Color _kindColor(BuildContext context, LendRecordKind kind) {
+    return switch (kind) {
+      LendRecordKind.cash => context.inflowColor,
+      LendRecordKind.emi => context.emiColor,
+      LendRecordKind.cardPurchase => context.cardPurchaseColor,
+      LendRecordKind.finance => context.warningColor,
+    };
+  }
+
+  static IconData _kindIcon(LendRecordKind kind) {
+    return switch (kind) {
+      LendRecordKind.cash => Icons.payments_outlined,
+      LendRecordKind.emi => Icons.credit_score_outlined,
+      LendRecordKind.cardPurchase => Icons.credit_card_outlined,
+      LendRecordKind.finance => Icons.account_balance_outlined,
+    };
+  }
 }
 
-class _KindBadge extends StatelessWidget {
-  const _KindBadge({required this.kind});
+class _ActionLink extends StatelessWidget {
+  const _ActionLink({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
 
-  final LendRecordKind kind;
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = switch (kind) {
-      LendRecordKind.cash => (Icons.payments_outlined, context.inflowColor),
-      LendRecordKind.emi => (Icons.credit_score_outlined, context.emiColor),
-      LendRecordKind.cardPurchase => (Icons.credit_card_outlined, context.cardPurchaseColor),
-      LendRecordKind.finance => (Icons.account_balance_outlined, context.warningColor),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        foregroundColor: context.textSecondary,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
+          Icon(icon, size: 15),
           const SizedBox(width: 4),
-          Text(
-            lendKindLabel(kind),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
-          ),
+          Text(label),
         ],
       ),
     );
@@ -270,14 +366,17 @@ class _StatusChip extends StatelessWidget {
       LendStatus.settled => ('Settled', context.inflowColor),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
       ),
     );
   }

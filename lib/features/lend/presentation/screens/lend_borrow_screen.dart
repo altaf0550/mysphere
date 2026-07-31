@@ -25,6 +25,8 @@ class LendBorrowScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final records = ref.watch(filteredLendRecordsProvider);
     final filter = ref.watch(lendFilterProvider);
+    final searchQuery = ref.watch(lendSearchQueryProvider);
+    final hasActiveSearch = searchQuery.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -38,6 +40,8 @@ class LendBorrowScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _SummaryStrip(),
+          const SizedBox(height: 12),
+          const _LendSearchBar(),
           const SizedBox(height: 8),
           _FilterChips(filter: filter, ref: ref),
           Expanded(
@@ -46,36 +50,20 @@ class LendBorrowScreen extends ConsumerWidget {
               error: (e, _) => Center(child: Text('Error: $e')),
               data: (list) {
                 if (list.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(AppIcons.lend,
-                              size: 48, color: context.textSecondary),
-                          const SizedBox(height: 16),
-                          Text(
-                            'No lend or borrow records',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Track cash, EMI, finance, or card purchases for friends & family.',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(color: context.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
+                  return _EmptyLendState(
+                    hasActiveSearch: hasActiveSearch,
+                    hasKindFilter: filter != null,
+                    onClearSearch: () =>
+                        ref.read(lendSearchQueryProvider.notifier).clear(),
+                    onClearFilter: () =>
+                        ref.read(lendFilterProvider.notifier).state = null,
                   );
                 }
                 return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
                   itemCount: list.length,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   itemBuilder: (context, index) {
                     final record = list[index];
                     return LendRecordTile(
@@ -92,15 +80,10 @@ class LendBorrowScreen extends ConsumerWidget {
                       onEdit: () =>
                           showLendRecordSheet(context, ref, record: record),
                       onRecordPayment: record.status == LendStatus.settled ||
-                              record.hasEmiSchedule
+                              record.hasEmiSchedule ||
+                              record.hasFinanceSchedule
                           ? null
-                          : () {
-                              if (record.hasFinanceSchedule) {
-                                context.push('/lend/finance/${record.uuid}');
-                              } else {
-                                _showPaymentSheet(context, ref, record);
-                              }
-                            },
+                          : () => _showPaymentSheet(context, ref, record),
                       onViewSchedule: record.hasEmiSchedule
                           ? () => context.push('/lend/emi/${record.uuid}')
                           : record.hasFinanceSchedule
@@ -629,6 +612,176 @@ Future<bool> showLendRecordSheet(
       ),
     );
   return deleted == true;
+}
+
+class _LendSearchBar extends ConsumerStatefulWidget {
+  const _LendSearchBar();
+
+  @override
+  ConsumerState<_LendSearchBar> createState() => _LendSearchBarState();
+}
+
+class _LendSearchBarState extends ConsumerState<_LendSearchBar> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: ref.read(lendSearchQueryProvider),
+    );
+    _focusNode = FocusNode()..addListener(_onFocusChanged);
+  }
+
+  void _onFocusChanged() => setState(() {});
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_onFocusChanged);
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _clear() {
+    _controller.clear();
+    ref.read(lendSearchQueryProvider.notifier).clear();
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<String>(lendSearchQueryProvider, (prev, next) {
+      if (next.isEmpty && _controller.text.isNotEmpty) {
+        _controller.clear();
+        setState(() {});
+      }
+    });
+
+    final hasText = _controller.text.isNotEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          color: context.surfaceColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: _focusNode.hasFocus
+                ? context.inflowColor.withValues(alpha: 0.45)
+                : context.borderColor,
+          ),
+        ),
+        child: TextField(
+          controller: _controller,
+          focusNode: _focusNode,
+          textInputAction: TextInputAction.search,
+          onChanged: (value) {
+            ref.read(lendSearchQueryProvider.notifier).setQuery(value);
+            setState(() {});
+          },
+          onTapOutside: (_) => _focusNode.unfocus(),
+          style: Theme.of(context).textTheme.bodyMedium,
+          decoration: InputDecoration(
+            hintText: 'Search name, item, EMI, amount…',
+            hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: context.textSecondary,
+                ),
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              color: context.textSecondary,
+            ),
+            suffixIcon: hasText
+                ? IconButton(
+                    tooltip: 'Clear',
+                    onPressed: _clear,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: context.textSecondary,
+                    ),
+                  )
+                : null,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyLendState extends StatelessWidget {
+  const _EmptyLendState({
+    required this.hasActiveSearch,
+    required this.hasKindFilter,
+    required this.onClearSearch,
+    required this.onClearFilter,
+  });
+
+  final bool hasActiveSearch;
+  final bool hasKindFilter;
+  final VoidCallback onClearSearch;
+  final VoidCallback onClearFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    final filteredEmpty = hasActiveSearch || hasKindFilter;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              filteredEmpty ? Icons.search_off_rounded : AppIcons.lend,
+              size: 48,
+              color: context.textSecondary,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              filteredEmpty ? 'No matching records' : 'No lend or borrow records',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              filteredEmpty
+                  ? 'Try another name, item, status, or amount — or clear filters.'
+                  : 'Track cash, EMI, finance, or card purchases for friends & family.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: context.textSecondary,
+                  ),
+            ),
+            if (filteredEmpty) ...[
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (hasActiveSearch)
+                    TextButton(
+                      onPressed: onClearSearch,
+                      child: const Text('Clear search'),
+                    ),
+                  if (hasKindFilter)
+                    TextButton(
+                      onPressed: onClearFilter,
+                      child: const Text('Clear type filter'),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SummaryStrip extends ConsumerWidget {

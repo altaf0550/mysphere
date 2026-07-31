@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/providers/repository_providers.dart';
 import 'package:mysphere/features/investments/domain/entities/investment.dart';
 import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
@@ -15,12 +18,91 @@ final lendRecordsProvider = StreamProvider<List<LendRecord>>((ref) {
 
 final lendFilterProvider = StateProvider<LendRecordKind?>((ref) => null);
 
-final filteredLendRecordsProvider = Provider<AsyncValue<List<LendRecord>>>((ref) {
+final lendSearchQueryProvider =
+    NotifierProvider<LendSearchQueryNotifier, String>(
+  LendSearchQueryNotifier.new,
+);
+
+class LendSearchQueryNotifier extends Notifier<String> {
+  Timer? _debounce;
+
+  @override
+  String build() {
+    ref.onDispose(() => _debounce?.cancel());
+    return '';
+  }
+
+  /// Immediate clear; non-empty queries apply after a short debounce.
+  void setQuery(String value) {
+    _debounce?.cancel();
+    final next = value.trim();
+    if (next.isEmpty) {
+      state = '';
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 220), () {
+      state = next;
+    });
+  }
+
+  void clear() {
+    _debounce?.cancel();
+    state = '';
+  }
+}
+
+bool matchesLendSearch(LendRecord record, String query) {
+  final normalized = query.trim().toLowerCase();
+  if (normalized.isEmpty) return true;
+
+  final tokens = normalized
+      .split(RegExp(r'\s+'))
+      .where((t) => t.isNotEmpty)
+      .toList();
+  if (tokens.isEmpty) return true;
+
+  final status = switch (record.status) {
+    LendStatus.pending => 'pending unpaid',
+    LendStatus.partial => 'partial partly paid',
+    LendStatus.settled => 'settled paid done',
+  };
+  final direction = record.isLent
+      ? 'lent lend owes you receivable'
+      : 'borrowed borrow you owe payable';
+  final amounts = [
+    record.totalAmount,
+    record.paidAmount,
+    record.remaining,
+    if (record.monthlyEmiAmount != null) record.monthlyEmiAmount!,
+    if (record.principalAmount != null) record.principalAmount!,
+  ].expand((a) sync* {
+    yield a.toStringAsFixed(0);
+    yield a.toStringAsFixed(2);
+  }).join(' ');
+
+  final haystack = [
+    record.personName,
+    record.itemName ?? '',
+    record.note ?? '',
+    lendKindLabel(record.kind),
+    direction,
+    status,
+    amounts,
+  ].join(' ').toLowerCase();
+
+  return tokens.every(haystack.contains);
+}
+
+final filteredLendRecordsProvider =
+    Provider<AsyncValue<List<LendRecord>>>((ref) {
   final filter = ref.watch(lendFilterProvider);
+  final query = ref.watch(lendSearchQueryProvider);
   final records = ref.watch(lendRecordsProvider);
   return records.whenData((list) {
-    if (filter == null) return list;
-    return list.where((r) => r.kind == filter).toList();
+    return list.where((r) {
+      if (filter != null && r.kind != filter) return false;
+      return matchesLendSearch(r, query);
+    }).toList();
   });
 });
 
