@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mysphere/core/data/hive_boxes.dart';
 import 'package:mysphere/core/errors/failure.dart';
 import 'package:mysphere/features/goals/data/models/sinking_fund_model.dart';
+import 'package:mysphere/features/goals/domain/entities/sinking_fund_contribution.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
 
 abstract class SinkingFundRepository {
@@ -55,6 +56,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
         targetDate: fund.targetDate,
         description: fund.description,
         iconName: fund.iconName,
+        contributions: fund.contributions,
       );
       await _collection.doc(fund.uuid).set(map);
       return Right(_fromMap(map));
@@ -74,6 +76,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
         targetDate: fund.targetDate,
         description: fund.description,
         iconName: fund.iconName,
+        contributions: fund.contributions,
       );
       await _collection.doc(fund.uuid).set(map);
       return Right(_fromMap(map));
@@ -120,16 +123,41 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
     await batch.commit();
   }
 
-  List<SinkingFund> _fromDocs(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) =>
+  List<SinkingFund> _fromDocs(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) =>
       docs.map((doc) => _fromMap(doc.data())).toList();
 
-  SinkingFund _fromMap(Map<String, dynamic> m) => SinkingFund(
+  SinkingFund _fromMap(Map<String, dynamic> m) {
+    var contributions = parseContributions(m['contributions']);
+    final savedAmount = (m['savedAmount'] as num).toDouble();
+
+    // Legacy funds only had a total — seed one contribution so monthly
+    // attribution can still work going forward.
+    if (contributions.isEmpty && savedAmount > 0) {
+      final createdAt = m['createdAt'] != null
+          ? DateTime.tryParse(m['createdAt'] as String)
+          : null;
+      contributions = [
+        SinkingFundContribution(
+          uuid: '${m['uuid']}-legacy',
+          amount: savedAmount,
+          date: createdAt ?? DateTime.now(),
+        ),
+      ];
+    }
+
+    return SinkingFund.withSyncedTotals(
+      SinkingFund(
         uuid: m['uuid'] as String,
         name: m['name'] as String,
         targetAmount: (m['targetAmount'] as num).toDouble(),
-        savedAmount: (m['savedAmount'] as num).toDouble(),
+        savedAmount: savedAmount,
         targetDate: DateTime.parse(m['targetDate'] as String),
         description: m['description'] as String?,
         iconName: m['iconName'] as String?,
-      );
+        contributions: contributions,
+      ),
+    );
+  }
 }

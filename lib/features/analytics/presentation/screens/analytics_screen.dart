@@ -489,6 +489,11 @@ class _MoneyFlowCard extends StatelessWidget {
             value: money.format(data.debtPaid),
             color: context.warningColor,
           ),
+          _DebtLine(
+            label: 'Sinking fund savings',
+            value: money.format(data.sinkingOutflow),
+            color: context.portfolioColor,
+          ),
           const Divider(height: 20),
           _DebtLine(
             label: 'Left to use',

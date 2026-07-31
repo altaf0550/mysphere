@@ -45,6 +45,9 @@ enum InvestmentType { mutualFund, stock, chitFund }
 
 enum InvestmentPlan { oneTime, sip }
 
+/// Whether a SIP is still deducting / scheduled.
+enum SipStatus { live, stopped }
+
 enum AppFontFamily {
   inter('Inter'),
   plusJakartaSans('Plus Jakarta Sans'),

@@ -105,7 +105,7 @@ class InvestmentCard extends ConsumerWidget {
                   const SizedBox(width: 24),
                   if (investment.plan == InvestmentPlan.sip) ...[
                     _Metric(
-                      label: 'SIP Now',
+                      label: investment.isSipLive ? 'SIP Live' : 'SIP Stopped',
                       value: money.format(investment.currentSipAmount ?? 0),
                     ),
                     const SizedBox(width: 24),
@@ -118,7 +118,9 @@ class InvestmentCard extends ConsumerWidget {
                   const Spacer(),
                   Text(
                     investment.plan == InvestmentPlan.sip
-                        ? 'SIP ${AppDateUtils.dayMonth(investment.sipStartDate ?? investment.lastUpdated)}'
+                        ? investment.sipPayDay != null
+                            ? 'Pay day ${investment.sipPayDay}'
+                            : 'SIP ${AppDateUtils.dayMonth(investment.sipStartDate ?? investment.lastUpdated)}'
                         : 'Invested ${AppDateUtils.dayMonth(investment.investedDate ?? investment.lastUpdated)}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: context.textSecondary,

@@ -368,7 +368,9 @@ class InvestmentController extends AsyncNotifier<void> {
     required double currentValue,
     DateTime? investedDate,
     DateTime? sipStartDate,
+    int? sipPayDay,
     double? currentSipAmount,
+    SipStatus sipStatus = SipStatus.live,
   }) async {
     if (name.trim().isEmpty || investedAmount <= 0) return false;
     final investment = Investment(
@@ -381,7 +383,9 @@ class InvestmentController extends AsyncNotifier<void> {
       lastUpdated: DateTime.now(),
       investedDate: investedDate,
       sipStartDate: sipStartDate,
+      sipPayDay: sipPayDay,
       currentSipAmount: currentSipAmount,
+      sipStatus: plan == InvestmentPlan.sip ? sipStatus : SipStatus.live,
     );
     final result = await ref.read(investmentRepositoryProvider).add(investment);
     return result.isRight();

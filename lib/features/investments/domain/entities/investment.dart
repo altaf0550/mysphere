@@ -11,7 +11,9 @@ class Investment {
     required this.lastUpdated,
     this.investedDate,
     this.sipStartDate,
+    this.sipPayDay,
     this.currentSipAmount,
+    this.sipStatus = SipStatus.live,
     this.id,
   });
 
@@ -25,12 +27,27 @@ class Investment {
   final DateTime lastUpdated;
   final DateTime? investedDate;
   final DateTime? sipStartDate;
+
+  /// Day of month (1–28) when the live SIP is paid each month.
+  final int? sipPayDay;
   final double? currentSipAmount;
+  final SipStatus sipStatus;
 
   double get gainLoss => currentValue - investedAmount;
   double get gainLossPercent =>
       investedAmount > 0 ? (gainLoss / investedAmount) * 100 : 0;
   bool get isProfit => gainLoss >= 0;
+  bool get isSip => plan == InvestmentPlan.sip;
+  bool get isSipLive => isSip && sipStatus == SipStatus.live;
+
+  /// Whether SIP amount should count as outflow in [month] (year-month).
+  bool isSipActiveInMonth(DateTime month) {
+    if (!isSip || !isSipLive || (currentSipAmount ?? 0) <= 0) return false;
+    final monthStart = DateTime(month.year, month.month);
+    final start = sipStartDate ?? investedDate ?? lastUpdated;
+    final startMonth = DateTime(start.year, start.month);
+    return !monthStart.isBefore(startMonth);
+  }
 
   Investment copyWith({
     String? name,
@@ -41,9 +58,12 @@ class Investment {
     DateTime? lastUpdated,
     DateTime? investedDate,
     DateTime? sipStartDate,
+    int? sipPayDay,
     double? currentSipAmount,
+    SipStatus? sipStatus,
     bool clearInvestedDate = false,
     bool clearSipStartDate = false,
+    bool clearSipPayDay = false,
     bool clearCurrentSipAmount = false,
   }) {
     return Investment(
@@ -57,9 +77,11 @@ class Investment {
       lastUpdated: lastUpdated ?? this.lastUpdated,
       investedDate: clearInvestedDate ? null : (investedDate ?? this.investedDate),
       sipStartDate: clearSipStartDate ? null : (sipStartDate ?? this.sipStartDate),
+      sipPayDay: clearSipPayDay ? null : (sipPayDay ?? this.sipPayDay),
       currentSipAmount: clearCurrentSipAmount
           ? null
           : (currentSipAmount ?? this.currentSipAmount),
+      sipStatus: sipStatus ?? this.sipStatus,
     );
   }
 }

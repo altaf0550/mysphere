@@ -105,6 +105,7 @@ class SinkingFundsScreen extends ConsumerWidget {
     );
     var targetDate =
         fund?.targetDate ?? DateTime.now().add(const Duration(days: 365));
+    var initialSavedDate = DateTime.now();
     final currencySymbol = ref.read(currencySymbolProvider);
 
     await AppDialogManager.showBottomSheet(
@@ -139,14 +140,47 @@ class SinkingFundsScreen extends ConsumerWidget {
                     prefixText: '$currencySymbol ',
                     icon: AppIcons.target,
                   ),
-                  const SizedBox(height: 12),
-                  AppTextField(
-                    controller: savedController,
-                    variant: AppTextFieldVariant.amount,
-                    labelText: 'Saved Amount',
-                    prefixText: '$currencySymbol ',
-                    icon: AppIcons.coins,
-                  ),
+                  if (!isEdit) ...[
+                    const SizedBox(height: 12),
+                    AppTextField(
+                      controller: savedController,
+                      variant: AppTextFieldVariant.amount,
+                      labelText: 'Already Saved (optional)',
+                      prefixText: '$currencySymbol ',
+                      icon: AppIcons.coins,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    if ((double.tryParse(savedController.text.trim()) ?? 0) >
+                        0) ...[
+                      const SizedBox(height: 12),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Saved On'),
+                        subtitle: Text(AppDateUtils.full(initialSavedDate)),
+                        trailing: const Icon(AppIcons.calendar),
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: initialSavedDate,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime.now(),
+                          );
+                          if (picked != null) {
+                            setState(() => initialSavedDate = picked);
+                          }
+                        },
+                      ),
+                    ],
+                  ] else ...[
+                    const SizedBox(height: 12),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Saved so far'),
+                      subtitle: Text(
+                        '$currencySymbol${fund.savedAmount.toStringAsFixed(0)} · use Add Savings to contribute',
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -171,8 +205,9 @@ class SinkingFundsScreen extends ConsumerWidget {
                     onPressed: () async {
                       final target =
                           double.tryParse(targetController.text.trim());
-                      final saved =
-                          double.tryParse(savedController.text.trim()) ?? 0;
+                      final saved = isEdit
+                          ? fund.savedAmount
+                          : double.tryParse(savedController.text.trim()) ?? 0;
                       final description = descriptionController.text.trim();
 
                       if (target == null ||
@@ -203,7 +238,6 @@ class SinkingFundsScreen extends ConsumerWidget {
                                 description:
                                     description.isEmpty ? null : description,
                                 targetAmount: target,
-                                savedAmount: saved,
                                 targetDate: targetDate,
                               ),
                             )
@@ -212,6 +246,7 @@ class SinkingFundsScreen extends ConsumerWidget {
                               description: description,
                               targetAmount: target,
                               savedAmount: saved,
+                              initialSavedDate: initialSavedDate,
                               targetDate: targetDate,
                             );
 
@@ -270,61 +305,101 @@ class SinkingFundsScreen extends ConsumerWidget {
     WidgetRef ref,
     SinkingFund fund,
   ) async {
-    final amountController = TextEditingController(
-      text: fund.remaining > 0 ? fund.remaining.toStringAsFixed(0) : '',
-    );
+    final amountController = TextEditingController();
+    var savedOn = DateTime.now();
     final currencySymbol = ref.read(currencySymbolProvider);
 
     await AppDialogManager.showBottomSheet(
       context,
       title: 'Add Savings',
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              fund.name,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.textSecondary,
-                  ),
+      child: StatefulBuilder(
+        builder: (context, setState) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  fund.name,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: context.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Remaining ${currencySymbol}${fund.remaining.toStringAsFixed(0)}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: 16),
+                AppTextField(
+                  controller: amountController,
+                  autofocus: true,
+                  variant: AppTextFieldVariant.amount,
+                  labelText: 'Amount to Add',
+                  prefixText: '$currencySymbol ',
+                  icon: AppIcons.coins,
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Saved On'),
+                  subtitle: Text(AppDateUtils.full(savedOn)),
+                  trailing: const Icon(AppIcons.calendar),
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: savedOn,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime.now(),
+                    );
+                    if (picked != null) setState(() => savedOn = picked);
+                  },
+                ),
+                const SizedBox(height: 20),
+                AnimatedButton(
+                  label: 'Record Savings',
+                  onPressed: () async {
+                    final amount = double.tryParse(amountController.text.trim());
+                    if (amount == null || amount <= 0) {
+                      await AppDialogManager.error(
+                        context,
+                        title: 'Invalid Amount',
+                      );
+                      return;
+                    }
+                    if (amount > fund.remaining + 0.001) {
+                      await AppDialogManager.error(
+                        context,
+                        title: 'Too Much',
+                        message:
+                            'You only need ${currencySymbol}${fund.remaining.toStringAsFixed(0)} more for this fund.',
+                      );
+                      return;
+                    }
+                    final ok = await ref
+                        .read(sinkingFundControllerProvider.notifier)
+                        .recordContribution(fund, amount, date: savedOn);
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                    if (ok) {
+                      await AppDialogManager.success(
+                        context,
+                        title: 'Savings Recorded',
+                      );
+                    } else {
+                      await AppDialogManager.error(
+                        context,
+                        title: 'Could not save',
+                      );
+                    }
+                  },
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            AppTextField(
-              controller: amountController,
-              autofocus: true,
-              variant: AppTextFieldVariant.amount,
-              labelText: 'Amount to Add',
-              prefixText: '$currencySymbol ',
-              icon: AppIcons.coins,
-            ),
-            const SizedBox(height: 20),
-            AnimatedButton(
-              label: 'Record Savings',
-              onPressed: () async {
-                final amount = double.tryParse(amountController.text.trim());
-                if (amount == null || amount <= 0) {
-                  await AppDialogManager.error(
-                    context,
-                    title: 'Invalid Amount',
-                  );
-                  return;
-                }
-                final ok = await ref
-                    .read(sinkingFundControllerProvider.notifier)
-                    .recordContribution(fund, amount);
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                if (ok) {
-                  await AppDialogManager.success(
-                    context,
-                    title: 'Savings Recorded',
-                  );
-                }
-              },
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

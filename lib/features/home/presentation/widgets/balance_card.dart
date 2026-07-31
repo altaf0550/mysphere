@@ -72,7 +72,7 @@ class BalanceCard extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Income − spend − invest − debt paid',
+            'Income − spend − invest − debt − goals',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: Colors.white.withValues(alpha: 0.7),
                 ),
@@ -107,7 +107,7 @@ class BalanceCard extends ConsumerWidget {
           const SizedBox(height: 14),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(14),
@@ -132,9 +132,17 @@ class BalanceCard extends ConsumerWidget {
                 ),
                 Expanded(
                   child: _MiniOutflow(
-                    label: 'Debt paid',
+                    label: 'Debt',
                     value: visible
                         ? money.format(summary.debtPaidThisMonth, compact: true)
+                        : '••',
+                  ),
+                ),
+                Expanded(
+                  child: _MiniOutflow(
+                    label: 'Goals',
+                    value: visible
+                        ? money.format(summary.sinkingOutflow, compact: true)
                         : '••',
                   ),
                 ),

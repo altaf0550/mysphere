@@ -127,7 +127,9 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
         sipStartDate: m['sipStartDate'] != null
             ? DateTime.parse(m['sipStartDate'] as String)
             : null,
+        sipPayDay: parseSipPayDay(m),
         currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
+        sipStatus: parseSipStatus(m['sipStatus'] as String?),
       );
 
   Map<String, dynamic> _toMap(Investment investment) => investmentToMap(
@@ -140,6 +142,8 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
         lastUpdated: investment.lastUpdated,
         investedDate: investment.investedDate,
         sipStartDate: investment.sipStartDate,
+        sipPayDay: investment.sipPayDay,
         currentSipAmount: investment.currentSipAmount,
+        sipStatus: investment.sipStatus,
       );
 }

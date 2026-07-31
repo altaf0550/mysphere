@@ -255,14 +255,18 @@ class _AppBottomSheet extends StatelessWidget {
       padding: EdgeInsets.only(bottom: bottomInset),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
-        child: Container(
-          margin: const EdgeInsets.only(top: 24),
-          decoration: BoxDecoration(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 24),
+          child: Material(
             color: context.surfaceColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: context.borderColor)),
-          ),
-          child: Column(
+            elevation: 0,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+              side: BorderSide(color: context.borderColor),
+            ),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 12),
@@ -300,6 +304,7 @@ class _AppBottomSheet extends StatelessWidget {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),

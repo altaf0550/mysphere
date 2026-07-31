@@ -6,6 +6,8 @@ import 'package:fpdart/fpdart.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/data/hive_boxes.dart';
 import 'package:mysphere/core/errors/failure.dart';
+import 'package:mysphere/features/goals/data/models/sinking_fund_model.dart';
+import 'package:mysphere/features/goals/domain/entities/sinking_fund_contribution.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
 import 'package:mysphere/features/investments/data/models/investment_model.dart';
 import 'package:mysphere/features/lend/data/models/lend_record_model.dart';
@@ -169,6 +171,10 @@ class DashboardRepositoryImpl implements DashboardRepository {
     }
 
     final investmentOutflow = _investmentOutflowForMonth(investments, start, end);
+    final sinkingOutflow = funds.fold<double>(
+      0,
+      (sum, fund) => sum + fund.contributedInMonth(start),
+    );
 
     return DashboardSummary(
       totalIncome: income,
@@ -176,6 +182,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
       investmentOutflow: investmentOutflow,
       debtPaidThisMonth: debtPaid,
       debtDueThisMonth: debtDue,
+      sinkingOutflow: sinkingOutflow,
       recentTransactions: allTxns.take(5).toList(),
       categoryBreakdown: breakdown,
       totalLentOwed: lentOwed,
@@ -235,10 +242,8 @@ class DashboardRepositoryImpl implements DashboardRepository {
     double total = 0;
     for (final inv in investments) {
       if (inv.plan == InvestmentPlan.sip) {
-        final sipStart = inv.sipStartDate ?? inv.investedDate ?? inv.lastUpdated;
-        final sipMonth = DateTime(sipStart.year, sipStart.month);
-        if (!start.isBefore(sipMonth) && (inv.currentSipAmount ?? 0) > 0) {
-          total += inv.currentSipAmount!;
+        if (inv.isSipActiveInMonth(start)) {
+          total += inv.currentSipAmount ?? 0;
         }
       } else {
         final investedOn = inv.investedDate ?? inv.lastUpdated;
@@ -291,15 +296,34 @@ class DashboardRepositoryImpl implements DashboardRepository {
     );
   }
 
-  SinkingFund _fundFromMap(Map<String, dynamic> m) => SinkingFund(
+  SinkingFund _fundFromMap(Map<String, dynamic> m) {
+    var contributions = parseContributions(m['contributions']);
+    final savedAmount = (m['savedAmount'] as num).toDouble();
+    if (contributions.isEmpty && savedAmount > 0) {
+      final createdAt = m['createdAt'] != null
+          ? DateTime.tryParse(m['createdAt'] as String)
+          : null;
+      contributions = [
+        SinkingFundContribution(
+          uuid: '${m['uuid']}-legacy',
+          amount: savedAmount,
+          date: createdAt ?? DateTime.now(),
+        ),
+      ];
+    }
+    return SinkingFund.withSyncedTotals(
+      SinkingFund(
         uuid: m['uuid'] as String,
         name: m['name'] as String,
         targetAmount: (m['targetAmount'] as num).toDouble(),
-        savedAmount: (m['savedAmount'] as num).toDouble(),
+        savedAmount: savedAmount,
         targetDate: DateTime.parse(m['targetDate'] as String),
         description: m['description'] as String?,
         iconName: m['iconName'] as String?,
-      );
+        contributions: contributions,
+      ),
+    );
+  }
 
   Investment _invFromMap(Map<String, dynamic> m) => Investment(
         uuid: m['uuid'] as String,
@@ -315,7 +339,9 @@ class DashboardRepositoryImpl implements DashboardRepository {
         sipStartDate: m['sipStartDate'] != null
             ? DateTime.parse(m['sipStartDate'] as String)
             : null,
+        sipPayDay: parseSipPayDay(m),
         currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
+        sipStatus: parseSipStatus(m['sipStatus'] as String?),
       );
 
   Future<void> _migrateLocalIfNeeded() async {

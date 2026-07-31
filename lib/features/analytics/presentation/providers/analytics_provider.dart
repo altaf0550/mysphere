@@ -11,6 +11,7 @@ class AnalyticsData {
     required this.investmentOutflow,
     required this.debtPaid,
     required this.debtDue,
+    required this.sinkingOutflow,
     required this.borrowedOwed,
     required this.lentRecovery,
     required this.lentTotal,
@@ -23,13 +24,15 @@ class AnalyticsData {
   final double investmentOutflow;
   final double debtPaid;
   final double debtDue;
+  final double sinkingOutflow;
   final double borrowedOwed;
   final double lentRecovery;
   final double lentTotal;
   final Map<String, double> categoryBreakdown;
   final List<CategoryDiscipline> discipline;
 
-  double get totalOutflow => expense + investmentOutflow + debtPaid;
+  double get totalOutflow =>
+      expense + investmentOutflow + debtPaid + sinkingOutflow;
   double get available => income - totalOutflow;
   double get lentRecoveryPercent =>
       lentTotal > 0 ? lentRecovery / lentTotal : 0;
@@ -79,6 +82,7 @@ final analyticsProvider = Provider<AsyncValue<AnalyticsData>>((ref) {
       investmentOutflow: summary.investmentOutflow,
       debtPaid: summary.debtPaidThisMonth,
       debtDue: summary.debtDueThisMonth,
+      sinkingOutflow: summary.sinkingOutflow,
       borrowedOwed: summary.totalBorrowedOwed,
       lentRecovery: lentRecovery,
       lentTotal: lentTotal,

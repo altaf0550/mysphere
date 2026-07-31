@@ -24,3 +24,8 @@ String investmentPlanLabel(InvestmentPlan plan) => switch (plan) {
       InvestmentPlan.oneTime => 'One Time',
       InvestmentPlan.sip => 'SIP',
     };
+
+String sipStatusLabel(SipStatus status) => switch (status) {
+      SipStatus.live => 'Live',
+      SipStatus.stopped => 'Stopped',
+    };

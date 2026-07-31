@@ -137,6 +137,8 @@ class InvestmentsScreen extends ConsumerWidget {
     var plan = investment?.plan ?? InvestmentPlan.oneTime;
     var investedDate = investment?.investedDate ?? DateTime.now();
     var sipStartDate = investment?.sipStartDate ?? DateTime.now();
+    var sipPayDay = investment?.sipPayDay ?? DateTime.now().day.clamp(1, 28);
+    var sipStatus = investment?.sipStatus ?? SipStatus.live;
     final currencySymbol = ref.read(currencySymbolProvider);
 
     await AppDialogManager.showBottomSheet(
@@ -318,6 +320,122 @@ class InvestmentsScreen extends ConsumerWidget {
                     prefixText: '$currencySymbol ',
                     icon: Icons.repeat,
                   ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'SIP status',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: context.textSecondary,
+                          ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<SipStatus>(
+                    segments: SipStatus.values
+                        .map(
+                          (s) => ButtonSegment(
+                            value: s,
+                            label: Text(sipStatusLabel(s)),
+                          ),
+                        )
+                        .toList(),
+                    selected: {sipStatus},
+                    onSelectionChanged: (s) =>
+                        setState(() => sipStatus = s.first),
+                  ),
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: () async {
+                      final picked = await showModalBottomSheet<int>(
+                        context: context,
+                        builder: (sheetContext) {
+                          return SafeArea(
+                            child: SizedBox(
+                              height: MediaQuery.sizeOf(sheetContext).height * 0.45,
+                              child: Column(
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      20,
+                                      16,
+                                      20,
+                                      8,
+                                    ),
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        'Pay date (every month)',
+                                        style: Theme.of(sheetContext)
+                                            .textTheme
+                                            .titleMedium,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: ListView.builder(
+                                      itemCount: 28,
+                                      itemBuilder: (_, index) {
+                                        final day = index + 1;
+                                        return ListTile(
+                                          title: Text(_sipPayDayLabel(day)),
+                                          selected: day == sipPayDay,
+                                          onTap: () =>
+                                              Navigator.pop(sheetContext, day),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                      if (picked != null) {
+                        setState(() => sipPayDay = picked);
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: context.borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(AppIcons.calendar,
+                              size: 18, color: context.textSecondary),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Pay date',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(color: context.textSecondary),
+                                ),
+                                Text(
+                                  _sipPayDayLabel(sipPayDay),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right,
+                              color: context.textSecondary),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 20),
                 AnimatedButton(
@@ -339,10 +457,9 @@ class InvestmentsScreen extends ConsumerWidget {
                       await AppDialogManager.error(
                         context,
                         title: 'Invalid Input',
-                        message:
-                            plan == InvestmentPlan.sip
-                                ? 'Enter valid name, invested till now, current value, and current SIP amount.'
-                                : 'Enter a valid name, invested amount, and current value.',
+                        message: plan == InvestmentPlan.sip
+                            ? 'Enter valid name, invested till now, current value, and current SIP amount.'
+                            : 'Enter a valid name, invested amount, and current value.',
                       );
                       return;
                     }
@@ -362,10 +479,16 @@ class InvestmentsScreen extends ConsumerWidget {
                               plan == InvestmentPlan.oneTime ? investedDate : null,
                           sipStartDate:
                               plan == InvestmentPlan.sip ? sipStartDate : null,
+                          sipPayDay:
+                              plan == InvestmentPlan.sip ? sipPayDay : null,
                           currentSipAmount:
                               plan == InvestmentPlan.sip ? sipAmount : null,
+                          sipStatus: plan == InvestmentPlan.sip
+                              ? sipStatus
+                              : SipStatus.live,
                           clearInvestedDate: plan != InvestmentPlan.oneTime,
                           clearSipStartDate: plan != InvestmentPlan.sip,
+                          clearSipPayDay: plan != InvestmentPlan.sip,
                           clearCurrentSipAmount: plan != InvestmentPlan.sip,
                           lastUpdated: DateTime.now(),
                         ),
@@ -381,8 +504,10 @@ class InvestmentsScreen extends ConsumerWidget {
                             plan == InvestmentPlan.oneTime ? investedDate : null,
                         sipStartDate:
                             plan == InvestmentPlan.sip ? sipStartDate : null,
+                        sipPayDay: plan == InvestmentPlan.sip ? sipPayDay : null,
                         currentSipAmount:
                             plan == InvestmentPlan.sip ? sipAmount : null,
+                        sipStatus: sipStatus,
                       );
                     }
 
@@ -508,6 +633,16 @@ class InvestmentsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+String _sipPayDayLabel(int day) {
+  final suffix = switch (day) {
+    1 || 21 => 'st',
+    2 || 22 => 'nd',
+    3 || 23 => 'rd',
+    _ => 'th',
+  };
+  return '$day$suffix of every month';
 }
 
 class _PortfolioHeader extends ConsumerWidget {

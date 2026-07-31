@@ -1,6 +1,8 @@
+import 'package:mysphere/features/goals/domain/entities/sinking_fund_contribution.dart';
 import 'package:mysphere/features/investments/domain/entities/investment.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 
+export 'package:mysphere/features/goals/domain/entities/sinking_fund_contribution.dart';
 export 'package:mysphere/features/investments/domain/entities/investment.dart';
 export 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 
@@ -13,6 +15,7 @@ class SinkingFund {
     required this.targetDate,
     this.description,
     this.iconName,
+    this.contributions = const [],
     this.id,
   });
 
@@ -24,6 +27,7 @@ class SinkingFund {
   final DateTime targetDate;
   final String? description;
   final String? iconName;
+  final List<SinkingFundContribution> contributions;
 
   double get progress =>
       targetAmount > 0 ? (savedAmount / targetAmount).clamp(0.0, 1.0) : 0;
@@ -36,6 +40,21 @@ class SinkingFund {
 
   double get remaining => (targetAmount - savedAmount).clamp(0, targetAmount);
 
+  double contributedInMonth(DateTime month) {
+    final start = DateTime(month.year, month.month);
+    final end = DateTime(month.year, month.month + 1);
+    return contributions
+        .where((c) => !c.date.isBefore(start) && c.date.isBefore(end))
+        .fold(0.0, (sum, c) => sum + c.amount);
+  }
+
+  /// Keeps [savedAmount] aligned with contribution history.
+  static SinkingFund withSyncedTotals(SinkingFund fund) {
+    if (fund.contributions.isEmpty) return fund;
+    final total = fund.contributions.fold(0.0, (sum, c) => sum + c.amount);
+    return fund.copyWith(savedAmount: total.clamp(0, fund.targetAmount));
+  }
+
   SinkingFund copyWith({
     String? name,
     double? targetAmount,
@@ -43,6 +62,7 @@ class SinkingFund {
     DateTime? targetDate,
     String? description,
     String? iconName,
+    List<SinkingFundContribution>? contributions,
   }) {
     return SinkingFund(
       id: id,
@@ -53,6 +73,7 @@ class SinkingFund {
       targetDate: targetDate ?? this.targetDate,
       description: description ?? this.description,
       iconName: iconName ?? this.iconName,
+      contributions: contributions ?? this.contributions,
     );
   }
 
@@ -63,7 +84,7 @@ class SinkingFund {
 
 /// Month cashflow snapshot used by Home + Analytics.
 ///
-/// Available = income − spending − investments − debt payments.
+/// Available = income − spend − invest − debt − sinking savings.
 class DashboardSummary {
   const DashboardSummary({
     required this.totalIncome,
@@ -71,6 +92,7 @@ class DashboardSummary {
     required this.investmentOutflow,
     required this.debtPaidThisMonth,
     required this.debtDueThisMonth,
+    required this.sinkingOutflow,
     required this.recentTransactions,
     required this.categoryBreakdown,
     required this.totalLentOwed,
@@ -85,6 +107,7 @@ class DashboardSummary {
     investmentOutflow: 0,
     debtPaidThisMonth: 0,
     debtDueThisMonth: 0,
+    sinkingOutflow: 0,
     recentTransactions: [],
     categoryBreakdown: {},
     totalLentOwed: 0,
@@ -93,20 +116,14 @@ class DashboardSummary {
     investments: [],
   );
 
-  /// Transaction income this month.
   final double totalIncome;
-
-  /// Lifestyle expense transactions this month (by category).
   final double totalExpense;
-
-  /// Money put into investments this month (SIP / new invest).
   final double investmentOutflow;
-
-  /// EMI / finance / borrow repayments paid this month.
   final double debtPaidThisMonth;
-
-  /// Borrowed installments still due in this month.
   final double debtDueThisMonth;
+
+  /// Money moved into sinking funds this month.
+  final double sinkingOutflow;
 
   final List<Transaction> recentTransactions;
   final Map<String, double> categoryBreakdown;
@@ -115,14 +132,11 @@ class DashboardSummary {
   final List<SinkingFund> sinkingFunds;
   final List<Investment> investments;
 
-  /// All money that left your pocket this month.
   double get totalOutflow =>
-      totalExpense + investmentOutflow + debtPaidThisMonth;
+      totalExpense + investmentOutflow + debtPaidThisMonth + sinkingOutflow;
 
-  /// What remains after spend, invest, and debt payments.
   double get available => totalIncome - totalOutflow;
 
-  /// Legacy alias used by older widgets — prefer [available].
   double get totalBalance => available;
 
   double get disciplineRate =>
