@@ -13,6 +13,7 @@ import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_installment.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
+import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
 
 class FinanceScheduleScreen extends ConsumerWidget {
   const FinanceScheduleScreen({super.key, required this.recordUuid});
@@ -63,6 +64,47 @@ class _FinanceScheduleBody extends ConsumerWidget {
           onPressed: () => context.pop(),
           icon: const Icon(AppIcons.close),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Edit Finance',
+            onPressed: () async {
+              final deleted =
+                  await showLendRecordSheet(context, ref, record: record);
+              if (deleted && context.mounted) context.pop();
+            },
+            icon: const Icon(Icons.edit_outlined),
+          ),
+          IconButton(
+            tooltip: 'Delete Finance',
+            onPressed: () async {
+              final confirmed = await AppDialogManager.confirm(
+                context,
+                title: 'Delete Finance?',
+                message:
+                    'This finance record and its schedule will be removed permanently.',
+                confirmLabel: 'Delete',
+              );
+              if (confirmed != true || !context.mounted) return;
+              final ok = await ref
+                  .read(lendControllerProvider.notifier)
+                  .delete(record.uuid);
+              if (!context.mounted) return;
+              if (ok) {
+                context.pop();
+                await AppDialogManager.success(
+                  context,
+                  title: 'Finance Deleted',
+                );
+              } else {
+                await AppDialogManager.error(
+                  context,
+                  title: 'Delete Failed',
+                );
+              }
+            },
+            icon: Icon(AppIcons.trash, color: context.outflowColor),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),

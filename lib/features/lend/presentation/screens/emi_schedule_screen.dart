@@ -12,6 +12,7 @@ import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
+import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
 
 class EmiScheduleScreen extends ConsumerWidget {
   const EmiScheduleScreen({super.key, required this.recordUuid});
@@ -64,6 +65,22 @@ class _EmiScheduleBody extends ConsumerWidget {
           onPressed: () => context.pop(),
           icon: const Icon(AppIcons.close),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Edit EMI',
+            onPressed: () async {
+              final deleted =
+                  await showLendRecordSheet(context, ref, record: record);
+              if (deleted && context.mounted) context.pop();
+            },
+            icon: const Icon(Icons.edit_outlined),
+          ),
+          IconButton(
+            tooltip: 'Delete EMI',
+            onPressed: () => _deleteRecord(context, ref, record),
+            icon: Icon(AppIcons.trash, color: context.outflowColor),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -103,6 +120,37 @@ class _EmiScheduleBody extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _deleteRecord(
+    BuildContext context,
+    WidgetRef ref,
+    LendRecord record,
+  ) async {
+    final confirmed = await AppDialogManager.confirm(
+      context,
+      title: 'Delete EMI?',
+      message:
+          'This EMI record and its schedule will be removed permanently.',
+      confirmLabel: 'Delete',
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final ok =
+        await ref.read(lendControllerProvider.notifier).delete(record.uuid);
+    if (!context.mounted) return;
+    if (ok) {
+      context.pop();
+      await AppDialogManager.success(
+        context,
+        title: 'EMI Deleted',
+      );
+    } else {
+      await AppDialogManager.error(
+        context,
+        title: 'Delete Failed',
+      );
+    }
   }
 
   Future<void> _showPaymentSheet(

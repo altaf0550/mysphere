@@ -7,6 +7,14 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mysphere/firebase_options.dart';
 
+/// Web/server OAuth client (type 3) — required for Firebase ID tokens.
+const _googleServerClientId =
+    '1044243759758-em5u25j056sa180pq4d2ck4oqg895c9q.apps.googleusercontent.com';
+
+/// iOS OAuth client (type 2) — used by Google Sign-In on iPhone/iPad.
+const _googleIosClientId =
+    '1044243759758-e2vpl8va1krndbs3kpi45lvi5n0rq1ml.apps.googleusercontent.com';
+
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -27,7 +35,12 @@ Future<void> bootstrapFirebase() async {
   await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(true);
 
   if (!kIsWeb) {
-    await GoogleSignIn.instance.initialize();
+    await GoogleSignIn.instance.initialize(
+      clientId: defaultTargetPlatform == TargetPlatform.iOS
+          ? _googleIosClientId
+          : null,
+      serverClientId: _googleServerClientId,
+    );
   }
 
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);

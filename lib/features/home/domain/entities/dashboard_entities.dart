@@ -74,6 +74,18 @@ class DashboardSummary {
     required this.investments,
   });
 
+  static const empty = DashboardSummary(
+    totalBalance: 0,
+    totalIncome: 0,
+    totalExpense: 0,
+    recentTransactions: [],
+    categoryBreakdown: {},
+    totalLentOwed: 0,
+    totalBorrowedOwed: 0,
+    sinkingFunds: [],
+    investments: [],
+  );
+
   final double totalBalance;
   final double totalIncome;
   final double totalExpense;

@@ -34,7 +34,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       final snap = await _collection.get();
       return Right(_sortedFromDocs(snap.docs));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -50,7 +50,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       }).toList();
       return Right(list);
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -70,7 +70,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       await _collection.doc(transaction.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -90,7 +90,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       await _collection.doc(transaction.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -100,7 +100,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       await _collection.doc(uuid).delete();
       return const Right(null);
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 

@@ -42,7 +42,7 @@ class LendRepositoryImpl implements LendRepository {
       final snap = await _collection.get();
       return Right(_fromDocs(snap.docs));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -53,7 +53,7 @@ class LendRepositoryImpl implements LendRepository {
       await _collection.doc(record.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -64,7 +64,7 @@ class LendRepositoryImpl implements LendRepository {
       await _collection.doc(record.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -74,7 +74,7 @@ class LendRepositoryImpl implements LendRepository {
       await _collection.doc(uuid).delete();
       return const Right(null);
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 

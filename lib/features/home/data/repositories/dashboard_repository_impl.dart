@@ -28,11 +28,9 @@ class DashboardRepositoryImpl implements DashboardRepository {
   final FirebaseFirestore _firestore;
   bool _didAttemptMigration = false;
 
-  DocumentReference<Map<String, dynamic>> get _userDoc {
+  DocumentReference<Map<String, dynamic>>? get _userDocOrNull {
     final uid = _auth.currentUser?.uid;
-    if (uid == null) {
-      throw const CacheFailure('User not signed in.');
-    }
+    if (uid == null) return null;
     return _firestore.collection('users').doc(uid);
   }
 
@@ -41,25 +39,51 @@ class DashboardRepositoryImpl implements DashboardRepository {
     try {
       return Right(await _buildSummary(month));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(_mapError(e));
     }
   }
 
   @override
   Stream<DashboardSummary> watchSummary(DateTime month) async* {
-    yield await _buildSummary(month);
-    final controller = StreamController<void>.broadcast();
+    final userDoc = _userDocOrNull;
+    if (userDoc == null) {
+      yield DashboardSummary.empty;
+      return;
+    }
 
+    try {
+      yield await _buildSummary(month);
+    } catch (e) {
+      throw _mapError(e);
+    }
+
+    final controller = StreamController<void>.broadcast();
     final subscriptions = [
-      _userDoc.collection('transactions').snapshots().listen((_) => controller.add(null)),
-      _userDoc.collection('lend_records').snapshots().listen((_) => controller.add(null)),
-      _userDoc.collection('sinking_funds').snapshots().listen((_) => controller.add(null)),
-      _userDoc.collection('investments').snapshots().listen((_) => controller.add(null)),
+      userDoc.collection('transactions').snapshots().listen(
+            (_) => controller.add(null),
+            onError: controller.addError,
+          ),
+      userDoc.collection('lend_records').snapshots().listen(
+            (_) => controller.add(null),
+            onError: controller.addError,
+          ),
+      userDoc.collection('sinking_funds').snapshots().listen(
+            (_) => controller.add(null),
+            onError: controller.addError,
+          ),
+      userDoc.collection('investments').snapshots().listen(
+            (_) => controller.add(null),
+            onError: controller.addError,
+          ),
     ];
 
     try {
       await for (final _ in controller.stream) {
-        yield await _buildSummary(month);
+        try {
+          yield await _buildSummary(month);
+        } catch (e) {
+          throw _mapError(e);
+        }
       }
     } finally {
       for (final sub in subscriptions) {
@@ -70,15 +94,23 @@ class DashboardRepositoryImpl implements DashboardRepository {
   }
 
   Future<DashboardSummary> _buildSummary(DateTime month) async {
+    final userDoc = _userDocOrNull;
+    if (userDoc == null) return DashboardSummary.empty;
+
     await _migrateLocalIfNeeded();
     final start = DateTime(month.year, month.month);
     final end = DateTime(month.year, month.month + 1);
 
-    final txnSnap = await _userDoc.collection('transactions').get();
-    final allTxns = txnSnap.docs
-        .map((m) => _txnFromMap(m.data()))
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final txnSnap = await userDoc.collection('transactions').get();
+    final allTxns = <Transaction>[];
+    for (final doc in txnSnap.docs) {
+      try {
+        allTxns.add(_txnFromMap(doc.data()));
+      } catch (_) {
+        // Skip malformed remote docs so one bad record doesn't blank Home.
+      }
+    }
+    allTxns.sort((a, b) => b.date.compareTo(a.date));
 
     final monthTxns = allTxns.where((t) {
       return !t.date.isBefore(start) && t.date.isBefore(end);
@@ -99,24 +131,36 @@ class DashboardRepositoryImpl implements DashboardRepository {
 
     double lentOwed = 0;
     double borrowedOwed = 0;
-    final lendSnap = await _userDoc.collection('lend_records').get();
-    for (final m in lendSnap.docs) {
-      final l = _lendFromMap(m.data());
-      final remaining = l.totalAmount - l.paidAmount;
-      if (l.status != LendStatus.settled) {
-        if (l.direction == LendDirection.lent) {
-          lentOwed += remaining;
-        } else {
-          borrowedOwed += remaining;
+    final lendSnap = await userDoc.collection('lend_records').get();
+    for (final doc in lendSnap.docs) {
+      try {
+        final l = _lendFromMap(doc.data());
+        final remaining = l.totalAmount - l.paidAmount;
+        if (l.status != LendStatus.settled) {
+          if (l.direction == LendDirection.lent) {
+            lentOwed += remaining;
+          } else {
+            borrowedOwed += remaining;
+          }
         }
-      }
+      } catch (_) {}
     }
 
-    final fundSnap = await _userDoc.collection('sinking_funds').get();
-    final funds = fundSnap.docs.map((m) => _fundFromMap(m.data())).toList();
+    final funds = <SinkingFund>[];
+    final fundSnap = await userDoc.collection('sinking_funds').get();
+    for (final doc in fundSnap.docs) {
+      try {
+        funds.add(_fundFromMap(doc.data()));
+      } catch (_) {}
+    }
 
-    final invSnap = await _userDoc.collection('investments').get();
-    final investments = invSnap.docs.map((m) => _invFromMap(m.data())).toList();
+    final investments = <Investment>[];
+    final invSnap = await userDoc.collection('investments').get();
+    for (final doc in invSnap.docs) {
+      try {
+        investments.add(_invFromMap(doc.data()));
+      } catch (_) {}
+    }
 
     return DashboardSummary(
       totalBalance: income - expense,
@@ -191,20 +235,23 @@ class DashboardRepositoryImpl implements DashboardRepository {
     if (_didAttemptMigration || _auth.currentUser == null) return;
     _didAttemptMigration = true;
 
+    final userDoc = _userDocOrNull;
+    if (userDoc == null) return;
+
     await _migrateBox(
-      collection: _userDoc.collection('transactions'),
+      collection: userDoc.collection('transactions'),
       local: HiveBoxes.transactionsBox.toMap(),
     );
     await _migrateBox(
-      collection: _userDoc.collection('lend_records'),
+      collection: userDoc.collection('lend_records'),
       local: HiveBoxes.lendRecordsBox.toMap(),
     );
     await _migrateBox(
-      collection: _userDoc.collection('sinking_funds'),
+      collection: userDoc.collection('sinking_funds'),
       local: HiveBoxes.sinkingFundsBox.toMap(),
     );
     await _migrateBox(
-      collection: _userDoc.collection('investments'),
+      collection: userDoc.collection('investments'),
       local: HiveBoxes.investmentsBox.toMap(),
     );
   }
@@ -220,9 +267,24 @@ class DashboardRepositoryImpl implements DashboardRepository {
     for (final entry in local.entries) {
       batch.set(
         collection.doc(entry.key as String),
-        Map<String, dynamic>.from(entry.value),
+        Map<String, dynamic>.from(entry.value as Map),
       );
     }
     await batch.commit();
+  }
+
+  CacheFailure _mapError(Object error) {
+    if (error is Failure) {
+      return CacheFailure(error.message);
+    }
+    if (error is FirebaseException) {
+      if (error.code == 'permission-denied') {
+        return const CacheFailure(
+          'Cloud permission denied. Deploy Firestore rules, then retry.',
+        );
+      }
+      return CacheFailure(error.message ?? error.code);
+    }
+    return CacheFailure(error.toString());
   }
 }

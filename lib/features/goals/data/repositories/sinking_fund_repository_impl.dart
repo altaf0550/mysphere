@@ -40,7 +40,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
       final snap = await _collection.get();
       return Right(_fromDocs(snap.docs));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -59,7 +59,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
       await _collection.doc(fund.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -78,7 +78,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
       await _collection.doc(fund.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -88,7 +88,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
       await _collection.doc(uuid).delete();
       return const Right(null);
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 

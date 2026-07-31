@@ -12,12 +12,14 @@ class LendRecordTile extends ConsumerWidget {
     super.key,
     required this.record,
     this.onTap,
+    this.onEdit,
     this.onRecordPayment,
     this.onViewSchedule,
   });
 
   final LendRecord record;
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
   final VoidCallback? onRecordPayment;
   final VoidCallback? onViewSchedule;
 
@@ -161,17 +163,29 @@ class LendRecordTile extends ConsumerWidget {
                   ),
                 ],
               ],
-              if (onViewSchedule != null) ...[
+              if (onEdit != null || onViewSchedule != null) ...[
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: onViewSchedule,
-                    child: Text(
-                      record.hasFinanceSchedule
-                          ? 'View Finance Schedule'
-                          : 'View EMI Schedule',
-                    ),
+                  child: Wrap(
+                    spacing: 4,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      if (onEdit != null)
+                        TextButton(
+                          onPressed: onEdit,
+                          child: const Text('Edit'),
+                        ),
+                      if (onViewSchedule != null)
+                        TextButton(
+                          onPressed: onViewSchedule,
+                          child: Text(
+                            record.hasFinanceSchedule
+                                ? 'View Finance Schedule'
+                                : 'View EMI Schedule',
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ],

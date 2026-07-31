@@ -70,6 +70,21 @@
 		<false/>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>MySphere needs access to your photo library so you can set a profile picture.</string>
+		<key>GIDClientID</key>
+		<string>1044243759758-e2vpl8va1krndbs3kpi45lvi5n0rq1ml.apps.googleusercontent.com</string>
+		<key>GIDServerClientID</key>
+		<string>1044243759758-em5u25j056sa180pq4d2ck4oqg895c9q.apps.googleusercontent.com</string>
+		<key>CFBundleURLTypes</key>
+		<array>
+			<dict>
+				<key>CFBundleTypeRole</key>
+				<string>Editor</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>com.googleusercontent.apps.1044243759758-e2vpl8va1krndbs3kpi45lvi5n0rq1ml</string>
+				</array>
+			</dict>
+		</array>
 		<key>UIBackgroundModes</key>
 		<array>
 			<string>remote-notification</string>

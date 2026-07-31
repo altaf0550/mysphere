@@ -40,7 +40,7 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
       final snap = await _collection.get();
       return Right(_fromDocs(snap.docs));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -51,7 +51,7 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
       await _collection.doc(investment.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -62,7 +62,7 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
       await _collection.doc(investment.uuid).set(map);
       return Right(_fromMap(map));
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -72,7 +72,7 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
       await _collection.doc(uuid).delete();
       return const Right(null);
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      return Left(failureFrom(e));
     }
   }
 

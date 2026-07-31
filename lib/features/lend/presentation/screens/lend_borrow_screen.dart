@@ -86,9 +86,11 @@ class LendBorrowScreen extends ConsumerWidget {
                         } else if (record.hasFinanceSchedule) {
                           context.push('/lend/finance/${record.uuid}');
                         } else {
-                          _showRecordSheet(context, ref, record: record);
+                          showLendRecordSheet(context, ref, record: record);
                         }
                       },
+                      onEdit: () =>
+                          showLendRecordSheet(context, ref, record: record),
                       onRecordPayment: record.status == LendStatus.settled ||
                               record.hasEmiSchedule
                           ? null
@@ -102,7 +104,8 @@ class LendBorrowScreen extends ConsumerWidget {
                       onViewSchedule: record.hasEmiSchedule
                           ? () => context.push('/lend/emi/${record.uuid}')
                           : record.hasFinanceSchedule
-                              ? () => context.push('/lend/finance/${record.uuid}')
+                              ? () =>
+                                  context.push('/lend/finance/${record.uuid}')
                               : null,
                     ).animate(delay: (index * 40).ms).fadeIn(duration: 250.ms);
                   },
@@ -113,7 +116,7 @@ class LendBorrowScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showRecordSheet(context, ref),
+        onPressed: () => showLendRecordSheet(context, ref),
         icon: const Icon(AppIcons.add),
         label: const Text('Add Record'),
       ),
@@ -191,11 +194,13 @@ class LendBorrowScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _showRecordSheet(
-    BuildContext context,
-    WidgetRef ref, {
-    LendRecord? record,
-  }) async {
+}
+
+Future<bool> showLendRecordSheet(
+  BuildContext context,
+  WidgetRef ref, {
+  LendRecord? record,
+}) async {
     final isEdit = record != null;
     final nameController =
         TextEditingController(text: record?.personName ?? '');
@@ -215,7 +220,7 @@ class LendBorrowScreen extends ConsumerWidget {
     final financeSetupKey = GlobalKey<FinanceSetupSectionState>();
     final currencySymbol = ref.read(currencySymbolProvider);
 
-    await AppDialogManager.showBottomSheet(
+    final deleted = await AppDialogManager.showBottomSheet<bool>(
       context,
       title: isEdit ? 'Edit Lend / Borrow' : 'Add Lend / Borrow',
       child: StatefulBuilder(
@@ -597,8 +602,8 @@ class LendBorrowScreen extends ConsumerWidget {
                           .read(lendControllerProvider.notifier)
                           .delete(record.uuid);
                       if (!context.mounted) return;
-                      Navigator.pop(context);
                       if (ok) {
+                        Navigator.pop(context, true);
                         await AppDialogManager.success(
                           context,
                           title: 'Record Deleted',
@@ -623,7 +628,7 @@ class LendBorrowScreen extends ConsumerWidget {
         },
       ),
     );
-  }
+  return deleted == true;
 }
 
 class _SummaryStrip extends ConsumerWidget {
