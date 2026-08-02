@@ -31,6 +31,18 @@ service cloud.firestore {
       match /budget_savings/{docId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
+
+      match /credit_cards/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      match /credit_limit_groups/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      match /credit_card_activities/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
     }
 
     match /auth_emails/{emailKey} {

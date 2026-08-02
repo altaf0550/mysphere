@@ -12,6 +12,7 @@ import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
 import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
+import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/providers/transaction_provider.dart';
 
@@ -39,6 +40,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   late String _categoryId;
   late DateTime _date;
   late PaymentMethod _paymentMethod;
+  String? _creditCardId;
   bool _isLoading = false;
 
   bool get _isEdit => widget.existing != null;
@@ -52,6 +54,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _categoryId = existing.categoryId;
       _date = existing.date;
       _paymentMethod = existing.paymentMethod;
+      _creditCardId = existing.creditCardId;
       _titleController.text = existing.title;
       _amountController.text = existing.amount.toStringAsFixed(
         existing.amount == existing.amount.roundToDouble() ? 0 : 2,
@@ -159,6 +162,23 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               value: _paymentMethod.name,
               onTap: _showPaymentMethodSheet,
             ),
+            if (_type == TransactionType.expense &&
+                _paymentMethod == PaymentMethod.card) ...[
+              const SizedBox(height: 12),
+              _ActionTile(
+                icon: AppIcons.creditCard,
+                label: 'Charge to card',
+                value: _selectedCardLabel(),
+                onTap: _showCreditCardSheet,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Charged to card → raises outstanding. Salary budget is hit only when you pay the bill.',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: context.textSecondary,
+                    ),
+              ),
+            ],
             const SizedBox(height: 12),
             Row(
               children: [
@@ -227,6 +247,47 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     );
   }
 
+  String _selectedCardLabel() {
+    final cards = ref.read(creditCardsProvider).valueOrNull ?? const [];
+    for (final c in cards) {
+      if (c.uuid == _creditCardId) return c.displayName;
+    }
+    return 'Select card';
+  }
+
+  Future<void> _showCreditCardSheet() async {
+    final cards = ref.read(creditCardsProvider).valueOrNull ?? const [];
+    if (cards.isEmpty) {
+      await AppDialogManager.error(
+        context,
+        title: 'No credit cards',
+        message: 'Add a credit card first, then charge spends to it.',
+      );
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: cards.map((card) {
+              return ListTile(
+                title: Text(card.displayName),
+                subtitle: Text(card.bankName),
+                selected: card.uuid == _creditCardId,
+                onTap: () {
+                  setState(() => _creditCardId = card.uuid);
+                  Navigator.pop(sheetContext);
+                },
+              );
+            }).toList(),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _showPaymentMethodSheet() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -239,7 +300,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 title: Text(method.name),
                 selected: method == _paymentMethod,
                 onTap: () {
-                  setState(() => _paymentMethod = method);
+                  setState(() {
+                    _paymentMethod = method;
+                    if (method != PaymentMethod.card) {
+                      _creditCardId = null;
+                    }
+                  });
                   Navigator.pop(sheetContext);
                 },
               );
@@ -309,6 +375,16 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       );
       return;
     }
+    if (_type == TransactionType.expense &&
+        _paymentMethod == PaymentMethod.card &&
+        (_creditCardId == null || _creditCardId!.isEmpty)) {
+      await AppDialogManager.error(
+        context,
+        title: 'Select a card',
+        message: 'Card payment must be linked to one of your credit cards.',
+      );
+      return;
+    }
 
     setState(() => _isLoading = true);
     final controller = ref.read(transactionControllerProvider.notifier);
@@ -324,6 +400,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           note: note.isEmpty ? null : note,
           clearNote: note.isEmpty,
           paymentMethod: _paymentMethod,
+          creditCardId: _paymentMethod == PaymentMethod.card
+              ? _creditCardId
+              : null,
+          clearCreditCardId: _paymentMethod != PaymentMethod.card,
         ),
       );
     } else {
@@ -335,6 +415,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         date: _date,
         note: note.isEmpty ? null : note,
         paymentMethod: _paymentMethod,
+        creditCardId: _creditCardId,
       );
     }
     if (!mounted) return;

@@ -132,8 +132,10 @@ class DashboardSummary {
   final List<SinkingFund> sinkingFunds;
   final List<Investment> investments;
 
+  /// Debt repayments are logged as salary expenses (and optional card pays),
+  /// so [debtPaidThisMonth] is informational only — not added again here.
   double get totalOutflow =>
-      totalExpense + investmentOutflow + debtPaidThisMonth + sinkingOutflow;
+      totalExpense + investmentOutflow + sinkingOutflow;
 
   double get available => totalIncome - totalOutflow;
 

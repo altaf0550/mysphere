@@ -29,3 +29,31 @@ String sipStatusLabel(SipStatus status) => switch (status) {
       SipStatus.live => 'Live',
       SipStatus.stopped => 'Stopped',
     };
+
+String creditCardNetworkLabel(CreditCardNetwork network) => switch (network) {
+      CreditCardNetwork.visa => 'Visa',
+      CreditCardNetwork.mastercard => 'Mastercard',
+      CreditCardNetwork.rupay => 'RuPay',
+      CreditCardNetwork.amex => 'Amex',
+      CreditCardNetwork.other => 'Other',
+    };
+
+String creditCardActivityLabel(CreditCardActivityType type) => switch (type) {
+      CreditCardActivityType.purchase => 'Purchase',
+      CreditCardActivityType.payment => 'Payment',
+      CreditCardActivityType.cashDraw => 'Cash / Rent draw',
+      CreditCardActivityType.charge => 'Charges & tax',
+      CreditCardActivityType.adjustment => 'Adjustment',
+    };
+
+const popularCreditBanks = [
+  'SBI',
+  'HDFC',
+  'Axis',
+  'ICICI',
+  'Kotak',
+  'Yes Bank',
+  'IDFC First',
+  'Amex',
+  'Other',
+];

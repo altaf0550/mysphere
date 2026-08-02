@@ -13,6 +13,8 @@ import 'package:mysphere/features/lend/presentation/screens/emi_schedule_screen.
 import 'package:mysphere/features/lend/presentation/screens/finance_schedule_screen.dart';
 import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
 import 'package:mysphere/features/budgets/presentation/screens/budgets_screen.dart';
+import 'package:mysphere/features/credit_cards/presentation/screens/credit_card_detail_screen.dart';
+import 'package:mysphere/features/credit_cards/presentation/screens/credit_cards_screen.dart';
 import 'package:mysphere/features/goals/presentation/screens/sinking_funds_screen.dart';
 import 'package:mysphere/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:mysphere/features/profile/presentation/screens/profile_screen.dart';
@@ -282,6 +284,49 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             );
           },
         ),
+      ),
+      GoRoute(
+        path: '/credit-cards',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CustomTransitionPage(
+          child: const CreditCardsScreen(),
+          transitionsBuilder: (context, animation, secondary, child) {
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(1, 0),
+                end: Offset.zero,
+              ).animate(CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              )),
+              child: child,
+            );
+          },
+        ),
+        routes: [
+          GoRoute(
+            path: ':cardId',
+            parentNavigatorKey: _rootNavigatorKey,
+            pageBuilder: (context, state) {
+              final cardId = state.pathParameters['cardId']!;
+              return CustomTransitionPage(
+                child: CreditCardDetailScreen(cardId: cardId),
+                transitionsBuilder: (context, animation, secondary, child) {
+                  return SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(1, 0),
+                      end: Offset.zero,
+                    ).animate(CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeOutCubic,
+                    )),
+                    child: child,
+                  );
+                },
+              );
+            },
+          ),
+        ],
       ),
       GoRoute(
         path: '/budgets',

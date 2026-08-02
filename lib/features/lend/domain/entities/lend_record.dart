@@ -23,6 +23,7 @@ class LendRecord {
     this.financeRepaymentStyle,
     this.financeInstallments = const [],
     this.note,
+    this.creditCardId,
     this.id,
   });
 
@@ -46,6 +47,9 @@ class LendRecord {
   final List<FinanceInstallment> financeInstallments;
   final DateTime date;
   final String? note;
+
+  /// When EMI / card purchase was charged on a tracked credit card.
+  final String? creditCardId;
 
   DateTime get startDate => date;
 
@@ -103,11 +107,13 @@ class LendRecord {
     List<FinanceInstallment>? financeInstallments,
     DateTime? date,
     String? note,
+    String? creditCardId,
     bool clearItemName = false,
     bool clearNote = false,
     bool clearMonthlyEmi = false,
     bool clearTotalInstallments = false,
     bool clearFinance = false,
+    bool clearCreditCardId = false,
   }) {
     return LendRecord(
       id: id,
@@ -139,6 +145,8 @@ class LendRecord {
           clearFinance ? const [] : (financeInstallments ?? this.financeInstallments),
       date: date ?? this.date,
       note: clearNote ? null : (note ?? this.note),
+      creditCardId:
+          clearCreditCardId ? null : (creditCardId ?? this.creditCardId),
     );
   }
 

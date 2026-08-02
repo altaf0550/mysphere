@@ -55,12 +55,28 @@ class QuickAccessSection extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 12),
-        _QuickCard(
-          icon: AppIcons.wallet,
-          label: 'Salary Budgets',
-          subtitle: 'Allocate · track · savings buffer',
-          color: context.warningColor,
-          onTap: () => context.push('/budgets'),
+        Row(
+          children: [
+            Expanded(
+              child: _QuickCard(
+                icon: AppIcons.wallet,
+                label: 'Salary Budgets',
+                subtitle: 'Allocate · track · savings',
+                color: context.warningColor,
+                onTap: () => context.push('/budgets'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _QuickCard(
+                icon: AppIcons.creditCard,
+                label: 'Credit Cards',
+                subtitle: 'Limits · dues · cash cycle',
+                color: context.cardPurchaseColor,
+                onTap: () => context.push('/credit-cards'),
+              ),
+            ),
+          ],
         ),
       ],
     );

@@ -48,6 +48,25 @@ enum InvestmentPlan { oneTime, sip }
 /// Whether a SIP is still deducting / scheduled.
 enum SipStatus { live, stopped }
 
+enum CreditCardNetwork { visa, mastercard, rupay, amex, other }
+
+enum CreditCardActivityType {
+  /// Purchase / swipe — increases outstanding.
+  purchase,
+
+  /// Bill payment from salary/bank — decreases outstanding.
+  payment,
+
+  /// Cash-out cycle (rent/fee/ATM) — increases outstanding + optional charges.
+  cashDraw,
+
+  /// Interest, GST, late fee, forex markup, etc.
+  charge,
+
+  /// Manual correction by user.
+  adjustment,
+}
+
 enum AppFontFamily {
   inter('Inter'),
   plusJakartaSans('Plus Jakarta Sans'),

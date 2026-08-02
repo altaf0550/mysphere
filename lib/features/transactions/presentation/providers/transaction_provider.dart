@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/providers/repository_providers.dart';
+import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:uuid/uuid.dart';
 
@@ -32,11 +33,18 @@ class TransactionController extends AsyncNotifier<void> {
     required DateTime date,
     String? note,
     PaymentMethod paymentMethod = PaymentMethod.cash,
+    String? creditCardId,
+    String? lendRecordId,
   }) async {
     if (amount <= 0 || title.trim().isEmpty) return false;
-    final repo = ref.read(transactionRepositoryProvider);
+    if (paymentMethod == PaymentMethod.card &&
+        (creditCardId == null || creditCardId.isEmpty)) {
+      return false;
+    }
+
+    final txnId = const Uuid().v4();
     final txn = Transaction(
-      uuid: const Uuid().v4(),
+      uuid: txnId,
       title: title.trim(),
       amount: amount,
       type: type,
@@ -44,13 +52,41 @@ class TransactionController extends AsyncNotifier<void> {
       date: date,
       note: note?.trim().isEmpty == true ? null : note?.trim(),
       paymentMethod: paymentMethod,
+      creditCardId:
+          paymentMethod == PaymentMethod.card ? creditCardId : null,
+      lendRecordId: lendRecordId,
     );
-    final result = await repo.add(txn);
-    return result.isRight();
+    final result = await ref.read(transactionRepositoryProvider).add(txn);
+    if (result.isLeft()) return false;
+
+    // Card-funded expense → raise that card's outstanding (not salary).
+    if (type == TransactionType.expense &&
+        paymentMethod == PaymentMethod.card &&
+        creditCardId != null) {
+      final activity = CreditCardActivity(
+        uuid: const Uuid().v4(),
+        cardId: creditCardId,
+        type: CreditCardActivityType.purchase,
+        amount: amount,
+        title: title.trim(),
+        date: date,
+        note: note?.trim().isEmpty == true ? null : note?.trim(),
+        linkedTransactionUuid: txnId,
+        createdAt: DateTime.now(),
+      );
+      await ref.read(creditCardRepositoryProvider).addActivity(activity);
+    }
+
+    return true;
   }
 
   Future<bool> saveTransaction(Transaction transaction) async {
     if (transaction.amount <= 0 || transaction.title.trim().isEmpty) {
+      return false;
+    }
+    if (transaction.paymentMethod == PaymentMethod.card &&
+        (transaction.creditCardId == null ||
+            transaction.creditCardId!.isEmpty)) {
       return false;
     }
     final repo = ref.read(transactionRepositoryProvider);

@@ -10,6 +10,8 @@ class Transaction {
     required this.date,
     this.note,
     this.paymentMethod = PaymentMethod.cash,
+    this.creditCardId,
+    this.lendRecordId,
     this.id,
   });
 
@@ -23,7 +25,17 @@ class Transaction {
   final String? note;
   final PaymentMethod paymentMethod;
 
+  /// When [paymentMethod] is card — which card was charged.
+  final String? creditCardId;
+
+  /// Optional link back to an EMI / lend repayment.
+  final String? lendRecordId;
+
   bool get isIncome => type == TransactionType.income;
+
+  /// Card-charged spends hit card outstanding, not salary envelopes.
+  bool get hitsSalaryBudget =>
+      type == TransactionType.expense && paymentMethod != PaymentMethod.card;
 
   CategoryItem? get category => AppCategories.findById(categoryId);
 
@@ -35,7 +47,11 @@ class Transaction {
     DateTime? date,
     String? note,
     PaymentMethod? paymentMethod,
+    String? creditCardId,
+    String? lendRecordId,
     bool clearNote = false,
+    bool clearCreditCardId = false,
+    bool clearLendRecordId = false,
   }) {
     return Transaction(
       id: id,
@@ -47,6 +63,10 @@ class Transaction {
       date: date ?? this.date,
       note: clearNote ? null : (note ?? this.note),
       paymentMethod: paymentMethod ?? this.paymentMethod,
+      creditCardId:
+          clearCreditCardId ? null : (creditCardId ?? this.creditCardId),
+      lendRecordId:
+          clearLendRecordId ? null : (lendRecordId ?? this.lendRecordId),
     );
   }
 }

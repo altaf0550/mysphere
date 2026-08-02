@@ -300,7 +300,7 @@ class BudgetController {
       (list) {
         final map = <String, double>{};
         for (final tx in list) {
-          if (tx.type != TransactionType.expense) continue;
+          if (!tx.hitsSalaryBudget) continue;
           map[tx.categoryId] = (map[tx.categoryId] ?? 0) + tx.amount;
         }
         return map;

@@ -137,9 +137,10 @@ class LendRepositoryImpl implements LendRepository {
       financeTenureMonths: m['financeTenureMonths'] as int?,
       financeRepaymentStyle:
           parseFinanceRepaymentStyle(m['financeRepaymentStyle'] as String?),
-      financeInstallments: financeInstallments,
+        financeInstallments: financeInstallments,
       date: DateTime.parse(m['date'] as String),
       note: m['note'] as String?,
+      creditCardId: m['creditCardId'] as String?,
     );
     return _migrateRecordIfNeeded(record);
   }
@@ -203,5 +204,6 @@ class LendRepositoryImpl implements LendRepository {
         financeRepaymentStyle: record.financeRepaymentStyle,
         financeInstallments: record.financeInstallments,
         note: record.note,
+        creditCardId: record.creditCardId,
       );
 }

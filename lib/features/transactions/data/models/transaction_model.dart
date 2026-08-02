@@ -9,6 +9,8 @@ Map<String, dynamic> transactionToMap({
   required DateTime date,
   String? note,
   PaymentMethod paymentMethod = PaymentMethod.cash,
+  String? creditCardId,
+  String? lendRecordId,
 }) {
   return {
     'uuid': uuid,
@@ -19,6 +21,8 @@ Map<String, dynamic> transactionToMap({
     'date': date.toIso8601String(),
     'note': note,
     'paymentMethod': paymentMethod.name,
+    if (creditCardId != null) 'creditCardId': creditCardId,
+    if (lendRecordId != null) 'lendRecordId': lendRecordId,
     'createdAt': DateTime.now().toIso8601String(),
   };
 }

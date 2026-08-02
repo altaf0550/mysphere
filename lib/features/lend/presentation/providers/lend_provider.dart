@@ -9,6 +9,8 @@ import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_installment.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
+import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
+import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:uuid/uuid.dart';
 
 final lendRecordsProvider = StreamProvider<List<LendRecord>>((ref) {
@@ -167,6 +169,7 @@ class LendController extends AsyncNotifier<void> {
     double? interestRatePerHundred,
     int? financeTenureMonths,
     FinanceRepaymentStyle? financeRepaymentStyle,
+    String? creditCardId,
   }) async {
     if (totalAmount <= 0 || personName.trim().isEmpty) return false;
 
@@ -222,14 +225,45 @@ class LendController extends AsyncNotifier<void> {
       financeInstallments: financeInstallments,
       date: takenDate,
       note: note,
+      creditCardId: creditCardId,
     );
     record = LendRecord.withSyncedEmiTotals(record);
     record = LendRecord.withSyncedFinanceTotals(record);
     final result = await repo.add(record);
-    return result.isRight();
+    if (result.isLeft()) return false;
+
+    // EMI / card purchase on a tracked card → raise outstanding once.
+    if (creditCardId != null &&
+        creditCardId.isNotEmpty &&
+        (kind == LendRecordKind.emi || kind == LendRecordKind.cardPurchase)) {
+      final title = (itemName != null && itemName.trim().isNotEmpty)
+          ? itemName.trim()
+          : (kind == LendRecordKind.emi
+              ? 'EMI · ${personName.trim()}'
+              : 'Card purchase · ${personName.trim()}');
+      await ref.read(creditCardRepositoryProvider).addActivity(
+            CreditCardActivity(
+              uuid: const Uuid().v4(),
+              cardId: creditCardId,
+              type: CreditCardActivityType.purchase,
+              amount: totalAmount,
+              title: title,
+              date: takenDate,
+              note: 'Linked lend ${record.uuid}',
+              createdAt: DateTime.now(),
+            ),
+          );
+    }
+
+    return true;
   }
 
-  Future<bool> recordPayment(LendRecord record, double amount) async {
+  Future<bool> recordPayment(
+    LendRecord record,
+    double amount, {
+    PaymentMethod paymentMethod = PaymentMethod.cash,
+    bool logAgainstSalary = true,
+  }) async {
     if (amount <= 0) return false;
 
     if (record.hasEmiSchedule) {
@@ -241,6 +275,8 @@ class LendController extends AsyncNotifier<void> {
         addonAmount: next.addonAmount,
         paidAmount: amount,
         paidDate: DateTime.now(),
+        paymentMethod: paymentMethod,
+        logAgainstSalary: logAgainstSalary,
       );
     }
 
@@ -252,6 +288,8 @@ class LendController extends AsyncNotifier<void> {
         next.number,
         paidAmount: amount,
         paidDate: DateTime.now(),
+        paymentMethod: paymentMethod,
+        logAgainstSalary: logAgainstSalary,
       );
     }
 
@@ -261,7 +299,18 @@ class LendController extends AsyncNotifier<void> {
       status: _statusFor(paid, record.totalAmount),
     );
     final result = await ref.read(lendRepositoryProvider).update(updated);
-    return result.isRight();
+    if (result.isLeft()) return false;
+
+    if (logAgainstSalary) {
+      await _logSalaryRepayment(
+        record: record,
+        amount: amount,
+        date: DateTime.now(),
+        paymentMethod: paymentMethod,
+        title: 'Repay · ${record.personName}',
+      );
+    }
+    return true;
   }
 
   Future<bool> recordEmiPayment(
@@ -271,6 +320,8 @@ class LendController extends AsyncNotifier<void> {
     required double paidAmount,
     DateTime? paidDate,
     String? note,
+    PaymentMethod paymentMethod = PaymentMethod.cash,
+    bool logAgainstSalary = true,
   }) async {
     if (!record.hasEmiSchedule || paidAmount < 0) return false;
 
@@ -288,7 +339,19 @@ class LendController extends AsyncNotifier<void> {
     var updated = record.copyWith(installments: updatedInstallments);
     updated = LendRecord.withSyncedEmiTotals(updated);
     final result = await ref.read(lendRepositoryProvider).update(updated);
-    return result.isRight();
+    if (result.isLeft()) return false;
+
+    if (paidAmount > 0 && logAgainstSalary) {
+      await _logSalaryRepayment(
+        record: record,
+        amount: paidAmount,
+        date: paidDate ?? DateTime.now(),
+        paymentMethod: paymentMethod,
+        title: 'EMI #$installmentNumber · ${record.itemName ?? record.personName}',
+        note: note,
+      );
+    }
+    return true;
   }
 
   Future<bool> updateEmiAddon(
@@ -315,6 +378,8 @@ class LendController extends AsyncNotifier<void> {
     required double paidAmount,
     DateTime? paidDate,
     String? note,
+    PaymentMethod paymentMethod = PaymentMethod.cash,
+    bool logAgainstSalary = true,
   }) async {
     if (!record.hasFinanceSchedule || paidAmount < 0) return false;
 
@@ -331,7 +396,66 @@ class LendController extends AsyncNotifier<void> {
     var updated = record.copyWith(financeInstallments: updatedInstallments);
     updated = LendRecord.withSyncedFinanceTotals(updated);
     final result = await ref.read(lendRepositoryProvider).update(updated);
-    return result.isRight();
+    if (result.isLeft()) return false;
+
+    if (paidAmount > 0 && logAgainstSalary) {
+      await _logSalaryRepayment(
+        record: record,
+        amount: paidAmount,
+        date: paidDate ?? DateTime.now(),
+        paymentMethod: paymentMethod,
+        title:
+            'Finance #$installmentNumber · ${record.itemName ?? record.personName}',
+        note: note,
+      );
+    }
+    return true;
+  }
+
+  /// Salary/cash repayment: expense txn + optional card outstanding reduction.
+  Future<void> _logSalaryRepayment({
+    required LendRecord record,
+    required double amount,
+    required DateTime date,
+    required PaymentMethod paymentMethod,
+    required String title,
+    String? note,
+  }) async {
+    final method = paymentMethod == PaymentMethod.card
+        ? PaymentMethod.upi
+        : paymentMethod;
+    final txnId = const Uuid().v4();
+    await ref.read(transactionRepositoryProvider).add(
+          Transaction(
+            uuid: txnId,
+            title: title,
+            amount: amount,
+            type: TransactionType.expense,
+            categoryId: 'bills',
+            date: date,
+            note: note?.trim().isEmpty == true ? null : note?.trim(),
+            paymentMethod: method,
+            lendRecordId: record.uuid,
+            creditCardId: record.creditCardId,
+          ),
+        );
+
+    final cardId = record.creditCardId;
+    if (cardId != null && cardId.isNotEmpty) {
+      await ref.read(creditCardRepositoryProvider).addActivity(
+            CreditCardActivity(
+              uuid: const Uuid().v4(),
+              cardId: cardId,
+              type: CreditCardActivityType.payment,
+              amount: amount,
+              title: title,
+              date: date,
+              note: note?.trim().isEmpty == true ? null : note?.trim(),
+              linkedTransactionUuid: txnId,
+              createdAt: DateTime.now(),
+            ),
+          );
+    }
   }
 
   Future<bool> saveRecord(

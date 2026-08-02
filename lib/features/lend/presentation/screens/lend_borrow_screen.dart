@@ -10,6 +10,7 @@ import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
+import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/lend/domain/entities/emi_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
@@ -197,6 +198,7 @@ Future<bool> showLendRecordSheet(
         TextEditingController(text: record?.itemName ?? '');
     var direction = record?.direction ?? LendDirection.lent;
     var kind = record?.kind ?? LendRecordKind.cash;
+    String? creditCardId = record?.creditCardId;
     EmiSetupResult? emiSetup;
     final emiSetupKey = GlobalKey<EmiSetupSectionState>();
     FinanceSetupResult? financeSetup;
@@ -361,6 +363,61 @@ Future<bool> showLendRecordSheet(
                     onChanged: (result) => financeSetup = result,
                   ),
                 ],
+                if (kind == LendRecordKind.emi ||
+                    kind == LendRecordKind.cardPurchase) ...[
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Link credit card (optional)',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Maps purchase/EMI onto that card’s outstanding. Paying installments also reduces the card and hits salary Bills.',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: context.textSecondary,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Builder(
+                    builder: (context) {
+                      final cards =
+                          ref.watch(creditCardsProvider).valueOrNull ??
+                              const [];
+                      if (cards.isEmpty) {
+                        return Text(
+                          'No cards yet — add one under Credit Cards to link.',
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: context.textSecondary,
+                                  ),
+                        );
+                      }
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Not linked'),
+                            selected: creditCardId == null,
+                            onSelected: (_) =>
+                                setState(() => creditCardId = null),
+                          ),
+                          ...cards.map(
+                            (c) => ChoiceChip(
+                              label: Text(c.displayName),
+                              selected: creditCardId == c.uuid,
+                              onSelected: (_) =>
+                                  setState(() => creditCardId = c.uuid),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
                 const SizedBox(height: 20),
                 AnimatedButton(
                   label: isEdit ? 'Save Changes' : 'Save Record',
@@ -410,6 +467,8 @@ Future<bool> showLendRecordSheet(
                                 : itemController.text.trim(),
                             monthlyEmiAmount: setup.monthlyEmi,
                             totalInstallments: setup.installments,
+                            creditCardId: creditCardId,
+                            clearCreditCardId: creditCardId == null,
                             clearItemName:
                                 itemController.text.trim().isEmpty,
                             clearMonthlyEmi: false,
@@ -436,6 +495,7 @@ Future<bool> showLendRecordSheet(
                           interestRatePerHundred: null,
                           financeTenureMonths: null,
                           financeRepaymentStyle: null,
+                          creditCardId: creditCardId,
                         );
                       }
                     } else if (kind == LendRecordKind.finance) {
@@ -528,6 +588,9 @@ Future<bool> showLendRecordSheet(
                             itemName: itemController.text.trim().isEmpty
                                 ? null
                                 : itemController.text.trim(),
+                            creditCardId: creditCardId,
+                            clearCreditCardId: creditCardId == null ||
+                                kind != LendRecordKind.cardPurchase,
                             principalAmount: null,
                             interestRatePerHundred: null,
                             financeTenureMonths: null,
@@ -549,6 +612,9 @@ Future<bool> showLendRecordSheet(
                           itemName: itemController.text.trim().isEmpty
                               ? null
                               : itemController.text.trim(),
+                          creditCardId: kind == LendRecordKind.cardPurchase
+                              ? creditCardId
+                              : null,
                         );
                       }
                     }

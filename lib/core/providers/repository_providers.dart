@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mysphere/features/budgets/data/repositories/budget_repository_impl.dart';
+import 'package:mysphere/features/credit_cards/data/repositories/credit_card_repository_impl.dart';
 import 'package:mysphere/features/goals/data/repositories/sinking_fund_repository_impl.dart';
 import 'package:mysphere/features/home/data/repositories/dashboard_repository_impl.dart';
 import 'package:mysphere/features/investments/data/repositories/investment_repository_impl.dart';
@@ -46,6 +47,13 @@ final investmentRepositoryProvider = Provider<InvestmentRepository>((ref) {
 
 final budgetRepositoryProvider = Provider<BudgetRepository>((ref) {
   return BudgetRepositoryImpl(
+    auth: FirebaseAuth.instance,
+    firestore: FirebaseFirestore.instance,
+  );
+});
+
+final creditCardRepositoryProvider = Provider<CreditCardRepository>((ref) {
+  return CreditCardRepositoryImpl(
     auth: FirebaseAuth.instance,
     firestore: FirebaseFirestore.instance,
   );

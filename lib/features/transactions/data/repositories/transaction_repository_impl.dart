@@ -66,6 +66,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
         date: transaction.date,
         note: transaction.note,
         paymentMethod: transaction.paymentMethod,
+        creditCardId: transaction.creditCardId,
+        lendRecordId: transaction.lendRecordId,
       );
       await _collection.doc(transaction.uuid).set(map);
       return Right(_fromMap(map));
@@ -86,6 +88,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
         date: transaction.date,
         note: transaction.note,
         paymentMethod: transaction.paymentMethod,
+        creditCardId: transaction.creditCardId,
+        lendRecordId: transaction.lendRecordId,
       );
       await _collection.doc(transaction.uuid).set(map);
       return Right(_fromMap(map));
@@ -152,5 +156,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
         paymentMethod: parsePaymentMethod(
           m['paymentMethod'] as String? ?? PaymentMethod.cash.name,
         ),
+        creditCardId: m['creditCardId'] as String?,
+        lendRecordId: m['lendRecordId'] as String?,
       );
 }

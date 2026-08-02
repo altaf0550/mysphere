@@ -123,7 +123,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
     for (final t in monthTxns) {
       if (t.type == TransactionType.income) {
         income += t.amount;
-      } else if (t.type == TransactionType.expense) {
+      } else if (t.hitsSalaryBudget) {
         expense += t.amount;
         breakdown[t.categoryId] = (breakdown[t.categoryId] ?? 0) + t.amount;
       }
@@ -269,6 +269,8 @@ class DashboardRepositoryImpl implements DashboardRepository {
         paymentMethod: parsePaymentMethod(
           m['paymentMethod'] as String? ?? PaymentMethod.cash.name,
         ),
+        creditCardId: m['creditCardId'] as String?,
+        lendRecordId: m['lendRecordId'] as String?,
       );
 
   LendRecord _lendFromMap(Map<String, dynamic> m) {
@@ -293,6 +295,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
       financeInstallments: parseFinanceInstallments(m['financeInstallments']),
       date: DateTime.parse(m['date'] as String),
       note: m['note'] as String?,
+      creditCardId: m['creditCardId'] as String?,
     );
   }
 

@@ -22,6 +22,7 @@ Map<String, dynamic> lendRecordToMap({
   FinanceRepaymentStyle? financeRepaymentStyle,
   List<FinanceInstallment> financeInstallments = const [],
   String? note,
+  String? creditCardId,
 }) {
   return {
     'uuid': uuid,
@@ -43,6 +44,7 @@ Map<String, dynamic> lendRecordToMap({
     'financeInstallments': financeInstallments.map((e) => e.toMap()).toList(),
     'date': date.toIso8601String(),
     'note': note,
+    if (creditCardId != null) 'creditCardId': creditCardId,
     'createdAt': DateTime.now().toIso8601String(),
   };
 }
