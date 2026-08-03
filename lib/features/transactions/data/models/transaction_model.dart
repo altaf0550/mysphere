@@ -19,11 +19,10 @@ Map<String, dynamic> transactionToMap({
     'type': type.name,
     'categoryId': categoryId,
     'date': date.toIso8601String(),
-    'note': note,
+    if (note != null) 'note': note,
     'paymentMethod': paymentMethod.name,
     if (creditCardId != null) 'creditCardId': creditCardId,
     if (lendRecordId != null) 'lendRecordId': lendRecordId,
-    'createdAt': DateTime.now().toIso8601String(),
   };
 }
 

@@ -181,20 +181,15 @@ class CreditCardRepositoryImpl implements CreditCardRepository {
           throw const NotFoundFailure('Card not found.');
         }
         final card = CreditCard.fromMap(cardSnap.data()!);
-        // Available always tracks outstanding only:
-        // available = limit − outstanding.
         final nextOutstanding =
             (card.outstandingBalance + activity.outstandingDelta)
                 .clamp(0.0, double.infinity);
 
-        // Statement due = unpaid portion of the bill.
-        // Purchases/cash-draws stay unbilled until the next statement.
         var nextDue = card.statementDueAmount;
-        var nextLastStatement = card.lastStatementTotal;
-        if (activity.type == CreditCardActivityType.payment) {
+        if (activity.type == CreditCardActivityType.payment &&
+            activity.affectsStatementDue) {
           nextDue = (nextDue - activity.amount).clamp(0.0, double.infinity);
         }
-        // purchase / cashDraw / charge / adjustment → outstanding only
 
         tx.set(_activities.doc(activity.uuid), activity.toMap());
         tx.set(
@@ -203,7 +198,6 @@ class CreditCardRepositoryImpl implements CreditCardRepository {
               .copyWith(
                 outstandingBalance: nextOutstanding,
                 statementDueAmount: nextDue,
-                lastStatementTotal: nextLastStatement,
                 updatedAt: DateTime.now(),
               )
               .toMap(),
@@ -233,7 +227,8 @@ class CreditCardRepositoryImpl implements CreditCardRepository {
               (card.outstandingBalance - activity.outstandingDelta)
                   .clamp(0.0, double.infinity);
           var nextDue = card.statementDueAmount;
-          if (activity.type == CreditCardActivityType.payment) {
+          if (activity.type == CreditCardActivityType.payment &&
+              activity.affectsStatementDue) {
             nextDue = nextDue + activity.amount;
           }
           tx.set(

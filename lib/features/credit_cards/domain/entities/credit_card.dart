@@ -125,8 +125,9 @@ class CreditCard {
   DateTime nextDueDate({DateTime? from}) {
     final now = from ?? DateTime.now();
     final day = dueDay.clamp(1, 28);
+    final today = DateTime(now.year, now.month, now.day);
     var candidate = DateTime(now.year, now.month, day);
-    if (!candidate.isAfter(DateTime(now.year, now.month, now.day))) {
+    if (candidate.isBefore(today)) {
       candidate = DateTime(now.year, now.month + 1, day);
     }
     return candidate;
@@ -134,11 +135,22 @@ class CreditCard {
 
   int get daysUntilDue {
     final due = nextDueDate();
-    return due.difference(DateTime.now()).inDays;
+    final today = DateTime.now();
+    return DateTime(due.year, due.month, due.day)
+        .difference(DateTime(today.year, today.month, today.day))
+        .inDays;
   }
 
-  bool get isDueSoon => daysUntilDue <= 5;
-  bool get isOverdue => statementDueAmount > 0 && daysUntilDue < 0;
+  bool get isDueSoon => statementDueAmount > 0 && daysUntilDue <= 5;
+
+  bool get isOverdue {
+    if (statementDueAmount <= 0) return false;
+    final now = DateTime.now();
+    final dueThisMonth =
+        DateTime(now.year, now.month, dueDay.clamp(1, 28));
+    final today = DateTime(now.year, now.month, now.day);
+    return today.isAfter(dueThisMonth);
+  }
 
   double utilization(double effectiveLimit) {
     if (effectiveLimit <= 0) return 0;
@@ -256,24 +268,25 @@ class CreditCardActivity {
     this.feeAmount = 0,
     this.note,
     this.linkedTransactionUuid,
+    this.linkedLendRecordId,
+    this.affectsStatementDue = true,
   });
 
   final String uuid;
   final String cardId;
   final CreditCardActivityType type;
-
-  /// Principal amount (purchase / payment / draw / charge).
   final double amount;
-
-  /// Extra charges on cash-draw or fee line items.
   final double feeAmount;
   final String title;
   final DateTime date;
   final String? note;
   final String? linkedTransactionUuid;
+  final String? linkedLendRecordId;
+
+  /// Bill payments reduce statement due; EMI principal pays do not.
+  final bool affectsStatementDue;
   final DateTime createdAt;
 
-  /// Net impact on outstanding (+ increases debt, − reduces).
   double get outstandingDelta {
     return switch (type) {
       CreditCardActivityType.purchase => amount,
@@ -295,17 +308,21 @@ class CreditCardActivity {
         if (note != null) 'note': note,
         if (linkedTransactionUuid != null)
           'linkedTransactionUuid': linkedTransactionUuid,
+        if (linkedLendRecordId != null)
+          'linkedLendRecordId': linkedLendRecordId,
+        'affectsStatementDue': affectsStatementDue,
         'createdAt': createdAt.toIso8601String(),
       };
 
   factory CreditCardActivity.fromMap(Map<String, dynamic> map) {
+    final type = CreditCardActivityType.values.firstWhere(
+      (e) => e.name == map['type'],
+      orElse: () => CreditCardActivityType.purchase,
+    );
     return CreditCardActivity(
       uuid: map['uuid'] as String? ?? '',
       cardId: map['cardId'] as String? ?? '',
-      type: CreditCardActivityType.values.firstWhere(
-        (e) => e.name == map['type'],
-        orElse: () => CreditCardActivityType.purchase,
-      ),
+      type: type,
       amount: (map['amount'] as num?)?.toDouble() ?? 0,
       feeAmount: (map['feeAmount'] as num?)?.toDouble() ?? 0,
       title: map['title'] as String? ?? '',
@@ -314,6 +331,9 @@ class CreditCardActivity {
           : DateTime.now(),
       note: map['note'] as String?,
       linkedTransactionUuid: map['linkedTransactionUuid'] as String?,
+      linkedLendRecordId: map['linkedLendRecordId'] as String?,
+      affectsStatementDue: map['affectsStatementDue'] as bool? ??
+          (type == CreditCardActivityType.payment),
       createdAt: map['createdAt'] is String
           ? DateTime.parse(map['createdAt'] as String)
           : DateTime.now(),

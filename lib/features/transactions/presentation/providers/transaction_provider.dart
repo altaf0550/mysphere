@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/providers/repository_providers.dart';
-import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
+import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:uuid/uuid.dart';
 
@@ -59,22 +59,23 @@ class TransactionController extends AsyncNotifier<void> {
     final result = await ref.read(transactionRepositoryProvider).add(txn);
     if (result.isLeft()) return false;
 
-    // Card-funded expense → raise that card's outstanding (not salary).
     if (type == TransactionType.expense &&
         paymentMethod == PaymentMethod.card &&
         creditCardId != null) {
-      final activity = CreditCardActivity(
-        uuid: const Uuid().v4(),
-        cardId: creditCardId,
-        type: CreditCardActivityType.purchase,
-        amount: amount,
-        title: title.trim(),
-        date: date,
-        note: note?.trim().isEmpty == true ? null : note?.trim(),
-        linkedTransactionUuid: txnId,
-        createdAt: DateTime.now(),
-      );
-      await ref.read(creditCardRepositoryProvider).addActivity(activity);
+      final err = await ref.read(creditCardControllerProvider).recordActivity(
+            cardId: creditCardId,
+            type: CreditCardActivityType.purchase,
+            amount: amount,
+            title: title.trim(),
+            date: date,
+            note: note,
+            logAgainstSalary: false,
+            existingTransactionUuid: txnId,
+          );
+      if (err != null) {
+        await ref.read(transactionRepositoryProvider).delete(txnId);
+        return false;
+      }
     }
 
     return true;
@@ -89,14 +90,22 @@ class TransactionController extends AsyncNotifier<void> {
             transaction.creditCardId!.isEmpty)) {
       return false;
     }
-    final repo = ref.read(transactionRepositoryProvider);
-    final result = await repo.update(transaction);
+    final result =
+        await ref.read(transactionRepositoryProvider).update(transaction);
     return result.isRight();
   }
 
   Future<bool> delete(String uuid) async {
-    final repo = ref.read(transactionRepositoryProvider);
-    final result = await repo.delete(uuid);
+    final acts = await ref
+        .read(creditCardRepositoryProvider)
+        .watchActivities()
+        .first;
+    for (final a in acts) {
+      if (a.linkedTransactionUuid == uuid) {
+        await ref.read(creditCardRepositoryProvider).deleteActivity(a.uuid);
+      }
+    }
+    final result = await ref.read(transactionRepositoryProvider).delete(uuid);
     return result.isRight();
   }
 }

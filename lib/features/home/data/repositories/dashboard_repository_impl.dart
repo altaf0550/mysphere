@@ -6,6 +6,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/data/hive_boxes.dart';
 import 'package:mysphere/core/errors/failure.dart';
+import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
 import 'package:mysphere/features/goals/data/models/sinking_fund_model.dart';
 import 'package:mysphere/features/goals/domain/entities/sinking_fund_contribution.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
@@ -77,6 +78,10 @@ class DashboardRepositoryImpl implements DashboardRepository {
             (_) => controller.add(null),
             onError: controller.addError,
           ),
+      userDoc.collection('credit_card_activities').snapshots().listen(
+            (_) => controller.add(null),
+            onError: controller.addError,
+          ),
     ];
 
     try {
@@ -119,13 +124,59 @@ class DashboardRepositoryImpl implements DashboardRepository {
     double income = 0;
     double expense = 0;
     final breakdown = <String, double>{};
+    final lendLinkedExpense = <String, double>{};
+    final salaryExpenseTxnIds = <String>{};
 
     for (final t in monthTxns) {
       if (t.type == TransactionType.income) {
         income += t.amount;
-      } else if (t.hitsSalaryBudget) {
-        expense += t.amount;
-        breakdown[t.categoryId] = (breakdown[t.categoryId] ?? 0) + t.amount;
+        continue;
+      }
+      if (!t.hitsSalaryBudget) continue;
+
+      final lendId = t.lendRecordId;
+      if (lendId != null && lendId.isNotEmpty) {
+        lendLinkedExpense[lendId] =
+            (lendLinkedExpense[lendId] ?? 0) + t.amount;
+        continue;
+      }
+
+      expense += t.amount;
+      salaryExpenseTxnIds.add(t.uuid);
+      breakdown[t.categoryId] = (breakdown[t.categoryId] ?? 0) + t.amount;
+    }
+
+    // Card bill pays leave the bank account.
+    double cardBills = 0;
+    double cardBillsAlreadyInExpense = 0;
+    final actSnap =
+        await userDoc.collection('credit_card_activities').get();
+    for (final doc in actSnap.docs) {
+      try {
+        final a = CreditCardActivity.fromMap(doc.data());
+        if (a.type != CreditCardActivityType.payment) continue;
+        if (!_inMonth(a.date, start, end)) continue;
+        final linked = a.linkedTransactionUuid;
+        if (linked != null && salaryExpenseTxnIds.contains(linked)) {
+          cardBillsAlreadyInExpense += a.amount;
+        } else {
+          cardBills += a.amount;
+        }
+      } catch (_) {}
+    }
+    if (cardBillsAlreadyInExpense > 0) {
+      expense =
+          (expense - cardBillsAlreadyInExpense).clamp(0.0, double.infinity);
+      cardBills += cardBillsAlreadyInExpense;
+      final billsCat = breakdown['bills'];
+      if (billsCat != null) {
+        final next = (billsCat - cardBillsAlreadyInExpense)
+            .clamp(0.0, double.infinity);
+        if (next == 0) {
+          breakdown.remove('bills');
+        } else {
+          breakdown['bills'] = next;
+        }
       }
     }
 
@@ -133,11 +184,13 @@ class DashboardRepositoryImpl implements DashboardRepository {
     double borrowedOwed = 0;
     double debtPaid = 0;
     double debtDue = 0;
+    double lentOut = 0;
     final lendSnap = await userDoc.collection('lend_records').get();
     for (final doc in lendSnap.docs) {
       try {
         final l = _lendFromMap(doc.data());
-        final remaining = (l.totalAmount - l.paidAmount).clamp(0.0, double.infinity);
+        final remaining =
+            (l.totalAmount - l.paidAmount).clamp(0.0, double.infinity);
         if (l.status != LendStatus.settled) {
           if (l.isLent) {
             lentOwed += remaining;
@@ -146,9 +199,16 @@ class DashboardRepositoryImpl implements DashboardRepository {
           }
         }
 
-        if (!l.isLent) {
+        final linked = lendLinkedExpense[l.uuid] ?? 0;
+        if (l.isLent) {
+          final isCashOut = l.kind == LendRecordKind.cash ||
+              l.kind == LendRecordKind.cardPurchase;
+          if (isCashOut && _inMonth(l.date, start, end)) {
+            lentOut += l.totalAmount;
+          }
+        } else {
           final paidAndDue = _borrowedMonthImpact(l, start, end);
-          debtPaid += paidAndDue.$1;
+          debtPaid += paidAndDue.$1 > linked ? paidAndDue.$1 : linked;
           debtDue += paidAndDue.$2;
         }
       } catch (_) {}
@@ -170,7 +230,8 @@ class DashboardRepositoryImpl implements DashboardRepository {
       } catch (_) {}
     }
 
-    final investmentOutflow = _investmentOutflowForMonth(investments, start, end);
+    final investmentOutflow =
+        _investmentOutflowForMonth(investments, start, end);
     final sinkingOutflow = funds.fold<double>(
       0,
       (sum, fund) => sum + fund.contributedInMonth(start),
@@ -179,10 +240,12 @@ class DashboardRepositoryImpl implements DashboardRepository {
     return DashboardSummary(
       totalIncome: income,
       totalExpense: expense,
+      cardBillsPaidThisMonth: cardBills,
       investmentOutflow: investmentOutflow,
       debtPaidThisMonth: debtPaid,
       debtDueThisMonth: debtDue,
       sinkingOutflow: sinkingOutflow,
+      lentOutThisMonth: lentOut,
       recentTransactions: allTxns.take(5).toList(),
       categoryBreakdown: breakdown,
       totalLentOwed: lentOwed,

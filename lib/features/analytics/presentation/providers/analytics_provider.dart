@@ -8,10 +8,12 @@ class AnalyticsData {
   const AnalyticsData({
     required this.income,
     required this.expense,
+    required this.cardBills,
     required this.investmentOutflow,
     required this.debtPaid,
     required this.debtDue,
     required this.sinkingOutflow,
+    required this.lentOut,
     required this.borrowedOwed,
     required this.lentRecovery,
     required this.lentTotal,
@@ -21,10 +23,12 @@ class AnalyticsData {
 
   final double income;
   final double expense;
+  final double cardBills;
   final double investmentOutflow;
   final double debtPaid;
   final double debtDue;
   final double sinkingOutflow;
+  final double lentOut;
   final double borrowedOwed;
   final double lentRecovery;
   final double lentTotal;
@@ -32,7 +36,12 @@ class AnalyticsData {
   final List<CategoryDiscipline> discipline;
 
   double get totalOutflow =>
-      expense + investmentOutflow + debtPaid + sinkingOutflow;
+      expense +
+      cardBills +
+      lentOut +
+      debtPaid +
+      investmentOutflow +
+      sinkingOutflow;
   double get available => income - totalOutflow;
   double get lentRecoveryPercent =>
       lentTotal > 0 ? lentRecovery / lentTotal : 0;
@@ -79,10 +88,12 @@ final analyticsProvider = Provider<AsyncValue<AnalyticsData>>((ref) {
     AnalyticsData(
       income: summary.totalIncome,
       expense: summary.totalExpense,
+      cardBills: summary.cardBillsPaidThisMonth,
       investmentOutflow: summary.investmentOutflow,
       debtPaid: summary.debtPaidThisMonth,
       debtDue: summary.debtDueThisMonth,
       sinkingOutflow: summary.sinkingOutflow,
+      lentOut: summary.lentOutThisMonth,
       borrowedOwed: summary.totalBorrowedOwed,
       lentRecovery: lentRecovery,
       lentTotal: lentTotal,

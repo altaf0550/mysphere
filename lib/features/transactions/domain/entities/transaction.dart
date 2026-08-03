@@ -33,7 +33,7 @@ class Transaction {
 
   bool get isIncome => type == TransactionType.income;
 
-  /// Card-charged spends hit card outstanding, not salary envelopes.
+  /// Card charges raise outstanding; salary envelopes only for cash/UPI/bank.
   bool get hitsSalaryBudget =>
       type == TransactionType.expense && paymentMethod != PaymentMethod.card;
 

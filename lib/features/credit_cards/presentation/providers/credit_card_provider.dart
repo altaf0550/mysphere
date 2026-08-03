@@ -269,9 +269,24 @@ class CreditCardController {
   }
 
   Future<String?> deleteCard(String uuid) async {
+    final cards = await _ref.read(creditCardRepositoryProvider).getCards();
+    final list = cards.fold<List<CreditCard>?>((_) => null, (r) => r);
+    String? groupId;
+    for (final c in list ?? const <CreditCard>[]) {
+      if (c.uuid == uuid) {
+        groupId = c.limitGroupId;
+        break;
+      }
+    }
     final result =
         await _ref.read(creditCardRepositoryProvider).deleteCard(uuid);
-    return result.fold((l) => l.message, (_) => null);
+    if (result.isLeft()) {
+      return result.fold((l) => l.message, (_) => null);
+    }
+    if (groupId != null && groupId.isNotEmpty) {
+      await _cleanupSharedGroup(groupId, excludeCardId: uuid);
+    }
+    return null;
   }
 
   Future<String?> updateDueAmount(String cardId, double amount) async {
@@ -326,10 +341,12 @@ class CreditCardController {
     required String title,
     double feeAmount = 0,
     String? note,
-    /// Bill payment / cash settlement from salary budget.
     bool logAgainstSalary = true,
     PaymentMethod salaryPaymentMethod = PaymentMethod.upi,
     String salaryCategoryId = 'bills',
+    String? existingTransactionUuid,
+    String? linkedLendRecordId,
+    bool affectsStatementDue = true,
   }) async {
     if (amount <= 0 && type != CreditCardActivityType.adjustment) {
       return 'Enter a valid amount.';
@@ -337,11 +354,15 @@ class CreditCardController {
     if (title.trim().isEmpty) return 'Add a short title.';
     if (feeAmount < 0) return 'Fee cannot be negative.';
 
-    String? linkedTxnId;
+    String? linkedTxnId = existingTransactionUuid;
 
-    // Paying the card bill comes from salary/cash — hit budget envelopes.
-    if (type == CreditCardActivityType.payment && logAgainstSalary) {
+    if (type == CreditCardActivityType.payment &&
+        logAgainstSalary &&
+        linkedTxnId == null) {
       linkedTxnId = _uuid.v4();
+      final method = salaryPaymentMethod == PaymentMethod.card
+          ? PaymentMethod.upi
+          : salaryPaymentMethod;
       final txn = Transaction(
         uuid: linkedTxnId,
         title: title.trim(),
@@ -350,10 +371,7 @@ class CreditCardController {
         categoryId: salaryCategoryId,
         date: date,
         note: note?.trim().isEmpty == true ? null : note?.trim(),
-        paymentMethod: salaryPaymentMethod == PaymentMethod.card
-            ? PaymentMethod.upi
-            : salaryPaymentMethod,
-        creditCardId: cardId,
+        paymentMethod: method,
       );
       final txnResult =
           await _ref.read(transactionRepositoryProvider).add(txn);
@@ -372,17 +390,19 @@ class CreditCardController {
       date: date,
       note: note?.trim().isEmpty == true ? null : note?.trim(),
       linkedTransactionUuid: linkedTxnId,
+      linkedLendRecordId: linkedLendRecordId,
+      affectsStatementDue:
+          type == CreditCardActivityType.payment && affectsStatementDue,
       createdAt: DateTime.now(),
     );
 
-    // Cap utilization against shared pool (or solo limit).
     if (activity.outstandingDelta > 0) {
       final over = await _sharedLimitExceeded(
         cardId: cardId,
         extraOutstanding: activity.outstandingDelta,
       );
       if (over != null) {
-        if (linkedTxnId != null) {
+        if (linkedTxnId != null && existingTransactionUuid == null) {
           await _ref.read(transactionRepositoryProvider).delete(linkedTxnId);
         }
         return over;
@@ -391,7 +411,9 @@ class CreditCardController {
 
     final result =
         await _ref.read(creditCardRepositoryProvider).addActivity(activity);
-    if (result.isLeft() && linkedTxnId != null) {
+    if (result.isLeft() &&
+        linkedTxnId != null &&
+        existingTransactionUuid == null) {
       await _ref.read(transactionRepositoryProvider).delete(linkedTxnId);
     }
     return result.fold((l) => l.message, (_) => null);
@@ -414,9 +436,8 @@ class CreditCardController {
     final nextUsed = view.groupOutstanding + extraOutstanding;
     if (nextUsed > view.effectiveLimit + 0.009) {
       if (view.isShared || view.card.hasSharedLimit) {
-        return 'Shared limit exceeded. Available in pool: '
-            '${view.available.toStringAsFixed(0)}. '
-            'Each card still tracks its own usage — only the pool cap is shared.';
+        return 'Shared limit exceeded. Available: '
+            '${view.available.toStringAsFixed(0)}.';
       }
       return 'Limit exceeded. Available: ${view.available.toStringAsFixed(0)}.';
     }

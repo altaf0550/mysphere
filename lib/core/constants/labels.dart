@@ -30,6 +30,14 @@ String sipStatusLabel(SipStatus status) => switch (status) {
       SipStatus.stopped => 'Stopped',
     };
 
+String paymentMethodLabel(PaymentMethod method) => switch (method) {
+      PaymentMethod.cash => 'Cash',
+      PaymentMethod.card => 'Card',
+      PaymentMethod.upi => 'UPI',
+      PaymentMethod.bankTransfer => 'Bank transfer',
+      PaymentMethod.other => 'Other',
+    };
+
 String creditCardNetworkLabel(CreditCardNetwork network) => switch (network) {
       CreditCardNetwork.visa => 'Visa',
       CreditCardNetwork.mastercard => 'Mastercard',

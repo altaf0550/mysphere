@@ -84,15 +84,17 @@ class SinkingFund {
 
 /// Month cashflow snapshot used by Home + Analytics.
 ///
-/// Available = income − spend − invest − debt − sinking savings.
+/// Available = income − spend − card bills − given − debt − invest − goals.
 class DashboardSummary {
   const DashboardSummary({
     required this.totalIncome,
     required this.totalExpense,
+    required this.cardBillsPaidThisMonth,
     required this.investmentOutflow,
     required this.debtPaidThisMonth,
     required this.debtDueThisMonth,
     required this.sinkingOutflow,
+    required this.lentOutThisMonth,
     required this.recentTransactions,
     required this.categoryBreakdown,
     required this.totalLentOwed,
@@ -104,10 +106,12 @@ class DashboardSummary {
   static const empty = DashboardSummary(
     totalIncome: 0,
     totalExpense: 0,
+    cardBillsPaidThisMonth: 0,
     investmentOutflow: 0,
     debtPaidThisMonth: 0,
     debtDueThisMonth: 0,
     sinkingOutflow: 0,
+    lentOutThisMonth: 0,
     recentTransactions: [],
     categoryBreakdown: {},
     totalLentOwed: 0,
@@ -117,13 +121,20 @@ class DashboardSummary {
   );
 
   final double totalIncome;
+
+  /// Everyday salary expenses (excludes lend-linked and card-bill linked txns).
   final double totalExpense;
+
+  /// Credit card bill payments from bank/salary this month.
+  final double cardBillsPaidThisMonth;
+
   final double investmentOutflow;
   final double debtPaidThisMonth;
   final double debtDueThisMonth;
-
-  /// Money moved into sinking funds this month.
   final double sinkingOutflow;
+
+  /// Cash/card handovers to others this month.
+  final double lentOutThisMonth;
 
   final List<Transaction> recentTransactions;
   final Map<String, double> categoryBreakdown;
@@ -132,10 +143,13 @@ class DashboardSummary {
   final List<SinkingFund> sinkingFunds;
   final List<Investment> investments;
 
-  /// Debt repayments are logged as salary expenses (and optional card pays),
-  /// so [debtPaidThisMonth] is informational only — not added again here.
   double get totalOutflow =>
-      totalExpense + investmentOutflow + sinkingOutflow;
+      totalExpense +
+      cardBillsPaidThisMonth +
+      lentOutThisMonth +
+      debtPaidThisMonth +
+      investmentOutflow +
+      sinkingOutflow;
 
   double get available => totalIncome - totalOutflow;
 

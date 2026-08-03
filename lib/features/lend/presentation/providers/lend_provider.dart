@@ -9,7 +9,7 @@ import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_installment.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
-import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
+import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:uuid/uuid.dart';
 
@@ -225,34 +225,57 @@ class LendController extends AsyncNotifier<void> {
       financeInstallments: financeInstallments,
       date: takenDate,
       note: note,
-      creditCardId: creditCardId,
+      creditCardId:
+          direction == LendDirection.borrowed ? creditCardId : null,
     );
     record = LendRecord.withSyncedEmiTotals(record);
     record = LendRecord.withSyncedFinanceTotals(record);
     final result = await repo.add(record);
     if (result.isLeft()) return false;
 
-    // EMI / card purchase on a tracked card → raise outstanding once.
-    if (creditCardId != null &&
+    // Giving cash / paying someone's card comes from salary.
+    if (direction == LendDirection.lent &&
+        (kind == LendRecordKind.cash ||
+            kind == LendRecordKind.cardPurchase)) {
+      await ref.read(transactionRepositoryProvider).add(
+            Transaction(
+              uuid: const Uuid().v4(),
+              title: 'Given · ${personName.trim()}',
+              amount: totalAmount,
+              type: TransactionType.expense,
+              categoryId: 'bills',
+              date: takenDate,
+              note: itemName?.trim().isEmpty == true ? null : itemName?.trim(),
+              paymentMethod: PaymentMethod.cash,
+              lendRecordId: record.uuid,
+            ),
+          );
+    }
+
+    final linkCard = direction == LendDirection.borrowed &&
+        creditCardId != null &&
         creditCardId.isNotEmpty &&
-        (kind == LendRecordKind.emi || kind == LendRecordKind.cardPurchase)) {
+        (kind == LendRecordKind.emi || kind == LendRecordKind.cardPurchase);
+    if (linkCard) {
       final title = (itemName != null && itemName.trim().isNotEmpty)
           ? itemName.trim()
           : (kind == LendRecordKind.emi
               ? 'EMI · ${personName.trim()}'
               : 'Card purchase · ${personName.trim()}');
-      await ref.read(creditCardRepositoryProvider).addActivity(
-            CreditCardActivity(
-              uuid: const Uuid().v4(),
-              cardId: creditCardId,
-              type: CreditCardActivityType.purchase,
-              amount: totalAmount,
-              title: title,
-              date: takenDate,
-              note: 'Linked lend ${record.uuid}',
-              createdAt: DateTime.now(),
-            ),
-          );
+      final err =
+          await ref.read(creditCardControllerProvider).recordActivity(
+                cardId: creditCardId,
+                type: CreditCardActivityType.purchase,
+                amount: totalAmount,
+                title: title,
+                date: takenDate,
+                logAgainstSalary: false,
+                linkedLendRecordId: record.uuid,
+              );
+      if (err != null) {
+        await repo.delete(record.uuid);
+        return false;
+      }
     }
 
     return true;
@@ -412,7 +435,8 @@ class LendController extends AsyncNotifier<void> {
     return true;
   }
 
-  /// Salary/cash repayment: expense txn + optional card outstanding reduction.
+  /// Borrowed repay → salary expense (+ card pay if linked).
+  /// Lent recovery → income (money coming back).
   Future<void> _logSalaryRepayment({
     required LendRecord record,
     required double amount,
@@ -422,9 +446,27 @@ class LendController extends AsyncNotifier<void> {
     String? note,
   }) async {
     final method = paymentMethod == PaymentMethod.card
-        ? PaymentMethod.upi
+        ? PaymentMethod.cash
         : paymentMethod;
     final txnId = const Uuid().v4();
+
+    if (record.isLent) {
+      await ref.read(transactionRepositoryProvider).add(
+            Transaction(
+              uuid: txnId,
+              title: title,
+              amount: amount,
+              type: TransactionType.income,
+              categoryId: 'other_income',
+              date: date,
+              note: note?.trim().isEmpty == true ? null : note?.trim(),
+              paymentMethod: method,
+              lendRecordId: record.uuid,
+            ),
+          );
+      return;
+    }
+
     await ref.read(transactionRepositoryProvider).add(
           Transaction(
             uuid: txnId,
@@ -436,25 +478,26 @@ class LendController extends AsyncNotifier<void> {
             note: note?.trim().isEmpty == true ? null : note?.trim(),
             paymentMethod: method,
             lendRecordId: record.uuid,
-            creditCardId: record.creditCardId,
           ),
         );
 
     final cardId = record.creditCardId;
     if (cardId != null && cardId.isNotEmpty) {
-      await ref.read(creditCardRepositoryProvider).addActivity(
-            CreditCardActivity(
-              uuid: const Uuid().v4(),
-              cardId: cardId,
-              type: CreditCardActivityType.payment,
-              amount: amount,
-              title: title,
-              date: date,
-              note: note?.trim().isEmpty == true ? null : note?.trim(),
-              linkedTransactionUuid: txnId,
-              createdAt: DateTime.now(),
-            ),
+      final err = await ref.read(creditCardControllerProvider).recordActivity(
+            cardId: cardId,
+            type: CreditCardActivityType.payment,
+            amount: amount,
+            title: title,
+            date: date,
+            note: note,
+            logAgainstSalary: false,
+            existingTransactionUuid: txnId,
+            linkedLendRecordId: record.uuid,
+            affectsStatementDue: false,
           );
+      if (err != null) {
+        // Outstanding link failed — expense already saved; user can fix card.
+      }
     }
   }
 
@@ -554,6 +597,26 @@ class LendController extends AsyncNotifier<void> {
   }
 
   Future<bool> delete(String uuid) async {
+    final acts = await ref
+        .read(creditCardRepositoryProvider)
+        .watchActivities()
+        .first;
+    for (final a in acts) {
+      if (a.linkedLendRecordId == uuid) {
+        await ref.read(creditCardRepositoryProvider).deleteActivity(a.uuid);
+        final linked = a.linkedTransactionUuid;
+        if (linked != null && linked.isNotEmpty) {
+          await ref.read(transactionRepositoryProvider).delete(linked);
+        }
+      }
+    }
+    final txnsResult = await ref.read(transactionRepositoryProvider).getAll();
+    final txns = txnsResult.fold<List<Transaction>>((_) => const [], (r) => r);
+    for (final t in txns) {
+      if (t.lendRecordId == uuid) {
+        await ref.read(transactionRepositoryProvider).delete(t.uuid);
+      }
+    }
     final result = await ref.read(lendRepositoryProvider).delete(uuid);
     return result.isRight();
   }

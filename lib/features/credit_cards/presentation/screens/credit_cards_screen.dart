@@ -47,12 +47,12 @@ class CreditCardsScreen extends ConsumerWidget {
                         size: 52, color: context.textSecondary),
                     const SizedBox(height: 16),
                     Text(
-                      'Track every card properly',
+                      'No cards yet',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Add limit, due date, last 6 digits. Turn on shared limit to map cards into one pool — each card still tracks its own usage and payments.',
+                      'Add a card to track limit, due dates, and spends.',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: context.textSecondary,
@@ -93,13 +93,6 @@ class CreditCardsScreen extends ConsumerWidget {
                       context.push('/credit-cards/${e.value.card.uuid}'),
                 ).animate(delay: (e.key * 40).ms).fadeIn(duration: 250.ms);
               }),
-              const SizedBox(height: 8),
-              Text(
-                'Bank sync coming later (CRED / Cheq style). For now, update dues & activity manually — every swipe and cash-draw stays tracked.',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
-              ),
             ],
           );
         },
@@ -373,7 +366,7 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Last 6 digits only. Shared limit caps the pool; each card still tracks its own usage and payments.',
+            'Last 6 digits only. Shared limit caps linked cards together.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: context.textSecondary,
                 ),
@@ -444,13 +437,6 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            'Available = Limit − Outstanding (same as your bank). Bill due is the statement amount to pay — separate from outstanding.',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.textSecondary,
-                ),
-          ),
-          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -510,8 +496,8 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
             title: const Text('Shared limit'),
             subtitle: Text(
               otherCards.isEmpty
-                  ? 'Mark shareable — map another card later'
-                  : 'Map to another card, or leave open until one is added',
+                  ? 'Mark shareable until another card is added'
+                  : 'Link another card or leave unmapped',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: context.textSecondary,
                   ),
@@ -542,13 +528,13 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Map with card',
+              'Link with',
               style: Theme.of(context).textTheme.labelMedium,
             ),
             const SizedBox(height: 6),
             if (otherCards.isEmpty)
               Text(
-                'No other cards yet. This card stays shareable until you add another and map them.',
+                'No other cards yet.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: context.textSecondary,
                     ),
@@ -559,20 +545,13 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
                 runSpacing: 8,
                 children: [
                   ChoiceChip(
-                    label: const Text('Not mapped yet'),
+                    label: const Text('None'),
                     selected: _linkToCardId == null,
                     onSelected: (_) => setState(() => _linkToCardId = null),
                   ),
                   ...otherCards.map((c) {
-                    final pending = c.isAwaitingSharedPartner;
-                    final linked = c.hasSharedLimit;
-                    final suffix = pending
-                        ? ' · shareable'
-                        : linked
-                            ? ' · in pool'
-                            : '';
                     return ChoiceChip(
-                      label: Text('${c.displayName}$suffix'),
+                      label: Text(c.displayName),
                       selected: _linkToCardId == c.uuid,
                       onSelected: (_) =>
                           setState(() => _linkToCardId = c.uuid),

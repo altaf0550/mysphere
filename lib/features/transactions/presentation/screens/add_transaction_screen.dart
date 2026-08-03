@@ -5,6 +5,7 @@ import 'package:mysphere/app/router/app_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
@@ -159,7 +160,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             _ActionTile(
               icon: Icons.account_balance_wallet_outlined,
               label: 'Payment Method',
-              value: _paymentMethod.name,
+              value: paymentMethodLabel(_paymentMethod),
               onTap: _showPaymentMethodSheet,
             ),
             if (_type == TransactionType.expense &&
@@ -170,13 +171,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 label: 'Charge to card',
                 value: _selectedCardLabel(),
                 onTap: _showCreditCardSheet,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Charged to card → raises outstanding. Salary budget is hit only when you pay the bill.',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
               ),
             ],
             const SizedBox(height: 12),
@@ -297,7 +291,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             shrinkWrap: true,
             children: PaymentMethod.values.map((method) {
               return ListTile(
-                title: Text(method.name),
+                title: Text(paymentMethodLabel(method)),
                 selected: method == _paymentMethod,
                 onTap: () {
                   setState(() {

@@ -71,7 +71,7 @@ class QuickAccessSection extends ConsumerWidget {
               child: _QuickCard(
                 icon: AppIcons.creditCard,
                 label: 'Credit Cards',
-                subtitle: 'Limits · dues · cash cycle',
+                subtitle: 'Cards & dues',
                 color: context.cardPurchaseColor,
                 onTap: () => context.push('/credit-cards'),
               ),

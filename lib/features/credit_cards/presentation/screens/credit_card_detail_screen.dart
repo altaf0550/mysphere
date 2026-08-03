@@ -90,25 +90,9 @@ class CreditCardDetailScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'How credit works here',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      view.isShared
-                          ? 'Available = shared pool − total outstanding on linked cards. Each card keeps its own usage, bill due, and payments.'
-                          : view.isShareablePending
-                              ? 'This card is shareable. Map another card to it to share one pool limit — usage stays per card.'
-                              : 'Available = Limit − Outstanding. Bill due is separate. Paying the bill reduces outstanding; new spends keep outstanding up (like your bank app).',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
-                    ),
-                    const SizedBox(height: 12),
                     _kv(
                       context,
-                      'Outstanding (this card)',
+                      'Outstanding',
                       money.format(card.outstandingBalance),
                       color: context.outflowColor,
                     ),
@@ -135,21 +119,21 @@ class CreditCardDetailScreen extends ConsumerWidget {
                     ),
                     const Divider(height: 20),
                     Text(
-                      'Statement / bill',
+                      'Statement',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: 8),
                     if (card.lastStatementTotal > 0)
                       _kv(
                         context,
-                        'Last statement total',
+                        'Last statement',
                         money.format(card.lastStatementTotal),
                       ),
                     _kv(
                       context,
-                      'Still to pay on bill',
+                      'Bill due',
                       money.format(card.statementDueAmount),
-                      color: card.isDueSoon
+                      color: card.isDueSoon || card.isOverdue
                           ? context.warningColor
                           : context.textPrimary,
                     ),
@@ -179,15 +163,8 @@ class CreditCardDetailScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                'Track activity',
+                'Activity',
                 style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Purchase raises outstanding. Pay bill lowers it. Cash-draw raises it again with fees — same salary cycle as real life.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -375,7 +352,7 @@ class CreditCardDetailScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Set the amount from your latest statement (what the bank billed). This does not change outstanding or available by itself.',
+              'Amount billed on your latest statement.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: context.textSecondary,
                   ),
@@ -434,7 +411,7 @@ class CreditCardDetailScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Match your bank’s “Total outstanding”. Available becomes Limit − this amount.',
+              'Total owed on this card (Limit − Available).',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: context.textSecondary,
                   ),
@@ -695,11 +672,10 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
       title: 'Logged',
       message: switch (widget.type) {
         CreditCardActivityType.payment => _logAgainstSalary
-            ? 'Outstanding down. Salary Bills expense logged.'
-            : 'Outstanding reduced (no salary expense).',
-        CreditCardActivityType.cashDraw =>
-          'Cash-draw added with fees — card credit hiked again.',
-        _ => 'Card outstanding updated.',
+            ? 'Outstanding updated · Bills expense logged'
+            : 'Outstanding updated',
+        CreditCardActivityType.cashDraw => 'Cash draw logged',
+        _ => 'Saved',
       },
     );
   }
@@ -725,30 +701,31 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
                 ? feeAmount
                 : 0),
     };
-    final afterAvailable =
-        (widget.card.creditLimit - afterOutstanding).clamp(0.0, double.infinity);
+    final overview = ref.watch(creditCardsOverviewProvider).valueOrNull;
+    CreditCardView? view;
+    for (final v in overview?.views ?? const <CreditCardView>[]) {
+      if (v.card.uuid == widget.card.uuid) {
+        view = v;
+        break;
+      }
+    }
+    final groupUsed = (view?.groupOutstanding ?? widget.card.outstandingBalance) -
+        widget.card.outstandingBalance +
+        afterOutstanding;
+    final limit = view?.effectiveLimit ?? widget.card.creditLimit;
+    final afterAvailable = (limit - groupUsed).clamp(0.0, limit);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (widget.type == CreditCardActivityType.payment)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                'Pays down outstanding. Turn on “from salary” so Bills envelope & dashboard totals update too.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
-              ),
-            ),
           if (widget.type == CreditCardActivityType.payment) ...[
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Log against salary / cash'),
+              title: const Text('Log against salary'),
               subtitle: Text(
-                'Creates an expense so available salary drops',
+                'Creates a Bills expense',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: context.textSecondary,
                     ),
@@ -774,7 +751,7 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
                   PaymentMethod.bankTransfer,
                 ].map((m) {
                   return ChoiceChip(
-                    label: Text(m.name),
+                    label: Text(paymentMethodLabel(m)),
                     selected: _salaryPaymentMethod == m,
                     onSelected: (_) =>
                         setState(() => _salaryPaymentMethod = m),
@@ -784,16 +761,6 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
               const SizedBox(height: 10),
             ],
           ],
-          if (widget.type == CreditCardActivityType.cashDraw)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                'Classic cycle: pay bill from salary → draw via rent/fee → outstanding rises again with charges.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
-              ),
-            ),
           AppTextField(
             controller: _title,
             labelText: 'Title',

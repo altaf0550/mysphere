@@ -43,9 +43,8 @@ Map<String, dynamic> lendRecordToMap({
     'financeRepaymentStyle': financeRepaymentStyle?.name,
     'financeInstallments': financeInstallments.map((e) => e.toMap()).toList(),
     'date': date.toIso8601String(),
-    'note': note,
+    if (note != null) 'note': note,
     if (creditCardId != null) 'creditCardId': creditCardId,
-    'createdAt': DateTime.now().toIso8601String(),
   };
 }
 

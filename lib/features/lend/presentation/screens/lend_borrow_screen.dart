@@ -227,8 +227,12 @@ Future<bool> showLendRecordSheet(
                     ),
                   ],
                   selected: {direction},
-                  onSelectionChanged: (s) =>
-                      setState(() => direction = s.first),
+                  onSelectionChanged: (s) => setState(() {
+                    direction = s.first;
+                    if (direction != LendDirection.borrowed) {
+                      creditCardId = null;
+                    }
+                  }),
                   style: ButtonStyle(
                     backgroundColor:
                         WidgetStateProperty.resolveWith((states) {
@@ -260,7 +264,13 @@ Future<bool> showLendRecordSheet(
                       )
                       .toList(),
                   selected: {kind},
-                  onSelectionChanged: (s) => setState(() => kind = s.first),
+                  onSelectionChanged: (s) => setState(() {
+                    kind = s.first;
+                    if (kind != LendRecordKind.emi &&
+                        kind != LendRecordKind.cardPurchase) {
+                      creditCardId = null;
+                    }
+                  }),
                   style: ButtonStyle(
                     backgroundColor:
                         WidgetStateProperty.resolveWith((states) {
@@ -363,22 +373,16 @@ Future<bool> showLendRecordSheet(
                     onChanged: (result) => financeSetup = result,
                   ),
                 ],
-                if (kind == LendRecordKind.emi ||
-                    kind == LendRecordKind.cardPurchase) ...[
+                if (direction == LendDirection.borrowed &&
+                    (kind == LendRecordKind.emi ||
+                        kind == LendRecordKind.cardPurchase)) ...[
                   const SizedBox(height: 14),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Link credit card (optional)',
+                      'Link credit card',
                       style: Theme.of(context).textTheme.labelMedium,
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Maps purchase/EMI onto that card’s outstanding. Paying installments also reduces the card and hits salary Bills.',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
                   ),
                   const SizedBox(height: 8),
                   Builder(
@@ -388,7 +392,7 @@ Future<bool> showLendRecordSheet(
                               const [];
                       if (cards.isEmpty) {
                         return Text(
-                          'No cards yet — add one under Credit Cards to link.',
+                          'No cards yet.',
                           style:
                               Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: context.textSecondary,
@@ -400,7 +404,7 @@ Future<bool> showLendRecordSheet(
                         runSpacing: 8,
                         children: [
                           ChoiceChip(
-                            label: const Text('Not linked'),
+                            label: const Text('None'),
                             selected: creditCardId == null,
                             onSelected: (_) =>
                                 setState(() => creditCardId = null),

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
+import 'package:mysphere/core/constants/app_icons.dart';
+import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
@@ -17,146 +18,168 @@ class BalanceCard extends ConsumerWidget {
     final visible = ref.watch(balanceVisibleProvider);
     final money = ref.watch(currencyFormatterProvider);
     final available = summary.available;
+    final isNegative = available < 0;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            context.inflowColor,
-            context.inflowColor.withValues(alpha: 0.8),
-          ],
-        ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _showBreakdown(context, money),
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: context.inflowColor.withValues(alpha: 0.25),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                'Available this month',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.85),
-                    ),
-              ),
-              const Spacer(),
-              GestureDetector(
-                onTap: () => ref.read(balanceVisibleProvider.notifier).state =
-                    !visible,
-                child: Icon(
-                  visible ? AppIcons.eye : AppIcons.eyeOff,
-                  color: Colors.white.withValues(alpha: 0.85),
-                  size: 20,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            visible ? money.format(available) : '••••••',
-            style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Income − spend − invest − debt − goals',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.7),
-                ),
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: _StatItem(
-                  label: 'Income',
-                  value: visible
-                      ? money.format(summary.totalIncome)
-                      : '••••••',
-                ),
-              ),
-              Expanded(
-                child: _StatItem(
-                  label: 'Outflow',
-                  value: visible
-                      ? money.format(summary.totalOutflow)
-                      : '••••••',
-                ),
-              ),
-              Expanded(
-                child: _StatItem(
-                  label: 'Left',
-                  value: visible ? money.format(available) : '••••••',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _MiniOutflow(
-                    label: 'Spend',
-                    value: visible
-                        ? money.format(summary.totalExpense, compact: true)
-                        : '••',
-                  ),
-                ),
-                Expanded(
-                  child: _MiniOutflow(
-                    label: 'Invest',
-                    value: visible
-                        ? money.format(summary.investmentOutflow, compact: true)
-                        : '••',
-                  ),
-                ),
-                Expanded(
-                  child: _MiniOutflow(
-                    label: 'Debt',
-                    value: visible
-                        ? money.format(summary.debtPaidThisMonth, compact: true)
-                        : '••',
-                  ),
-                ),
-                Expanded(
-                  child: _MiniOutflow(
-                    label: 'Goals',
-                    value: visible
-                        ? money.format(summary.sinkingOutflow, compact: true)
-                        : '••',
-                  ),
-                ),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(22, 20, 18, 20),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                isNegative ? context.outflowColor : context.inflowColor,
+                (isNegative ? context.outflowColor : context.inflowColor)
+                    .withValues(alpha: 0.82),
               ],
             ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: (isNegative ? context.outflowColor : context.inflowColor)
+                    .withValues(alpha: 0.22),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
-        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'Available',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
+                    onPressed: () => ref
+                        .read(balanceVisibleProvider.notifier)
+                        .state = !visible,
+                    icon: Icon(
+                      visible ? AppIcons.eye : AppIcons.eyeOff,
+                      color: Colors.white.withValues(alpha: 0.9),
+                      size: 20,
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                visible ? money.format(available) : '••••••',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.5,
+                    ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: _Metric(
+                      label: 'Income',
+                      value: visible
+                          ? money.format(summary.totalIncome)
+                          : '••••••',
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 36,
+                    color: Colors.white.withValues(alpha: 0.2),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 16),
+                      child: _Metric(
+                        label: 'Outflow',
+                        value: visible
+                            ? money.format(summary.totalOutflow)
+                            : '••••••',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
-    ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1);
+    ).animate().fadeIn(duration: 350.ms).slideY(begin: 0.06);
+  }
+
+  Future<void> _showBreakdown(
+    BuildContext context,
+    CurrencyFormatter money,
+  ) async {
+    final rows = <(String, double)>[
+      ('Spend', summary.totalExpense),
+      ('Card bills', summary.cardBillsPaidThisMonth),
+      ('Given', summary.lentOutThisMonth),
+      ('Debt paid', summary.debtPaidThisMonth),
+      ('Invested', summary.investmentOutflow),
+      ('Goals', summary.sinkingOutflow),
+    ];
+
+    await AppDialogManager.showBottomSheet<void>(
+      context,
+      title: 'This month',
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _BreakdownLine(
+              label: 'Income',
+              value: money.format(summary.totalIncome),
+              emphasize: true,
+            ),
+            const SizedBox(height: 8),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            ...rows.map(
+              (r) => _BreakdownLine(
+                label: r.$1,
+                value: money.format(r.$2),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            _BreakdownLine(
+              label: 'Available',
+              value: money.format(summary.available),
+              emphasize: true,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
-class _StatItem extends StatelessWidget {
-  const _StatItem({
+class _Metric extends StatelessWidget {
+  const _Metric({
     required this.label,
     required this.value,
   });
@@ -171,16 +194,18 @@ class _StatItem extends StatelessWidget {
       children: [
         Text(
           label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 color: Colors.white.withValues(alpha: 0.75),
               ),
         ),
         const SizedBox(height: 4),
         Text(
           value,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: Colors.white,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
         ),
       ],
@@ -188,31 +213,46 @@ class _StatItem extends StatelessWidget {
   }
 }
 
-class _MiniOutflow extends StatelessWidget {
-  const _MiniOutflow({required this.label, required this.value});
+class _BreakdownLine extends StatelessWidget {
+  const _BreakdownLine({
+    required this.label,
+    required this.value,
+    this.emphasize = false,
+  });
 
   final String label;
   final String value;
+  final bool emphasize;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Colors.white.withValues(alpha: 0.72),
-              ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    fontWeight:
+                        emphasize ? FontWeight.w700 : FontWeight.w500,
+                    color: emphasize
+                        ? context.textPrimary
+                        : context.textSecondary,
+                  ),
+            ),
+          ),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: emphasize
+                      ? context.textPrimary
+                      : context.textPrimary,
+                ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -175,7 +175,7 @@ class CreditCardPlastic extends StatelessWidget {
                     ] else if (view.isShareablePending) ...[
                       const SizedBox(height: 6),
                       Text(
-                        'Shareable · waiting to map with another card',
+                        'Shareable · not linked yet',
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                               color: Colors.white.withValues(alpha: 0.75),
                             ),
