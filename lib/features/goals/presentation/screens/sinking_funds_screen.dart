@@ -177,7 +177,7 @@ class SinkingFundsScreen extends ConsumerWidget {
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Saved so far'),
                       subtitle: Text(
-                        '$currencySymbol${fund.savedAmount.toStringAsFixed(0)} · use Add Savings to contribute',
+                        '$currencySymbol${fund.savedAmount.toStringAsFixed(0)}',
                       ),
                     ),
                   ],
@@ -321,9 +321,7 @@ class SinkingFundsScreen extends ConsumerWidget {
               children: [
                 Text(
                   fund.name,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -337,14 +335,14 @@ class SinkingFundsScreen extends ConsumerWidget {
                   controller: amountController,
                   autofocus: true,
                   variant: AppTextFieldVariant.amount,
-                  labelText: 'Amount to Add',
+                  labelText: 'Amount',
                   prefixText: '$currencySymbol ',
                   icon: AppIcons.coins,
                 ),
                 const SizedBox(height: 12),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Saved On'),
+                  title: const Text('Date'),
                   subtitle: Text(AppDateUtils.full(savedOn)),
                   trailing: const Icon(AppIcons.calendar),
                   onTap: () async {
@@ -359,7 +357,7 @@ class SinkingFundsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 20),
                 AnimatedButton(
-                  label: 'Record Savings',
+                  label: 'Save',
                   onPressed: () async {
                     final amount = double.tryParse(amountController.text.trim());
                     if (amount == null || amount <= 0) {

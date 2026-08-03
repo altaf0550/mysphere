@@ -37,4 +37,12 @@ class AppColors {
     Color(0xFFEC4899),
     Color(0xFF64748B),
   ];
+
+  /// Distinct palette for month outflow buckets (Home + Analytics).
+  static const outflowSpend = Color(0xFF0F766E);
+  static const outflowCardBills = Color(0xFF1D4ED8);
+  static const outflowGiven = Color(0xFFEA580C);
+  static const outflowDebt = Color(0xFFE11D48);
+  static const outflowInvested = Color(0xFF7C3AED);
+  static const outflowGoals = Color(0xFFDB2777);
 }

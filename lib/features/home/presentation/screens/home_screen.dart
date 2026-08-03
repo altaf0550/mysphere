@@ -9,8 +9,8 @@ import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 import 'package:mysphere/features/home/presentation/widgets/balance_card.dart';
-import 'package:mysphere/features/home/presentation/widgets/expense_donut_chart.dart';
 import 'package:mysphere/features/home/presentation/widgets/goals_preview.dart';
+import 'package:mysphere/features/home/presentation/widgets/month_outflow_chart.dart';
 import 'package:mysphere/features/home/presentation/widgets/quick_access_section.dart';
 import 'package:mysphere/features/home/presentation/widgets/recent_transactions_list.dart';
 import 'package:mysphere/features/profile/domain/entities/user_profile.dart';
@@ -75,12 +75,15 @@ class HomeScreen extends ConsumerWidget {
                       BalanceCard(summary: summary),
                       const SizedBox(height: 20),
                       QuickAccessSection(summary: summary),
-                      if (summary.categoryBreakdown.isNotEmpty) ...[
+                      if (summary.totalOutflow > 0) ...[
                         const SizedBox(height: 20),
-                        ExpenseDonutChart(breakdown: summary.categoryBreakdown),
+                        MonthOutflowChart(summary: summary),
                       ],
                       const SizedBox(height: 20),
-                      GoalsPreview(funds: summary.sinkingFunds),
+                      GoalsPreview(
+                        funds: summary.sinkingFunds,
+                        thisMonthSaved: summary.sinkingOutflow,
+                      ),
                       const SizedBox(height: 20),
                       Row(
                         children: [

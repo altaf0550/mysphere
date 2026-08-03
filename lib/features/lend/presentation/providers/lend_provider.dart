@@ -325,12 +325,14 @@ class LendController extends AsyncNotifier<void> {
     if (result.isLeft()) return false;
 
     if (logAgainstSalary) {
-      await _logSalaryRepayment(
+      await _logCashMovement(
         record: record,
         amount: amount,
         date: DateTime.now(),
         paymentMethod: paymentMethod,
-        title: 'Repay · ${record.personName}',
+        title: record.isLent
+            ? 'Received · ${record.personName}'
+            : 'Repay · ${record.personName}',
       );
     }
     return true;
@@ -348,6 +350,14 @@ class LendController extends AsyncNotifier<void> {
   }) async {
     if (!record.hasEmiSchedule || paidAmount < 0) return false;
 
+    final previousPaid = record.installments
+            .where((e) => e.number == installmentNumber)
+            .map((e) => e.paidAmount)
+            .cast<double>()
+            .followedBy(const [0.0])
+            .first;
+    final delta = paidAmount - previousPaid;
+
     final updatedInstallments = record.installments.map((emi) {
       if (emi.number != installmentNumber) return emi;
       return emi.copyWith(
@@ -364,13 +374,16 @@ class LendController extends AsyncNotifier<void> {
     final result = await ref.read(lendRepositoryProvider).update(updated);
     if (result.isLeft()) return false;
 
-    if (paidAmount > 0 && logAgainstSalary) {
-      await _logSalaryRepayment(
+    if (delta > 0 && logAgainstSalary) {
+      final label = record.itemName ?? record.personName;
+      await _logCashMovement(
         record: record,
-        amount: paidAmount,
+        amount: delta,
         date: paidDate ?? DateTime.now(),
         paymentMethod: paymentMethod,
-        title: 'EMI #$installmentNumber · ${record.itemName ?? record.personName}',
+        title: record.isLent
+            ? 'Received · $label · EMI #$installmentNumber'
+            : 'EMI #$installmentNumber · $label',
         note: note,
       );
     }
@@ -406,6 +419,15 @@ class LendController extends AsyncNotifier<void> {
   }) async {
     if (!record.hasFinanceSchedule || paidAmount < 0) return false;
 
+    var previousPaid = 0.0;
+    for (final entry in record.financeInstallments) {
+      if (entry.number == installmentNumber) {
+        previousPaid = entry.paidAmount;
+        break;
+      }
+    }
+    final delta = paidAmount - previousPaid;
+
     final updatedInstallments = record.financeInstallments.map((entry) {
       if (entry.number != installmentNumber) return entry;
       return entry.copyWith(
@@ -421,14 +443,16 @@ class LendController extends AsyncNotifier<void> {
     final result = await ref.read(lendRepositoryProvider).update(updated);
     if (result.isLeft()) return false;
 
-    if (paidAmount > 0 && logAgainstSalary) {
-      await _logSalaryRepayment(
+    if (delta > 0 && logAgainstSalary) {
+      final label = record.itemName ?? record.personName;
+      await _logCashMovement(
         record: record,
-        amount: paidAmount,
+        amount: delta,
         date: paidDate ?? DateTime.now(),
         paymentMethod: paymentMethod,
-        title:
-            'Finance #$installmentNumber · ${record.itemName ?? record.personName}',
+        title: record.isLent
+            ? 'Received · $label · #$installmentNumber'
+            : 'Finance #$installmentNumber · $label',
         note: note,
       );
     }
@@ -436,8 +460,8 @@ class LendController extends AsyncNotifier<void> {
   }
 
   /// Borrowed repay → salary expense (+ card pay if linked).
-  /// Lent recovery → income (money coming back).
-  Future<void> _logSalaryRepayment({
+  /// Lent recovery → other income (not salary).
+  Future<void> _logCashMovement({
     required LendRecord record,
     required double amount,
     required DateTime date,
@@ -445,6 +469,7 @@ class LendController extends AsyncNotifier<void> {
     required String title,
     String? note,
   }) async {
+    if (amount <= 0) return;
     final method = paymentMethod == PaymentMethod.card
         ? PaymentMethod.cash
         : paymentMethod;
@@ -483,7 +508,7 @@ class LendController extends AsyncNotifier<void> {
 
     final cardId = record.creditCardId;
     if (cardId != null && cardId.isNotEmpty) {
-      final err = await ref.read(creditCardControllerProvider).recordActivity(
+      await ref.read(creditCardControllerProvider).recordActivity(
             cardId: cardId,
             type: CreditCardActivityType.payment,
             amount: amount,
@@ -495,9 +520,6 @@ class LendController extends AsyncNotifier<void> {
             linkedLendRecordId: record.uuid,
             affectsStatementDue: false,
           );
-      if (err != null) {
-        // Outstanding link failed — expense already saved; user can fix card.
-      }
     }
   }
 

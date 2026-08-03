@@ -132,15 +132,6 @@ class BalanceCard extends ConsumerWidget {
     BuildContext context,
     CurrencyFormatter money,
   ) async {
-    final rows = <(String, double)>[
-      ('Spend', summary.totalExpense),
-      ('Card bills', summary.cardBillsPaidThisMonth),
-      ('Given', summary.lentOutThisMonth),
-      ('Debt paid', summary.debtPaidThisMonth),
-      ('Invested', summary.investmentOutflow),
-      ('Goals', summary.sinkingOutflow),
-    ];
-
     await AppDialogManager.showBottomSheet<void>(
       context,
       title: 'This month',
@@ -150,6 +141,19 @@ class BalanceCard extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             _BreakdownLine(
+              label: 'Salary',
+              value: money.format(summary.salaryIncome),
+            ),
+            _BreakdownLine(
+              label: 'Received',
+              value: money.format(summary.lentReceivedThisMonth),
+            ),
+            if (summary.otherIncome > 0)
+              _BreakdownLine(
+                label: 'Other income',
+                value: money.format(summary.otherIncome),
+              ),
+            _BreakdownLine(
               label: 'Income',
               value: money.format(summary.totalIncome),
               emphasize: true,
@@ -157,11 +161,29 @@ class BalanceCard extends ConsumerWidget {
             const SizedBox(height: 8),
             const Divider(height: 1),
             const SizedBox(height: 8),
-            ...rows.map(
-              (r) => _BreakdownLine(
-                label: r.$1,
-                value: money.format(r.$2),
-              ),
+            _BreakdownLine(
+              label: 'Spend',
+              value: money.format(summary.totalExpense),
+            ),
+            _BreakdownLine(
+              label: 'Card bills',
+              value: money.format(summary.cardBillsPaidThisMonth),
+            ),
+            _BreakdownLine(
+              label: 'Given',
+              value: money.format(summary.lentOutThisMonth),
+            ),
+            _BreakdownLine(
+              label: 'Debt paid',
+              value: money.format(summary.debtPaidThisMonth),
+            ),
+            _BreakdownLine(
+              label: 'Invested',
+              value: money.format(summary.investmentOutflow),
+            ),
+            _BreakdownLine(
+              label: 'Goals',
+              value: money.format(summary.sinkingOutflow),
             ),
             const SizedBox(height: 8),
             const Divider(height: 1),

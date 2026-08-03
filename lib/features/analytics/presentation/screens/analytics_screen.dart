@@ -8,6 +8,7 @@ import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
+import 'package:mysphere/core/utils/outflow_palette.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/analytics/presentation/providers/analytics_provider.dart';
 import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
@@ -41,15 +42,8 @@ class AnalyticsScreen extends ConsumerWidget {
                   'Analytics',
                   style: Theme.of(context).textTheme.headlineMedium,
                 ).animate().fadeIn(duration: 300.ms),
-                const SizedBox(height: 4),
-                Text(
-                  'Where your money went · discipline for this month',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: context.textSecondary,
-                      ),
-                ),
                 const SizedBox(height: 20),
-                _MoneyFlowCard(data: data, money: money),
+                _OutflowOverviewCard(data: data, money: money),
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -75,27 +69,24 @@ class AnalyticsScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
-                CustomCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Where you spent',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Category share of lifestyle expenses',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: context.textSecondary,
-                            ),
-                      ),
-                      const SizedBox(height: 16),
-                      _ExpenseBreakdownHero(data: data),
-                    ],
-                  ),
-                ),
+                _MoneyFlowCard(data: data, money: money),
                 const SizedBox(height: 16),
+                if (data.categoryBreakdown.isNotEmpty) ...[
+                  CustomCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Spend by category',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 16),
+                        _SpendCategoryList(data: data, money: money),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 CustomCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,7 +105,7 @@ class AnalyticsScreen extends ConsumerWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   data.trackedBudgetCount == 0
-                                      ? 'Allocate salary to track category envelopes'
+                                      ? 'Set budgets to track envelopes'
                                       : '${data.underBudgetCount} on track · ${data.overBudgetCount} over',
                                   style: Theme.of(context)
                                       .textTheme
@@ -132,14 +123,13 @@ class AnalyticsScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
                       ...data.discipline
-                          .where((d) =>
-                              d.limit != null || d.spent > 0)
+                          .where((d) => d.limit != null || d.spent > 0)
                           .take(8)
                           .map(
                             (d) => _DisciplineRow(item: d, money: money),
                           ),
-                      if (data.discipline.every(
-                          (d) => d.limit == null && d.spent == 0))
+                      if (data.discipline
+                          .every((d) => d.limit == null && d.spent == 0))
                         Text(
                           'No spend or budgets yet for this month.',
                           style:
@@ -151,7 +141,7 @@ class AnalyticsScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                if (data.debtDue > 0 || data.debtPaid > 0)
+                if (data.debtDue > 0 || data.debtPaid > 0) ...[
                   CustomCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,17 +151,17 @@ class AnalyticsScreen extends ConsumerWidget {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 12),
-                        _DebtLine(
+                        _FlowLine(
                           label: 'Paid this month',
                           value: money.format(data.debtPaid),
-                          color: context.outflowColor,
+                          color: AppColors.outflowDebt,
                         ),
-                        _DebtLine(
+                        _FlowLine(
                           label: 'Still due this month',
                           value: money.format(data.debtDue),
                           color: context.warningColor,
                         ),
-                        _DebtLine(
+                        _FlowLine(
                           label: 'Total outstanding',
                           value: money.format(data.borrowedOwed),
                           color: context.textPrimary,
@@ -179,85 +169,8 @@ class AnalyticsScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                if (data.debtDue > 0 || data.debtPaid > 0)
                   const SizedBox(height: 16),
-                CustomCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Money split',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        height: 160,
-                        child: BarChart(
-                          BarChartData(
-                            alignment: BarChartAlignment.spaceAround,
-                            maxY: [
-                                  data.income,
-                                  data.expense,
-                                  data.investmentOutflow,
-                                  data.debtPaid,
-                                ].reduce((a, b) => a > b ? a : b) *
-                                    1.2 +
-                                1,
-                            barTouchData: BarTouchData(enabled: false),
-                            titlesData: FlTitlesData(
-                              show: true,
-                              topTitles: const AxisTitles(
-                                sideTitles: SideTitles(showTitles: false),
-                              ),
-                              rightTitles: const AxisTitles(
-                                sideTitles: SideTitles(showTitles: false),
-                              ),
-                              leftTitles: const AxisTitles(
-                                sideTitles: SideTitles(showTitles: false),
-                              ),
-                              bottomTitles: AxisTitles(
-                                sideTitles: SideTitles(
-                                  showTitles: true,
-                                  getTitlesWidget: (value, meta) {
-                                    final labels = [
-                                      'Income',
-                                      'Spend',
-                                      'Invest',
-                                      'Debt',
-                                    ];
-                                    final i = value.toInt();
-                                    if (i < 0 || i >= labels.length) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    return Padding(
-                                      padding: const EdgeInsets.only(top: 6),
-                                      child: Text(
-                                        labels[i],
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelSmall,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                            gridData: const FlGridData(show: false),
-                            borderData: FlBorderData(show: false),
-                            barGroups: [
-                              _bar(0, data.income, context.inflowColor),
-                              _bar(1, data.expense, context.outflowColor),
-                              _bar(2, data.investmentOutflow,
-                                  context.portfolioColor),
-                              _bar(3, data.debtPaid, context.warningColor),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
+                ],
                 _RecoveryCard(data: data),
                 const SizedBox(height: 8),
                 Text(
@@ -271,20 +184,6 @@ class AnalyticsScreen extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-
-  BarChartGroupData _bar(int x, double y, Color color) {
-    return BarChartGroupData(
-      x: x,
-      barRods: [
-        BarChartRodData(
-          toY: y,
-          color: color,
-          width: 28,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-        ),
-      ],
     );
   }
 
@@ -307,6 +206,134 @@ class AnalyticsScreen extends ConsumerWidget {
   }
 }
 
+class _OutflowOverviewCard extends StatelessWidget {
+  const _OutflowOverviewCard({required this.data, required this.money});
+
+  final AnalyticsData data;
+  final CurrencyFormatter money;
+
+  @override
+  Widget build(BuildContext context) {
+    final slices = buildOutflowSlices(
+      spend: data.expense,
+      cardBills: data.cardBills,
+      given: data.lentOut,
+      debtPaid: data.debtPaid,
+      invested: data.investmentOutflow,
+      goals: data.sinkingOutflow,
+    );
+    final total = data.totalOutflow;
+
+    return CustomCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Outflow', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 16),
+          if (slices.isEmpty)
+            Text(
+              'No outflow yet this month.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: context.textSecondary,
+                  ),
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 132,
+                  height: 132,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      PieChart(
+                        PieChartData(
+                          sectionsSpace: 3,
+                          centerSpaceRadius: 40,
+                          startDegreeOffset: -90,
+                          sections: [
+                            for (final slice in slices)
+                              PieChartSectionData(
+                                value: slice.amount,
+                                color: slice.color,
+                                radius: 26,
+                                showTitle: false,
+                              ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            money.format(total),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            'Total',
+                            style:
+                                Theme.of(context).textTheme.labelSmall?.copyWith(
+                                      color: context.textSecondary,
+                                    ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    children: [
+                      for (final slice in slices)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: slice.color,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  slice.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                              Text(
+                                money.format(slice.amount),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _MoneyFlowCard extends StatelessWidget {
   const _MoneyFlowCard({required this.data, required this.money});
 
@@ -315,40 +342,41 @@ class _MoneyFlowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lines = <(String, String, Color)>[
+      ('Income', money.format(data.income), context.inflowColor),
+      if (data.expense > 0.009)
+        ('Spend', money.format(data.expense), AppColors.outflowSpend),
+      if (data.cardBills > 0.009)
+        (
+          'Card bills',
+          money.format(data.cardBills),
+          AppColors.outflowCardBills
+        ),
+      if (data.lentOut > 0.009)
+        ('Given', money.format(data.lentOut), AppColors.outflowGiven),
+      if (data.debtPaid > 0.009)
+        ('Debt paid', money.format(data.debtPaid), AppColors.outflowDebt),
+      if (data.investmentOutflow > 0.009)
+        (
+          'Invested',
+          money.format(data.investmentOutflow),
+          AppColors.outflowInvested
+        ),
+      if (data.sinkingOutflow > 0.009)
+        ('Goals', money.format(data.sinkingOutflow), AppColors.outflowGoals),
+    ];
+
     return CustomCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('This month’s money', style: Theme.of(context).textTheme.titleMedium),
+          Text('This month', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
-          _DebtLine(
-            label: 'Income',
-            value: money.format(data.income),
-            color: context.inflowColor,
-          ),
-          _DebtLine(
-            label: 'Lifestyle spend',
-            value: money.format(data.expense),
-            color: context.outflowColor,
-          ),
-          _DebtLine(
-            label: 'Invested',
-            value: money.format(data.investmentOutflow),
-            color: context.portfolioColor,
-          ),
-          _DebtLine(
-            label: 'Debt / EMI paid',
-            value: money.format(data.debtPaid),
-            color: context.warningColor,
-          ),
-          _DebtLine(
-            label: 'Sinking fund savings',
-            value: money.format(data.sinkingOutflow),
-            color: context.portfolioColor,
-          ),
+          for (final line in lines)
+            _FlowLine(label: line.$1, value: line.$2, color: line.$3),
           const Divider(height: 20),
-          _DebtLine(
-            label: 'Left to use',
+          _FlowLine(
+            label: 'Available',
             value: money.format(data.available),
             color: data.available >= 0
                 ? context.inflowColor
@@ -357,6 +385,60 @@ class _MoneyFlowCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SpendCategoryList extends StatelessWidget {
+  const _SpendCategoryList({required this.data, required this.money});
+
+  final AnalyticsData data;
+  final CurrencyFormatter money;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = data.categoryBreakdown.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final spendTotal = data.expense;
+
+    return Column(
+      children: entries.map((e) {
+        final cat = AppCategories.findById(e.key);
+        final color = Color(cat?.colorHex ?? 0xFF64748B);
+        final pct = spendTotal > 0 ? e.value / spendTotal : 0.0;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  cat?.name ?? e.key,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+              Text(
+                '${(pct * 100).round()}%',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: context.textSecondary,
+                    ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                money.format(e.value),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 }
@@ -378,7 +460,7 @@ class _DisciplineRow extends StatelessWidget {
       BudgetDisciplineStatus.unset => context.textSecondary,
     };
     final statusLabel = switch (item.status) {
-      BudgetDisciplineStatus.over => 'Over · from savings',
+      BudgetDisciplineStatus.over => 'Over',
       BudgetDisciplineStatus.near => 'Near limit',
       BudgetDisciplineStatus.under => 'On track',
       BudgetDisciplineStatus.unset => 'No plan',
@@ -416,9 +498,7 @@ class _DisciplineRow extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
-              value: item.limit == null
-                  ? 0
-                  : item.progress.clamp(0.0, 1.0),
+              value: item.limit == null ? 0 : item.progress.clamp(0.0, 1.0),
               minHeight: 6,
               backgroundColor: color.withValues(alpha: 0.12),
               color: statusColor,
@@ -440,8 +520,8 @@ class _DisciplineRow extends StatelessWidget {
   }
 }
 
-class _DebtLine extends StatelessWidget {
-  const _DebtLine({
+class _FlowLine extends StatelessWidget {
+  const _FlowLine({
     required this.label,
     required this.value,
     required this.color,
@@ -459,6 +539,12 @@ class _DebtLine extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               label,
@@ -476,113 +562,6 @@ class _DebtLine extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ExpenseBreakdownHero extends ConsumerWidget {
-  const _ExpenseBreakdownHero({required this.data});
-
-  final AnalyticsData data;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final money = ref.watch(currencyFormatterProvider);
-    final breakdown = data.categoryBreakdown;
-    if (breakdown.isEmpty) {
-      return Text(
-        'No expense data yet. Add transactions to see where you spent.',
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.textSecondary,
-            ),
-      );
-    }
-    final total = breakdown.values.fold(0.0, (a, b) => a + b);
-    final entries = breakdown.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final top = entries.take(4).toList();
-
-    return Row(
-      children: [
-        SizedBox(
-          width: 140,
-          height: 140,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              PieChart(
-                PieChartData(
-                  sectionsSpace: 3,
-                  centerSpaceRadius: 40,
-                  sections: List.generate(top.length, (i) {
-                    final cat = AppCategories.findById(top[i].key);
-                    return PieChartSectionData(
-                      value: top[i].value,
-                      color: Color(
-                        cat?.colorHex ?? AppColors.chartColors[i].toARGB32(),
-                      ),
-                      radius: 14,
-                      showTitle: false,
-                    );
-                  }),
-                ),
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    money.format(total, compact: true),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  Text(
-                    'Spent',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            children: top.map((e) {
-              final cat = AppCategories.findById(e.key);
-              final percent =
-                  data.expense > 0 ? (e.value / data.expense) * 100 : 0.0;
-              final color = Color(cat?.colorHex ?? 0xFF64748B);
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration:
-                          BoxDecoration(color: color, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        cat?.name ?? e.key,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                    Text(
-                      '${percent.toStringAsFixed(0)}%',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -673,10 +652,12 @@ class _RecoveryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Lent money recovery',
-                    style: Theme.of(context).textTheme.labelSmall),
                 Text(
-                  'Money coming back to you',
+                  'Lent recovery',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+                Text(
+                  'Money coming back',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ],

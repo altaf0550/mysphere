@@ -8,9 +8,14 @@ import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
 
 class GoalsPreview extends ConsumerWidget {
-  const GoalsPreview({super.key, required this.funds});
+  const GoalsPreview({
+    super.key,
+    required this.funds,
+    this.thisMonthSaved = 0,
+  });
 
   final List<SinkingFund> funds;
+  final double thisMonthSaved;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,24 +29,33 @@ class GoalsPreview extends ConsumerWidget {
           Row(
             children: [
               Text(
-                'Sinking Funds',
+                'Goals',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const Spacer(),
-              Text(
-                'Manage',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: context.inflowColor,
-                      fontWeight: FontWeight.w600,
-                    ),
+              if (thisMonthSaved > 0)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    '+${money.format(thisMonthSaved)}',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: context.inflowColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: context.textSecondary,
+                size: 22,
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           if (funds.isEmpty)
             Text(
-              'Tap to create your first fund for upcoming large payments.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              'No goals yet',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: context.textSecondary,
                   ),
             )
@@ -50,7 +64,6 @@ class GoalsPreview extends ConsumerWidget {
                   (fund) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
                           width: 40,
@@ -74,27 +87,14 @@ class GoalsPreview extends ConsumerWidget {
                                 fund.name,
                                 style: Theme.of(context).textTheme.titleSmall,
                               ),
-                              if (fund.description != null &&
-                                  fund.description!.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  fund.description!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(color: context.textSecondary),
-                                ),
-                              ],
                               const SizedBox(height: 6),
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(4),
                                 child: LinearProgressIndicator(
-                                  value: fund.progress,
+                                  value: fund.progress.clamp(0.0, 1.0),
                                   minHeight: 6,
-                                  backgroundColor:
-                                      context.inflowColor.withValues(alpha: 0.15),
+                                  backgroundColor: context.inflowColor
+                                      .withValues(alpha: 0.12),
                                   color: context.inflowColor,
                                 ),
                               ),

@@ -122,14 +122,26 @@ class DashboardRepositoryImpl implements DashboardRepository {
     });
 
     double income = 0;
+    double salaryIncome = 0;
+    double lentReceivedFromTxns = 0;
     double expense = 0;
     final breakdown = <String, double>{};
     final lendLinkedExpense = <String, double>{};
+    final lendLinkedIncome = <String, double>{};
     final salaryExpenseTxnIds = <String>{};
 
     for (final t in monthTxns) {
       if (t.type == TransactionType.income) {
         income += t.amount;
+        if (t.categoryId == 'salary') {
+          salaryIncome += t.amount;
+        }
+        final lendId = t.lendRecordId;
+        if (lendId != null && lendId.isNotEmpty) {
+          lentReceivedFromTxns += t.amount;
+          lendLinkedIncome[lendId] =
+              (lendLinkedIncome[lendId] ?? 0) + t.amount;
+        }
         continue;
       }
       if (!t.hitsSalaryBudget) continue;
@@ -185,6 +197,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
     double debtPaid = 0;
     double debtDue = 0;
     double lentOut = 0;
+    double lentReceivedFromSchedules = 0;
     final lendSnap = await userDoc.collection('lend_records').get();
     for (final doc in lendSnap.docs) {
       try {
@@ -199,20 +212,30 @@ class DashboardRepositoryImpl implements DashboardRepository {
           }
         }
 
-        final linked = lendLinkedExpense[l.uuid] ?? 0;
+        final linkedExpense = lendLinkedExpense[l.uuid] ?? 0;
+        final linkedIncome = lendLinkedIncome[l.uuid] ?? 0;
         if (l.isLent) {
           final isCashOut = l.kind == LendRecordKind.cash ||
               l.kind == LendRecordKind.cardPurchase;
           if (isCashOut && _inMonth(l.date, start, end)) {
             lentOut += l.totalAmount;
           }
+          // Recoveries this month (EMI / finance / cash) from people who owe you.
+          final recovered = _lentReceivedInMonth(l, start, end);
+          if (recovered > linkedIncome) {
+            lentReceivedFromSchedules += recovered - linkedIncome;
+          }
         } else {
           final paidAndDue = _borrowedMonthImpact(l, start, end);
-          debtPaid += paidAndDue.$1 > linked ? paidAndDue.$1 : linked;
+          debtPaid +=
+              paidAndDue.$1 > linkedExpense ? paidAndDue.$1 : linkedExpense;
           debtDue += paidAndDue.$2;
         }
       } catch (_) {}
     }
+
+    final lentReceived = lentReceivedFromTxns + lentReceivedFromSchedules;
+    income += lentReceivedFromSchedules;
 
     final funds = <SinkingFund>[];
     final fundSnap = await userDoc.collection('sinking_funds').get();
@@ -239,6 +262,8 @@ class DashboardRepositoryImpl implements DashboardRepository {
 
     return DashboardSummary(
       totalIncome: income,
+      salaryIncome: salaryIncome,
+      lentReceivedThisMonth: lentReceived,
       totalExpense: expense,
       cardBillsPaidThisMonth: cardBills,
       investmentOutflow: investmentOutflow,
@@ -253,6 +278,38 @@ class DashboardRepositoryImpl implements DashboardRepository {
       sinkingFunds: funds,
       investments: investments,
     );
+  }
+
+  /// Money received this month on lent records (people paying you back).
+  double _lentReceivedInMonth(
+    LendRecord record,
+    DateTime start,
+    DateTime end,
+  ) {
+    if (!record.isLent) return 0;
+    double received = 0;
+    if (record.hasEmiSchedule) {
+      for (final emi in record.installments) {
+        if (emi.paidDate != null &&
+            _inMonth(emi.paidDate!, start, end) &&
+            emi.paidAmount > 0) {
+          received += emi.paidAmount;
+        }
+      }
+      return received;
+    }
+    if (record.hasFinanceSchedule) {
+      for (final entry in record.financeInstallments) {
+        if (entry.paidDate != null &&
+            _inMonth(entry.paidDate!, start, end) &&
+            entry.paidAmount > 0) {
+          received += entry.paidAmount;
+        }
+      }
+      return received;
+    }
+    // Cash lend without dated payments — no schedule signal.
+    return 0;
   }
 
   /// Returns (paidThisMonth, stillDueThisMonth) for borrowed records.

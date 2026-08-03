@@ -84,10 +84,13 @@ class SinkingFund {
 
 /// Month cashflow snapshot used by Home + Analytics.
 ///
-/// Available = income − spend − card bills − given − debt − invest − goals.
+/// Available = (salary + received + other income) − spend − card bills
+/// − given − debt − invest − goals.
 class DashboardSummary {
   const DashboardSummary({
     required this.totalIncome,
+    required this.salaryIncome,
+    required this.lentReceivedThisMonth,
     required this.totalExpense,
     required this.cardBillsPaidThisMonth,
     required this.investmentOutflow,
@@ -105,6 +108,8 @@ class DashboardSummary {
 
   static const empty = DashboardSummary(
     totalIncome: 0,
+    salaryIncome: 0,
+    lentReceivedThisMonth: 0,
     totalExpense: 0,
     cardBillsPaidThisMonth: 0,
     investmentOutflow: 0,
@@ -120,20 +125,19 @@ class DashboardSummary {
     investments: [],
   );
 
+  /// All income including salary, lend recoveries, and other.
   final double totalIncome;
+  final double salaryIncome;
 
-  /// Everyday salary expenses (excludes lend-linked and card-bill linked txns).
+  /// Money received back from people who owe you (lent EMI / repay).
+  final double lentReceivedThisMonth;
+
   final double totalExpense;
-
-  /// Credit card bill payments from bank/salary this month.
   final double cardBillsPaidThisMonth;
-
   final double investmentOutflow;
   final double debtPaidThisMonth;
   final double debtDueThisMonth;
   final double sinkingOutflow;
-
-  /// Cash/card handovers to others this month.
   final double lentOutThisMonth;
 
   final List<Transaction> recentTransactions;
@@ -142,6 +146,10 @@ class DashboardSummary {
   final double totalBorrowedOwed;
   final List<SinkingFund> sinkingFunds;
   final List<Investment> investments;
+
+  double get otherIncome =>
+      (totalIncome - salaryIncome - lentReceivedThisMonth)
+          .clamp(0.0, double.infinity);
 
   double get totalOutflow =>
       totalExpense +
