@@ -117,7 +117,7 @@ final portfolioSummaryProvider = Provider<AsyncValue<PortfolioSummary>>((ref) {
   final investments = ref.watch(investmentsProvider);
   return investments.whenData((list) {
     final totalInvested =
-        list.fold(0.0, (sum, i) => sum + i.investedAmount);
+        list.fold(0.0, (sum, i) => sum + i.totalInvested);
     final totalValue = list.fold(0.0, (sum, i) => sum + i.currentValue);
     final byType = <InvestmentType, List<Investment>>{};
     for (final inv in list) {
@@ -691,6 +691,106 @@ class InvestmentController extends AsyncNotifier<void> {
     final result =
         await ref.read(investmentRepositoryProvider).update(updated);
     return result.isRight();
+  }
+
+  /// Records (or adjusts) this month's SIP installment.
+  /// Adds the payment into invested amount + current value, and cashflow.
+  Future<bool> recordSipPayment(
+    Investment investment, {
+    required double amount,
+    required DateTime paidOn,
+  }) async {
+    if (!investment.isSip || amount <= 0) return false;
+
+    final paidDate = DateTime(paidOn.year, paidOn.month, paidOn.day, 12);
+
+    final repo = ref.read(investmentRepositoryProvider);
+    final latestResult = await repo.getAll();
+    Investment latest = investment;
+    latestResult.fold((_) {}, (list) {
+      for (final item in list) {
+        if (item.uuid == investment.uuid) {
+          latest = item;
+          break;
+        }
+      }
+    });
+
+    // First, fold any older unsynced payments into invested/current.
+    latest = latest.syncedSipTotals();
+
+    final existing = latest.paymentInMonth(paidDate);
+    final previousAmount = existing?.amount ?? 0;
+    final alreadyInCurrent = existing?.addedToCurrent ?? false;
+    final alreadyInInvested = existing?.addedToInvested ?? false;
+
+    double currentDelta;
+    if (existing == null) {
+      currentDelta = amount;
+    } else if (!alreadyInCurrent) {
+      currentDelta = amount;
+    } else {
+      currentDelta = amount - previousAmount;
+    }
+
+    double investedDelta;
+    if (existing == null) {
+      investedDelta = amount;
+    } else if (!alreadyInInvested) {
+      investedDelta = amount;
+    } else {
+      investedDelta = amount - previousAmount;
+    }
+
+    final payments = latest.sipPayments
+        .where((p) => !latest.isSameMonth(p.date, paidDate))
+        .toList()
+      ..add(
+        SipPayment(
+          date: paidDate,
+          amount: amount,
+          addedToCurrent: true,
+          addedToInvested: true,
+        ),
+      );
+
+    final newCurrent = latest.currentValue + currentDelta;
+    final newInvested = latest.investedAmount + investedDelta;
+    final updated = latest.copyWith(
+      investedAmount: newInvested < 0 ? 0 : newInvested,
+      currentValue: newCurrent < 0 ? 0 : newCurrent,
+      sipPayments: payments,
+      lastUpdated: DateTime.now(),
+    );
+
+    final result = await repo.update(updated);
+    if (!result.isRight()) return false;
+
+    final txnId =
+        'sip_${latest.uuid}_${paidDate.year}_${paidDate.month.toString().padLeft(2, '0')}';
+    final txn = Transaction(
+      uuid: txnId,
+      title: 'SIP · ${latest.name}',
+      amount: amount,
+      type: TransactionType.expense,
+      categoryId: 'other_expense',
+      date: paidDate,
+      paymentMethod: PaymentMethod.bankTransfer,
+      investmentId: latest.uuid,
+    );
+    final txnRepo = ref.read(transactionRepositoryProvider);
+    final existingTxn = await txnRepo.getAll();
+    final hasTxn = existingTxn.fold(
+      (_) => false,
+      (list) => list.any((t) => t.uuid == txnId),
+    );
+    if (hasTxn) {
+      await txnRepo.update(txn);
+    } else {
+      await txnRepo.add(txn);
+    }
+
+    return true;
   }
 
   Future<bool> saveInvestment(Investment investment) async {

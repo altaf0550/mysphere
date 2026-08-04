@@ -38,7 +38,8 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
     try {
       await _migrateLocalIfNeeded();
       final snap = await _collection.get();
-      return Right(_fromDocs(snap.docs));
+      final list = await _fromDocsSynced(snap.docs);
+      return Right(list);
     } catch (e) {
       return Left(failureFrom(e));
     }
@@ -84,7 +85,9 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
       return;
     }
     await _migrateLocalIfNeeded();
-    yield* _collection.snapshots().map((snap) => _fromDocs(snap.docs));
+    await for (final snap in _collection.snapshots()) {
+      yield await _fromDocsSynced(snap.docs);
+    }
   }
 
   Future<void> _migrateLocalIfNeeded() async {
@@ -104,13 +107,22 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
     await batch.commit();
   }
 
-  List<Investment> _fromDocs(
+  Future<List<Investment>> _fromDocsSynced(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-  ) {
-    return docs
-        .map((doc) => _fromMap(doc.data()))
-        .toList()
-      ..sort((a, b) => b.lastUpdated.compareTo(a.lastUpdated));
+  ) async {
+    final list = <Investment>[];
+    for (final doc in docs) {
+      final raw = _fromMap(doc.data());
+      final synced = raw.syncedSipTotals();
+      if (synced.investedAmount != raw.investedAmount) {
+        try {
+          await _collection.doc(synced.uuid).set(_toMap(synced));
+        } catch (_) {}
+      }
+      list.add(synced);
+    }
+    list.sort((a, b) => b.lastUpdated.compareTo(a.lastUpdated));
+    return list;
   }
 
   Investment _fromMap(Map<String, dynamic> m) => Investment(
@@ -130,6 +142,7 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
         sipPayDay: parseSipPayDay(m),
         currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
         sipStatus: parseSipStatus(m['sipStatus'] as String?),
+        sipPayments: parseSipPayments(m['sipPayments']),
       );
 
   Map<String, dynamic> _toMap(Investment investment) => investmentToMap(
@@ -145,5 +158,6 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
         sipPayDay: investment.sipPayDay,
         currentSipAmount: investment.currentSipAmount,
         sipStatus: investment.sipStatus,
+        sipPayments: investment.sipPayments,
       );
 }

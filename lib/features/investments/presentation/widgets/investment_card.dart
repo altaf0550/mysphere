@@ -100,13 +100,19 @@ class InvestmentCard extends ConsumerWidget {
                 children: [
                   _Metric(
                     label: 'Invested',
-                    value: money.format(investment.investedAmount),
+                    value: money.format(investment.totalInvested),
                   ),
                   const SizedBox(width: 24),
                   if (investment.plan == InvestmentPlan.sip) ...[
                     _Metric(
-                      label: investment.isSipLive ? 'SIP Live' : 'SIP Stopped',
-                      value: money.format(investment.currentSipAmount ?? 0),
+                      label: investment.hasPaymentInMonth(DateTime.now())
+                          ? 'Paid this month'
+                          : (investment.isSipLive ? 'Monthly SIP' : 'SIP Stopped'),
+                      value: money.format(
+                        investment.hasPaymentInMonth(DateTime.now())
+                            ? investment.sipPaidInMonth(DateTime.now())
+                            : (investment.currentSipAmount ?? 0),
+                      ),
                     ),
                     const SizedBox(width: 24),
                   ],
@@ -134,7 +140,13 @@ class InvestmentCard extends ConsumerWidget {
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: onUpdateValue,
-                    child: const Text('Update Value'),
+                    child: Text(
+                      investment.plan == InvestmentPlan.sip
+                          ? (investment.hasPaymentInMonth(DateTime.now())
+                              ? 'Update SIP'
+                              : 'Record SIP')
+                          : 'Update',
+                    ),
                   ),
                 ),
               ],

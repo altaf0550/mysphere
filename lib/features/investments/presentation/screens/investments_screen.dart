@@ -232,7 +232,7 @@ class InvestmentsScreen extends ConsumerWidget {
                   controller: investedController,
                   variant: AppTextFieldVariant.amount,
                   labelText: plan == InvestmentPlan.sip
-                      ? 'Invested Till Now'
+                      ? 'Invested till now'
                       : 'Invested Amount',
                   prefixText: '$currencySymbol ',
                   icon: AppIcons.coins,
@@ -316,7 +316,7 @@ class InvestmentsScreen extends ConsumerWidget {
                   AppTextField(
                     controller: sipAmountController,
                     variant: AppTextFieldVariant.amount,
-                    labelText: 'Current SIP Amount (from now)',
+                    labelText: 'Monthly SIP',
                     prefixText: '$currencySymbol ',
                     icon: Icons.repeat,
                   ),
@@ -577,7 +577,12 @@ class InvestmentsScreen extends ConsumerWidget {
     WidgetRef ref,
     Investment investment,
   ) async {
-    final controller = TextEditingController(
+    if (investment.plan == InvestmentPlan.sip) {
+      await _showSipPaymentSheet(context, ref, investment);
+      return;
+    }
+
+    final valueController = TextEditingController(
       text: investment.currentValue.toStringAsFixed(0),
     );
     final currencySymbol = ref.read(currencySymbolProvider);
@@ -591,7 +596,7 @@ class InvestmentsScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             AppTextField(
-              controller: controller,
+              controller: valueController,
               autofocus: true,
               variant: AppTextFieldVariant.amount,
               labelText: 'Current Value',
@@ -602,7 +607,7 @@ class InvestmentsScreen extends ConsumerWidget {
             AnimatedButton(
               label: 'Update',
               onPressed: () async {
-                final value = double.tryParse(controller.text.trim());
+                final value = double.tryParse(valueController.text.trim());
                 if (value == null || value < 0) {
                   await AppDialogManager.error(
                     context,
@@ -630,6 +635,132 @@ class InvestmentsScreen extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _showSipPaymentSheet(
+    BuildContext context,
+    WidgetRef ref,
+    Investment investment,
+  ) async {
+    final now = DateTime.now();
+    final existing = investment.paymentInMonth(now);
+    final amountController = TextEditingController(
+      text: (existing?.amount ?? investment.currentSipAmount ?? 0)
+          .toStringAsFixed(0),
+    );
+    var paidOn = existing?.date ?? now;
+    final currencySymbol = ref.read(currencySymbolProvider);
+    final money = ref.read(currencyFormatterProvider);
+
+    await AppDialogManager.showBottomSheet(
+      context,
+      title: existing != null ? 'Update this month’s SIP' : 'This month’s SIP',
+      child: StatefulBuilder(
+        builder: (context, setState) {
+          final typed = double.tryParse(amountController.text.trim()) ?? 0;
+          final previous = existing?.amount ?? 0;
+          final projectedInvested =
+              investment.totalInvested - previous + (typed > 0 ? typed : 0);
+          final alreadyInCurrent = existing?.addedToCurrent ?? false;
+          final currentDelta = existing == null || !alreadyInCurrent
+              ? typed
+              : typed - previous;
+          final projectedCurrent = investment.currentValue + currentDelta;
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppTextField(
+                  controller: amountController,
+                  autofocus: true,
+                  variant: AppTextFieldVariant.amount,
+                  labelText: 'This month’s payment',
+                  prefixText: '$currencySymbol ',
+                  icon: Icons.repeat,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Paid on'),
+                  subtitle: Text(AppDateUtils.full(paidOn)),
+                  trailing: const Icon(AppIcons.calendar),
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: paidOn,
+                      firstDate: DateTime(now.year, now.month, 1),
+                      lastDate: DateTime(now.year, now.month + 1, 0),
+                    );
+                    if (picked != null) setState(() => paidOn = picked);
+                  },
+                ),
+                if (typed > 0) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Invested ${money.format(investment.totalInvested)} → ${money.format(projectedInvested)}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: context.textSecondary,
+                          ),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Current ${money.format(investment.currentValue)} → ${money.format(projectedCurrent < 0 ? 0 : projectedCurrent)}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: context.textSecondary,
+                          ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                AnimatedButton(
+                  label: existing != null ? 'Update payment' : 'Record payment',
+                  onPressed: () async {
+                    final amount =
+                        double.tryParse(amountController.text.trim());
+                    if (amount == null || amount <= 0) {
+                      await AppDialogManager.error(
+                        context,
+                        title: 'Enter this month’s SIP amount',
+                      );
+                      return;
+                    }
+                    final ok = await ref
+                        .read(investmentControllerProvider.notifier)
+                        .recordSipPayment(
+                          investment,
+                          amount: amount,
+                          paidOn: paidOn,
+                        );
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                    if (ok) {
+                      await AppDialogManager.success(
+                        context,
+                        title: existing != null
+                            ? 'SIP payment updated'
+                            : 'SIP payment recorded',
+                      );
+                    } else {
+                      await AppDialogManager.error(
+                        context,
+                        title: 'Could not save SIP payment',
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

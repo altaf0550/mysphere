@@ -153,6 +153,12 @@ class DashboardRepositoryImpl implements DashboardRepository {
         continue;
       }
 
+      // Portfolio SIP / investment cash-outs are tallied in investmentOutflow.
+      final investmentId = t.investmentId;
+      if (investmentId != null && investmentId.isNotEmpty) {
+        continue;
+      }
+
       expense += t.amount;
       salaryExpenseTxnIds.add(t.uuid);
       breakdown[t.categoryId] = (breakdown[t.categoryId] ?? 0) + t.amount;
@@ -253,8 +259,12 @@ class DashboardRepositoryImpl implements DashboardRepository {
       } catch (_) {}
     }
 
-    final investmentOutflow =
-        _investmentOutflowForMonth(investments, start, end);
+    final investmentOutflow = _investmentOutflowForMonth(
+      investments,
+      monthTxns.toList(),
+      start,
+      end,
+    );
     final sinkingOutflow = funds.fold<double>(
       0,
       (sum, fund) => sum + fund.contributedInMonth(start),
@@ -356,14 +366,19 @@ class DashboardRepositoryImpl implements DashboardRepository {
 
   double _investmentOutflowForMonth(
     List<Investment> investments,
+    List<Transaction> monthTxns,
     DateTime start,
     DateTime end,
   ) {
     double total = 0;
+    final sipCovered = <String>{};
+
     for (final inv in investments) {
       if (inv.plan == InvestmentPlan.sip) {
-        if (inv.isSipActiveInMonth(start)) {
-          total += inv.currentSipAmount ?? 0;
+        final paid = inv.sipPaidBetween(start, end);
+        if (paid > 0.009) {
+          total += paid;
+          sipCovered.add(inv.uuid);
         }
       } else {
         final investedOn = inv.investedDate ?? inv.lastUpdated;
@@ -372,6 +387,15 @@ class DashboardRepositoryImpl implements DashboardRepository {
         }
       }
     }
+
+    for (final t in monthTxns) {
+      if (t.type != TransactionType.expense) continue;
+      final id = t.investmentId;
+      if (id == null || id.isEmpty) continue;
+      if (sipCovered.contains(id)) continue;
+      total += t.amount;
+    }
+
     return total;
   }
 
@@ -391,6 +415,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
         ),
         creditCardId: m['creditCardId'] as String?,
         lendRecordId: m['lendRecordId'] as String?,
+        investmentId: m['investmentId'] as String?,
       );
 
   LendRecord _lendFromMap(Map<String, dynamic> m) {
@@ -465,6 +490,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
         sipPayDay: parseSipPayDay(m),
         currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
         sipStatus: parseSipStatus(m['sipStatus'] as String?),
+        sipPayments: parseSipPayments(m['sipPayments']),
       );
 
   Future<void> _migrateLocalIfNeeded() async {

@@ -170,5 +170,5 @@ class DashboardSummary {
       investments.fold(0.0, (sum, i) => sum + i.currentValue);
 
   double get totalPortfolioInvested =>
-      investments.fold(0.0, (sum, i) => sum + i.investedAmount);
+      investments.fold(0.0, (sum, i) => sum + i.totalInvested);
 }

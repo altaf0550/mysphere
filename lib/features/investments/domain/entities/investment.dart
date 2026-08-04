@@ -1,5 +1,37 @@
 import 'package:mysphere/core/constants/app_constants.dart';
 
+class SipPayment {
+  const SipPayment({
+    required this.date,
+    required this.amount,
+    this.addedToCurrent = true,
+    this.addedToInvested = true,
+  });
+
+  final DateTime date;
+  final double amount;
+
+  /// Whether this installment was already added into [Investment.currentValue].
+  final bool addedToCurrent;
+
+  /// Whether this installment was already added into [Investment.investedAmount].
+  final bool addedToInvested;
+
+  SipPayment copyWith({
+    DateTime? date,
+    double? amount,
+    bool? addedToCurrent,
+    bool? addedToInvested,
+  }) {
+    return SipPayment(
+      date: date ?? this.date,
+      amount: amount ?? this.amount,
+      addedToCurrent: addedToCurrent ?? this.addedToCurrent,
+      addedToInvested: addedToInvested ?? this.addedToInvested,
+    );
+  }
+}
+
 class Investment {
   const Investment({
     required this.uuid,
@@ -14,6 +46,7 @@ class Investment {
     this.sipPayDay,
     this.currentSipAmount,
     this.sipStatus = SipStatus.live,
+    this.sipPayments = const [],
     this.id,
   });
 
@@ -22,6 +55,8 @@ class Investment {
   final String name;
   final InvestmentType type;
   final InvestmentPlan plan;
+
+  /// Running total invested (includes recorded SIP payments).
   final double investedAmount;
   final double currentValue;
   final DateTime lastUpdated;
@@ -30,23 +65,79 @@ class Investment {
 
   /// Day of month (1–28) when the live SIP is paid each month.
   final int? sipPayDay;
+
+  /// Scheduled monthly SIP amount (setup). Actual payments live in [sipPayments].
   final double? currentSipAmount;
   final SipStatus sipStatus;
+  final List<SipPayment> sipPayments;
 
-  double get gainLoss => currentValue - investedAmount;
+  /// Same as [investedAmount] — kept for call sites.
+  double get totalInvested => investedAmount;
+
+  double get totalSipPaid =>
+      sipPayments.fold<double>(0, (sum, p) => sum + p.amount);
+
+  double get gainLoss => currentValue - totalInvested;
   double get gainLossPercent =>
-      investedAmount > 0 ? (gainLoss / investedAmount) * 100 : 0;
+      totalInvested > 0 ? (gainLoss / totalInvested) * 100 : 0;
   bool get isProfit => gainLoss >= 0;
   bool get isSip => plan == InvestmentPlan.sip;
   bool get isSipLive => isSip && sipStatus == SipStatus.live;
 
-  /// Whether SIP amount should count as outflow in [month] (year-month).
-  bool isSipActiveInMonth(DateTime month) {
-    if (!isSip || !isSipLive || (currentSipAmount ?? 0) <= 0) return false;
-    final monthStart = DateTime(month.year, month.month);
-    final start = sipStartDate ?? investedDate ?? lastUpdated;
-    final startMonth = DateTime(start.year, start.month);
-    return !monthStart.isBefore(startMonth);
+  bool isSameMonth(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month;
+
+  SipPayment? paymentInMonth(DateTime month) {
+    for (final p in sipPayments) {
+      if (isSameMonth(p.date, month)) return p;
+    }
+    return null;
+  }
+
+  bool hasPaymentInMonth(DateTime month) => paymentInMonth(month) != null;
+
+  double sipPaidInMonth(DateTime month) {
+    final start = DateTime(month.year, month.month);
+    final end = DateTime(month.year, month.month + 1);
+    return sipPaidBetween(start, end);
+  }
+
+  /// Sum of SIP installments with dates in [start, end).
+  double sipPaidBetween(DateTime start, DateTime end) {
+    double total = 0;
+    for (final p in sipPayments) {
+      final d = DateTime(p.date.year, p.date.month, p.date.day);
+      if (!d.isBefore(start) && d.isBefore(end)) {
+        total += p.amount;
+      }
+    }
+    return total;
+  }
+
+  /// Folds legacy SIP payments into invested when sync flags are missing.
+  Investment syncedSipTotals() {
+    if (!isSip || sipPayments.isEmpty) return this;
+
+    double investedAdd = 0;
+    var changed = false;
+    final payments = <SipPayment>[];
+
+    for (final p in sipPayments) {
+      if (!p.addedToInvested) {
+        investedAdd += p.amount;
+        payments.add(p.copyWith(addedToInvested: true));
+        changed = true;
+      } else {
+        payments.add(p);
+      }
+    }
+
+    if (!changed) return this;
+    return copyWith(
+      investedAmount: investedAmount + investedAdd,
+      sipPayments: payments,
+      lastUpdated: DateTime.now(),
+    );
   }
 
   Investment copyWith({
@@ -61,6 +152,7 @@ class Investment {
     int? sipPayDay,
     double? currentSipAmount,
     SipStatus? sipStatus,
+    List<SipPayment>? sipPayments,
     bool clearInvestedDate = false,
     bool clearSipStartDate = false,
     bool clearSipPayDay = false,
@@ -75,13 +167,16 @@ class Investment {
       investedAmount: investedAmount ?? this.investedAmount,
       currentValue: currentValue ?? this.currentValue,
       lastUpdated: lastUpdated ?? this.lastUpdated,
-      investedDate: clearInvestedDate ? null : (investedDate ?? this.investedDate),
-      sipStartDate: clearSipStartDate ? null : (sipStartDate ?? this.sipStartDate),
+      investedDate:
+          clearInvestedDate ? null : (investedDate ?? this.investedDate),
+      sipStartDate:
+          clearSipStartDate ? null : (sipStartDate ?? this.sipStartDate),
       sipPayDay: clearSipPayDay ? null : (sipPayDay ?? this.sipPayDay),
       currentSipAmount: clearCurrentSipAmount
           ? null
           : (currentSipAmount ?? this.currentSipAmount),
       sipStatus: sipStatus ?? this.sipStatus,
+      sipPayments: sipPayments ?? this.sipPayments,
     );
   }
 }

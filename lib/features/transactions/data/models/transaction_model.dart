@@ -11,6 +11,7 @@ Map<String, dynamic> transactionToMap({
   PaymentMethod paymentMethod = PaymentMethod.cash,
   String? creditCardId,
   String? lendRecordId,
+  String? investmentId,
 }) {
   return {
     'uuid': uuid,
@@ -23,6 +24,7 @@ Map<String, dynamic> transactionToMap({
     'paymentMethod': paymentMethod.name,
     if (creditCardId != null) 'creditCardId': creditCardId,
     if (lendRecordId != null) 'lendRecordId': lendRecordId,
+    if (investmentId != null) 'investmentId': investmentId,
   };
 }
 

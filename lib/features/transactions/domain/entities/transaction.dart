@@ -12,6 +12,7 @@ class Transaction {
     this.paymentMethod = PaymentMethod.cash,
     this.creditCardId,
     this.lendRecordId,
+    this.investmentId,
     this.id,
   });
 
@@ -31,6 +32,9 @@ class Transaction {
   /// Optional link back to an EMI / lend repayment.
   final String? lendRecordId;
 
+  /// Optional link to a portfolio SIP / investment cash outflow.
+  final String? investmentId;
+
   bool get isIncome => type == TransactionType.income;
 
   /// Card charges raise outstanding; salary envelopes only for cash/UPI/bank.
@@ -49,9 +53,11 @@ class Transaction {
     PaymentMethod? paymentMethod,
     String? creditCardId,
     String? lendRecordId,
+    String? investmentId,
     bool clearNote = false,
     bool clearCreditCardId = false,
     bool clearLendRecordId = false,
+    bool clearInvestmentId = false,
   }) {
     return Transaction(
       id: id,
@@ -67,6 +73,8 @@ class Transaction {
           clearCreditCardId ? null : (creditCardId ?? this.creditCardId),
       lendRecordId:
           clearLendRecordId ? null : (lendRecordId ?? this.lendRecordId),
+      investmentId:
+          clearInvestmentId ? null : (investmentId ?? this.investmentId),
     );
   }
 }
