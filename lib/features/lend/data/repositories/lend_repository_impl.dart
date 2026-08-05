@@ -141,6 +141,7 @@ class LendRepositoryImpl implements LendRepository {
       date: DateTime.parse(m['date'] as String),
       note: m['note'] as String?,
       creditCardId: m['creditCardId'] as String?,
+      linkedBorrowedRecordId: m['linkedBorrowedRecordId'] as String?,
     );
     return _migrateRecordIfNeeded(record);
   }
@@ -205,5 +206,6 @@ class LendRepositoryImpl implements LendRepository {
         financeInstallments: record.financeInstallments,
         note: record.note,
         creditCardId: record.creditCardId,
+        linkedBorrowedRecordId: record.linkedBorrowedRecordId,
       );
 }

@@ -199,6 +199,7 @@ Future<bool> showLendRecordSheet(
     var direction = record?.direction ?? LendDirection.lent;
     var kind = record?.kind ?? LendRecordKind.cash;
     String? creditCardId = record?.creditCardId;
+    String? linkedBorrowedRecordId = record?.linkedBorrowedRecordId;
     EmiSetupResult? emiSetup;
     final emiSetupKey = GlobalKey<EmiSetupSectionState>();
     FinanceSetupResult? financeSetup;
@@ -359,6 +360,59 @@ Future<bool> showLendRecordSheet(
                     onResultChanged: (result) => emiSetup = result,
                   ),
                 ],
+                if (direction == LendDirection.lent &&
+                    kind == LendRecordKind.emi) ...[
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Pass-through vendor (optional)',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: context.textSecondary,
+                          ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final all = ref.watch(lendRecordsProvider).valueOrNull ??
+                          const <LendRecord>[];
+                      final vendors = all
+                          .where(
+                            (r) =>
+                                !r.isLent &&
+                                r.hasEmiSchedule &&
+                                r.uuid != record?.uuid,
+                          )
+                          .toList();
+                      return DropdownButtonFormField<String?>(
+                        initialValue: linkedBorrowedRecordId,
+                        decoration: InputDecoration(
+                          labelText: 'Pays to vendor EMI',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('None'),
+                          ),
+                          for (final v in vendors)
+                            DropdownMenuItem<String?>(
+                              value: v.uuid,
+                              child: Text(
+                                '${v.personName}${v.itemName != null ? ' · ${v.itemName}' : ''}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => linkedBorrowedRecordId = v),
+                      );
+                    },
+                  ),
+                ],
                 if (kind == LendRecordKind.finance) ...[
                   const SizedBox(height: 16),
                   FinanceSetupSection(
@@ -473,6 +527,10 @@ Future<bool> showLendRecordSheet(
                             totalInstallments: setup.installments,
                             creditCardId: creditCardId,
                             clearCreditCardId: creditCardId == null,
+                            linkedBorrowedRecordId: linkedBorrowedRecordId,
+                            clearLinkedBorrowedRecordId:
+                                linkedBorrowedRecordId == null ||
+                                    direction != LendDirection.lent,
                             clearItemName:
                                 itemController.text.trim().isEmpty,
                             clearMonthlyEmi: false,
@@ -500,6 +558,7 @@ Future<bool> showLendRecordSheet(
                           financeTenureMonths: null,
                           financeRepaymentStyle: null,
                           creditCardId: creditCardId,
+                          linkedBorrowedRecordId: linkedBorrowedRecordId,
                         );
                       }
                     } else if (kind == LendRecordKind.finance) {

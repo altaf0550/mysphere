@@ -9,6 +9,7 @@ class EmiInstallment {
     this.paidAmount = 0,
     this.paidDate,
     this.note,
+    this.isPassThrough = false,
   });
 
   final int number;
@@ -18,6 +19,9 @@ class EmiInstallment {
   final DateTime dueDate;
   final DateTime? paidDate;
   final String? note;
+
+  /// Money moved through you to a vendor — does not change Available.
+  final bool isPassThrough;
 
   double get needToPay => baseEmi + addonAmount;
 
@@ -36,6 +40,9 @@ class EmiInstallment {
 
   double get balance => (needToPay - paidAmount).clamp(0, double.infinity);
 
+  /// Amount that should hit salary / Available cashflow.
+  double get cashflowAmount => isPassThrough ? 0 : paidAmount;
+
   EmiInstallment copyWith({
     double? baseEmi,
     double? addonAmount,
@@ -43,6 +50,7 @@ class EmiInstallment {
     DateTime? dueDate,
     DateTime? paidDate,
     String? note,
+    bool? isPassThrough,
     bool clearPaidDate = false,
     bool clearNote = false,
   }) {
@@ -54,6 +62,7 @@ class EmiInstallment {
       dueDate: dueDate ?? this.dueDate,
       paidDate: clearPaidDate ? null : (paidDate ?? this.paidDate),
       note: clearNote ? null : (note ?? this.note),
+      isPassThrough: isPassThrough ?? this.isPassThrough,
     );
   }
 
@@ -65,6 +74,7 @@ class EmiInstallment {
         'dueDate': dueDate.toIso8601String(),
         'paidDate': paidDate?.toIso8601String(),
         'note': note,
+        'isPassThrough': isPassThrough,
       };
 
   factory EmiInstallment.fromMap(Map<String, dynamic> map) {
@@ -78,6 +88,7 @@ class EmiInstallment {
           ? DateTime.parse(map['paidDate'] as String)
           : null,
       note: map['note'] as String?,
+      isPassThrough: map['isPassThrough'] as bool? ?? false,
     );
   }
 }
@@ -154,6 +165,7 @@ List<EmiInstallment> rebuildEmiSchedulePreservingPayments({
       paidAmount: old?.paidAmount ?? 0,
       paidDate: old?.paidDate,
       note: old?.note,
+      isPassThrough: old?.isPassThrough ?? false,
     );
   });
 }

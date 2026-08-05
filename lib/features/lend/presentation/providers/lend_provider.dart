@@ -170,6 +170,7 @@ class LendController extends AsyncNotifier<void> {
     int? financeTenureMonths,
     FinanceRepaymentStyle? financeRepaymentStyle,
     String? creditCardId,
+    String? linkedBorrowedRecordId,
   }) async {
     if (totalAmount <= 0 || personName.trim().isEmpty) return false;
 
@@ -227,6 +228,10 @@ class LendController extends AsyncNotifier<void> {
       note: note,
       creditCardId:
           direction == LendDirection.borrowed ? creditCardId : null,
+      linkedBorrowedRecordId:
+          direction == LendDirection.lent && kind == LendRecordKind.emi
+              ? linkedBorrowedRecordId
+              : null,
     );
     record = LendRecord.withSyncedEmiTotals(record);
     record = LendRecord.withSyncedFinanceTotals(record);
@@ -347,6 +352,8 @@ class LendController extends AsyncNotifier<void> {
     String? note,
     PaymentMethod paymentMethod = PaymentMethod.cash,
     bool logAgainstSalary = true,
+    bool isPassThrough = false,
+    bool settleLinkedBorrowed = true,
   }) async {
     if (!record.hasEmiSchedule || paidAmount < 0) return false;
 
@@ -357,6 +364,7 @@ class LendController extends AsyncNotifier<void> {
             .followedBy(const [0.0])
             .first;
     final delta = paidAmount - previousPaid;
+    final passThrough = isPassThrough || !logAgainstSalary;
 
     final updatedInstallments = record.installments.map((emi) {
       if (emi.number != installmentNumber) return emi;
@@ -366,6 +374,7 @@ class LendController extends AsyncNotifier<void> {
         paidDate: paidDate ?? DateTime.now(),
         note: note?.trim(),
         clearNote: note == null || note.trim().isEmpty,
+        isPassThrough: passThrough,
       );
     }).toList();
 
@@ -374,7 +383,7 @@ class LendController extends AsyncNotifier<void> {
     final result = await ref.read(lendRepositoryProvider).update(updated);
     if (result.isLeft()) return false;
 
-    if (delta > 0 && logAgainstSalary) {
+    if (delta > 0 && logAgainstSalary && !passThrough) {
       final label = record.itemName ?? record.personName;
       await _logCashMovement(
         record: record,
@@ -387,7 +396,88 @@ class LendController extends AsyncNotifier<void> {
         note: note,
       );
     }
+
+    if (passThrough) {
+      await _clearCashflowForEmi(record, installmentNumber);
+    }
+
+    // Balu → you → vendor: settle linked borrowed EMI without cashflow.
+    if (passThrough &&
+        settleLinkedBorrowed &&
+        record.isLent &&
+        delta > 0 &&
+        record.linkedBorrowedRecordId != null) {
+      await _settleLinkedBorrowedEmi(
+        linkedId: record.linkedBorrowedRecordId!,
+        installmentNumber: installmentNumber,
+        amount: delta,
+        paidDate: paidDate ?? DateTime.now(),
+        note: note,
+      );
+    }
+
     return true;
+  }
+
+  Future<void> _clearCashflowForEmi(
+    LendRecord record,
+    int installmentNumber,
+  ) async {
+    final marker = 'EMI #$installmentNumber';
+    final txnsResult = await ref.read(transactionRepositoryProvider).getAll();
+    final list = txnsResult.fold<List<Transaction>>(
+      (_) => const [],
+      (txns) => txns,
+    );
+    for (final t in list) {
+      if (t.lendRecordId != record.uuid) continue;
+      if (!t.title.contains(marker)) continue;
+      await ref.read(transactionRepositoryProvider).delete(t.uuid);
+    }
+  }
+
+  Future<void> _settleLinkedBorrowedEmi({
+    required String linkedId,
+    required int installmentNumber,
+    required double amount,
+    required DateTime paidDate,
+    String? note,
+  }) async {
+    final all = await ref.read(lendRepositoryProvider).getAll();
+    LendRecord? borrowed;
+    all.fold((_) {}, (list) {
+      for (final r in list) {
+        if (r.uuid == linkedId && !r.isLent && r.hasEmiSchedule) {
+          borrowed = r;
+          break;
+        }
+      }
+    });
+    final vendor = borrowed;
+    if (vendor == null) return;
+
+    EmiInstallment? target;
+    for (final emi in vendor.installments) {
+      if (emi.number == installmentNumber) {
+        target = emi;
+        break;
+      }
+    }
+    target ??= vendor.nextDueInstallment;
+    if (target == null) return;
+
+    final pay = (target.paidAmount + amount).clamp(0.0, target.needToPay);
+    await recordEmiPayment(
+      vendor,
+      target.number,
+      addonAmount: target.addonAmount,
+      paidAmount: pay,
+      paidDate: paidDate,
+      note: note,
+      logAgainstSalary: false,
+      isPassThrough: true,
+      settleLinkedBorrowed: false,
+    );
   }
 
   Future<bool> updateEmiAddon(

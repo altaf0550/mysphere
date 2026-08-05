@@ -167,6 +167,8 @@ class _EmiScheduleBody extends ConsumerWidget {
         TextEditingController(text: _formatAmount(emi.paidAmount));
     var paidDate = emi.paidDate ?? DateTime.now();
     final noteController = TextEditingController(text: emi.note ?? '');
+    var passThrough = emi.isPassThrough ||
+        (record.isLent && record.linkedBorrowedRecordId != null);
 
     double needToPay() {
       final addon = double.tryParse(addonController.text.trim()) ?? 0;
@@ -349,6 +351,24 @@ class _EmiScheduleBody extends ConsumerWidget {
                   icon: Icons.edit_note_outlined,
                   maxLines: 2,
                 ),
+                if (record.isLent) ...[
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Pass-through'),
+                    subtitle: Text(
+                      record.linkedBorrowedRecordId != null
+                          ? 'Goes to linked vendor · won’t change Available'
+                          : 'Not my money · won’t change Available',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: context.textSecondary,
+                          ),
+                    ),
+                    value: passThrough,
+                    activeThumbColor: context.emiColor,
+                    onChanged: (v) => setState(() => passThrough = v),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 AnimatedButton(
                   label: payMode == _EmiPayMode.full
@@ -378,6 +398,8 @@ class _EmiScheduleBody extends ConsumerWidget {
                           paidAmount: paid,
                           paidDate: paidDate,
                           note: noteController.text.trim(),
+                          logAgainstSalary: !passThrough,
+                          isPassThrough: passThrough,
                         );
                     if (!context.mounted) return;
                     Navigator.pop(context);
@@ -816,6 +838,18 @@ class _InstallmentRow extends StatelessWidget {
                           .textTheme
                           .labelSmall
                           ?.copyWith(color: context.textSecondary),
+                    ),
+                  ],
+                  if (emi.isPassThrough && emi.paidAmount > 0) ...[
+                    Text(
+                      ' · Pass-through',
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelSmall
+                          ?.copyWith(
+                            color: context.emiColor,
+                            fontWeight: FontWeight.w700,
+                          ),
                     ),
                   ],
                 ],

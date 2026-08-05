@@ -302,8 +302,8 @@ class DashboardRepositoryImpl implements DashboardRepository {
       for (final emi in record.installments) {
         if (emi.paidDate != null &&
             _inMonth(emi.paidDate!, start, end) &&
-            emi.paidAmount > 0) {
-          received += emi.paidAmount;
+            emi.cashflowAmount > 0) {
+          received += emi.cashflowAmount;
         }
       }
       return received;
@@ -334,7 +334,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
     if (record.hasEmiSchedule) {
       for (final emi in record.installments) {
         if (emi.paidDate != null && _inMonth(emi.paidDate!, start, end)) {
-          paid += emi.paidAmount;
+          paid += emi.cashflowAmount;
         } else if (_inMonth(emi.dueDate, start, end) && !emi.isPaid) {
           due += emi.balance;
         }
@@ -441,6 +441,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
       date: DateTime.parse(m['date'] as String),
       note: m['note'] as String?,
       creditCardId: m['creditCardId'] as String?,
+      linkedBorrowedRecordId: m['linkedBorrowedRecordId'] as String?,
     );
   }
 

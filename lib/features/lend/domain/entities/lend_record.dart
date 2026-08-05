@@ -24,6 +24,7 @@ class LendRecord {
     this.financeInstallments = const [],
     this.note,
     this.creditCardId,
+    this.linkedBorrowedRecordId,
     this.id,
   });
 
@@ -50,6 +51,9 @@ class LendRecord {
 
   /// When EMI / card purchase was charged on a tracked credit card.
   final String? creditCardId;
+
+  /// For lent EMI: borrowed vendor EMI that pass-through payments settle.
+  final String? linkedBorrowedRecordId;
 
   DateTime get startDate => date;
 
@@ -108,12 +112,14 @@ class LendRecord {
     DateTime? date,
     String? note,
     String? creditCardId,
+    String? linkedBorrowedRecordId,
     bool clearItemName = false,
     bool clearNote = false,
     bool clearMonthlyEmi = false,
     bool clearTotalInstallments = false,
     bool clearFinance = false,
     bool clearCreditCardId = false,
+    bool clearLinkedBorrowedRecordId = false,
   }) {
     return LendRecord(
       id: id,
@@ -147,6 +153,9 @@ class LendRecord {
       note: clearNote ? null : (note ?? this.note),
       creditCardId:
           clearCreditCardId ? null : (creditCardId ?? this.creditCardId),
+      linkedBorrowedRecordId: clearLinkedBorrowedRecordId
+          ? null
+          : (linkedBorrowedRecordId ?? this.linkedBorrowedRecordId),
     );
   }
 

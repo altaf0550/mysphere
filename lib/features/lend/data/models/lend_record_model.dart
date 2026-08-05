@@ -23,6 +23,7 @@ Map<String, dynamic> lendRecordToMap({
   List<FinanceInstallment> financeInstallments = const [],
   String? note,
   String? creditCardId,
+  String? linkedBorrowedRecordId,
 }) {
   return {
     'uuid': uuid,
@@ -45,6 +46,8 @@ Map<String, dynamic> lendRecordToMap({
     'date': date.toIso8601String(),
     if (note != null) 'note': note,
     if (creditCardId != null) 'creditCardId': creditCardId,
+    if (linkedBorrowedRecordId != null)
+      'linkedBorrowedRecordId': linkedBorrowedRecordId,
   };
 }
 
