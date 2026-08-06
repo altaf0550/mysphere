@@ -62,7 +62,7 @@ class _FinanceScheduleBody extends ConsumerWidget {
         title: Text(record.itemName ?? 'Finance Schedule'),
         leading: IconButton(
           onPressed: () => context.pop(),
-          icon: const Icon(AppIcons.close),
+          icon: const Icon(AppIcons.back),
         ),
         actions: [
           IconButton(

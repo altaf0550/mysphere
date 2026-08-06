@@ -49,7 +49,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         title: const Text('Salary Budgets'),
         leading: IconButton(
           onPressed: () => context.pop(),
-          icon: const Icon(AppIcons.close),
+          icon: const Icon(AppIcons.back),
         ),
         actions: [
           if (view.valueOrNull?.hasAllocation == true)

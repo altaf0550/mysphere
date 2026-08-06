@@ -62,7 +62,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         title: const Text('Edit Profile'),
         leading: IconButton(
           onPressed: () => context.pop(),
-          icon: const Icon(AppIcons.close),
+          icon: const Icon(AppIcons.back),
         ),
       ),
       body: SingleChildScrollView(

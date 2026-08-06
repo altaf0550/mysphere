@@ -30,7 +30,7 @@ class InvestmentsScreen extends ConsumerWidget {
         title: const Text('Portfolio'),
         leading: IconButton(
           onPressed: () => context.pop(),
-          icon: const Icon(AppIcons.close),
+          icon: const Icon(AppIcons.back),
         ),
       ),
       body: portfolio.when(

@@ -34,7 +34,7 @@ class LendBorrowScreen extends ConsumerWidget {
         title: const Text('Split & Lend'),
         leading: IconButton(
           onPressed: () => context.pop(),
-          icon: const Icon(AppIcons.close),
+          icon: const Icon(AppIcons.back),
         ),
       ),
       body: Column(

@@ -6,6 +6,7 @@ abstract final class AppIcons {
   static const analytics = Icons.bar_chart_outlined;
   static const settings = Icons.settings_outlined;
   static const add = Icons.add;
+  static const back = Icons.arrow_back_rounded;
   static const close = Icons.close;
   static const bell = Icons.notifications_outlined;
   static const chevronDown = Icons.keyboard_arrow_down;

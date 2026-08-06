@@ -29,7 +29,7 @@ class CreditCardsScreen extends ConsumerWidget {
         title: const Text('Credit Cards'),
         leading: IconButton(
           onPressed: () => context.pop(),
-          icon: const Icon(AppIcons.close),
+          icon: const Icon(AppIcons.back),
         ),
       ),
       body: overview.when(

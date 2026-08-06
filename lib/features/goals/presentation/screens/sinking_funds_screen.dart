@@ -25,7 +25,7 @@ class SinkingFundsScreen extends ConsumerWidget {
         title: const Text('Sinking Funds'),
         leading: IconButton(
           onPressed: () => context.pop(),
-          icon: const Icon(AppIcons.close),
+          icon: const Icon(AppIcons.back),
         ),
       ),
       body: funds.when(

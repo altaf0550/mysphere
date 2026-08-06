@@ -25,7 +25,7 @@ class SettingsScreen extends ConsumerWidget {
               title: const Text('Settings'),
               leading: IconButton(
                 onPressed: () => context.pop(),
-                icon: const Icon(AppIcons.close),
+                icon: const Icon(AppIcons.back),
               ),
             )
           : null,
@@ -82,6 +82,20 @@ class SettingsScreen extends ConsumerWidget {
                       onTap: () => _showFontPicker(context, ref, fontFamily),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              _SectionTitle(title: 'Help'),
+              CustomCard(
+                radius: 24,
+                padding: const EdgeInsets.all(10),
+                child: _SettingsTile(
+                  icon: AppIcons.helpCircle,
+                  accent: context.warningColor,
+                  title: 'FAQs',
+                  subtitle: 'Clear answers about cashflow, EMI, cards, SIPs, and goals.',
+                  value: 'Open',
+                  onTap: () => context.push('/faq'),
                 ),
               ),
             ],

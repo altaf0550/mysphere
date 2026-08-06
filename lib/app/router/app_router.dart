@@ -19,6 +19,7 @@ import 'package:mysphere/features/goals/presentation/screens/sinking_funds_scree
 import 'package:mysphere/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:mysphere/features/profile/presentation/screens/profile_screen.dart';
 import 'package:mysphere/features/settings/presentation/screens/settings_screen.dart';
+import 'package:mysphere/features/settings/presentation/screens/faq_screen.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/screens/add_transaction_screen.dart';
 import 'package:mysphere/features/transactions/presentation/screens/transactions_screen.dart';
@@ -137,6 +138,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) => CustomTransitionPage(
           child: const SettingsScreen(),
+          transitionsBuilder: (context, animation, secondary, child) {
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(1, 0),
+                end: Offset.zero,
+              ).animate(CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              )),
+              child: child,
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: '/faq',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CustomTransitionPage(
+          child: const FaqScreen(),
           transitionsBuilder: (context, animation, secondary, child) {
             return SlideTransition(
               position: Tween<Offset>(

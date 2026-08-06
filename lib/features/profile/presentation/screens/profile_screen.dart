@@ -27,6 +27,24 @@ class ProfileScreen extends ConsumerWidget {
     final portfolio = ref.watch(portfolioSummaryProvider);
     final money = ref.watch(currencyFormatterProvider);
 
+    final lendSubtitle = lends.maybeWhen(
+      data: (records) => records.isEmpty
+          ? 'Track who owes you and what you owe'
+          : '${records.length} active records',
+      orElse: () => 'Track who owes you and what you owe',
+    );
+    final fundsSubtitle = funds.maybeWhen(
+      data: (items) =>
+          items.isEmpty ? 'Plan future savings goals' : '${items.length} active funds',
+      orElse: () => 'Plan future savings goals',
+    );
+    final portfolioSubtitle = portfolio.maybeWhen(
+      data: (data) => data.investments.isEmpty
+          ? 'Mutual funds, stocks, SIPs, chit funds'
+          : money.format(data.totalValue),
+      orElse: () => 'Mutual funds, stocks, SIPs, chit funds',
+    );
+
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -34,193 +52,204 @@ class ProfileScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Profile',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Account, preferences, and finance tools.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.textSecondary,
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Profile',
+                          style: Theme.of(context).textTheme.headlineMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Account, tools, settings, and help in one place.',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: context.textSecondary,
+                              ),
+                        ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(width: 12),
+                  _TopShortcut(
+                    icon: AppIcons.settings,
+                    label: 'Settings',
+                    accent: context.portfolioColor,
+                    onTap: () => context.push('/settings'),
+                  ),
+                ],
               ),
               const SizedBox(height: 24),
               CustomCard(
-                radius: 24,
+                radius: 28,
                 showAccent: true,
                 onTap: () => context.push('/profile/edit'),
-                child: Row(
+                child: Column(
                   children: [
-                    ProfileAvatar(profile: profile, size: 72),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            profile.isSetup
-                                ? profile.displayName
-                                : (user?.displayName ?? 'Set up profile'),
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            user?.email ?? profile.subtitle,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: context.textSecondary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Edit profile',
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelMedium
-                                ?.copyWith(
-                                  color: context.portfolioColor,
-                                  fontWeight: FontWeight.w600,
+                    Row(
+                      children: [
+                        ProfileAvatar(profile: profile, size: 76),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                profile.isSetup
+                                    ? profile.displayName
+                                    : (user?.displayName ?? 'Set up your profile'),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                user?.email ?? profile.subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(color: context.textSecondary),
+                              ),
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
                                 ),
+                                decoration: BoxDecoration(
+                                  color: context.surfaceColor.withValues(alpha: 0.9),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  profile.isSetup
+                                      ? 'Tap to edit profile'
+                                      : 'Complete profile setup',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        Icon(
+                          AppIcons.chevronRight,
+                          color: context.textSecondary,
+                        ),
+                      ],
                     ),
-                    Icon(AppIcons.chevronRight, color: context.textSecondary),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _ProfileStat(
+                            label: 'Portfolio',
+                            value: portfolio.maybeWhen(
+                              data: (data) => money.format(data.totalValue, compact: true),
+                              orElse: () => '—',
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: _ProfileStat(
+                            label: 'Lend / Borrow',
+                            value: lends.maybeWhen(
+                              data: (records) => '${records.length}',
+                              orElse: () => '—',
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: _ProfileStat(
+                            label: 'Goals',
+                            value: funds.maybeWhen(
+                              data: (items) => '${items.length}',
+                              orElse: () => '—',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ).animate().fadeIn(duration: 280.ms),
               const SizedBox(height: 24),
-              _SectionTitle(title: 'Preferences'),
-              CustomCard(
-                radius: 24,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: AppIconBadge(
-                    icon: AppIcons.settings,
-                    accentColor: context.portfolioColor,
-                    isActive: true,
-                  ),
-                  title: const Text('Settings'),
-                  subtitle: const Text('Theme, typography & appearance'),
-                  trailing: const Icon(AppIcons.chevronRight),
-                  onTap: () => context.push('/settings'),
-                ),
+              _SectionTitle(
+                title: 'Finance Hub',
+                subtitle: 'Go to the areas that affect your monthly cashflow.',
               ),
-              const SizedBox(height: 24),
-              _SectionTitle(title: 'Finance Tools'),
               CustomCard(
                 radius: 24,
                 child: Column(
                   children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: AppIconBadge(
-                        icon: AppIcons.lend,
-                        accentColor: context.inflowColor,
-                        isActive: true,
-                      ),
-                      title: const Text('Split & Lend Tracker'),
-                      subtitle: lends.maybeWhen(
-                        data: (records) => Text(
-                          records.isEmpty
-                              ? 'Cash, EMI & card purchases'
-                              : '${records.length} active records',
-                        ),
-                        orElse: () => const Text('Cash, EMI & card purchases'),
-                      ),
-                      trailing: const Icon(AppIcons.chevronRight),
+                    _NavigationTile(
+                      icon: AppIcons.lend,
+                      accent: context.inflowColor,
+                      title: 'Split & Lend Tracker',
+                      subtitle: lendSubtitle,
                       onTap: () => context.push('/lend'),
                     ),
-                    const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: AppIconBadge(
-                        icon: AppIcons.portfolio,
-                        accentColor: context.portfolioColor,
-                        isActive: true,
+                    const Divider(height: 1),
+                    _NavigationTile(
+                      icon: AppIcons.portfolio,
+                      accent: context.portfolioColor,
+                      title: 'Investment Portfolio',
+                      subtitle: portfolioSubtitle,
+                      value: portfolio.maybeWhen(
+                        data: (data) => data.investments.isEmpty
+                            ? 'Open'
+                            : '${data.investments.length} items',
+                        orElse: () => 'Open',
                       ),
-                      title: const Text('Investment Portfolio'),
-                      subtitle: portfolio.maybeWhen(
-                        data: (s) => Text(
-                          s.investments.isEmpty
-                              ? 'Mutual funds, stocks & chit funds'
-                              : money.format(s.totalValue),
-                        ),
-                        orElse: () =>
-                            const Text('Mutual funds, stocks & chit funds'),
-                      ),
-                      trailing: const Icon(AppIcons.chevronRight),
                       onTap: () => context.push('/investments'),
                     ),
-                    const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: AppIconBadge(
-                        icon: AppIcons.piggyBank,
-                        accentColor: context.portfolioColor,
-                        isActive: true,
-                      ),
-                      title: const Text('Sinking Funds'),
-                      subtitle: funds.maybeWhen(
-                        data: (items) => Text(
-                          items.isEmpty
-                              ? 'Create long-term reserves'
-                              : '${items.length} active funds',
-                        ),
-                        orElse: () => const Text('Create long-term reserves'),
-                      ),
-                      trailing: const Icon(AppIcons.chevronRight),
+                    const Divider(height: 1),
+                    _NavigationTile(
+                      icon: AppIcons.piggyBank,
+                      accent: context.warningColor,
+                      title: 'Sinking Funds',
+                      subtitle: fundsSubtitle,
+                      value: 'Open',
                       onTap: () => context.push('/sinking-funds'),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 24),
-              _SectionTitle(title: 'Account'),
+              _SectionTitle(
+                title: 'Account',
+                subtitle: 'Your app identity and sign-in information.',
+              ),
               CustomCard(
                 radius: 24,
                 child: Column(
                   children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: AppIconBadge(
-                        icon: AppIcons.info,
-                        accentColor: context.inflowColor,
-                        isActive: true,
-                      ),
-                      title: const Text('Firebase Project'),
-                      subtitle: const Text(AppConstants.appName),
+                    _InfoTile(
+                      icon: AppIcons.info,
+                      accent: context.inflowColor,
+                      title: 'App',
+                      subtitle: AppConstants.appName,
                     ),
-                    const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: AppIconBadge(
-                        icon: AppIcons.mail,
-                        accentColor: context.portfolioColor,
-                        isActive: true,
-                      ),
-                      title: const Text('Signed in as'),
-                      subtitle: Text(user?.email ?? 'Not signed in'),
+                    const Divider(height: 1),
+                    _InfoTile(
+                      icon: AppIcons.mail,
+                      accent: context.portfolioColor,
+                      title: 'Signed in as',
+                      subtitle: user?.email ?? 'Not signed in',
                     ),
-                    const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: AppIconBadge(
-                        icon: Icons.logout,
-                        accentColor: Theme.of(context).colorScheme.error,
-                        isActive: true,
-                      ),
-                      title: Text(
-                        'Sign Out',
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error),
-                      ),
+                    const Divider(height: 1),
+                    _NavigationTile(
+                      icon: Icons.logout,
+                      accent: Theme.of(context).colorScheme.error,
+                      title: 'Sign Out',
+                      subtitle: 'Log out of your current account',
+                      titleColor: Theme.of(context).colorScheme.error,
                       onTap: () async {
                         final ok = await AppDialogManager.confirm(
                           context,
@@ -244,20 +273,216 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
+class _TopShortcut extends StatelessWidget {
+  const _TopShortcut({
+    required this.icon,
+    required this.label,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: context.surfaceColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: context.borderColor),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: accent),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.textSecondary,
+              ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NavigationTile extends StatelessWidget {
+  const _NavigationTile({
+    required this.icon,
+    required this.accent,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.value,
+    this.titleColor,
+  });
+
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final String? value;
+  final Color? titleColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: AppIconBadge(
+        icon: icon,
+        accentColor: accent,
+        isActive: true,
+      ),
+      title: Text(
+        title,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: titleColor,
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: context.textSecondary,
+              height: 1.4,
+            ),
+      ),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (value != null)
+            Text(
+              value!,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: context.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          Icon(AppIcons.chevronRight, color: context.textSecondary),
+        ],
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({
+    required this.icon,
+    required this.accent,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: AppIconBadge(
+        icon: icon,
+        accentColor: accent,
+        isActive: true,
+      ),
+      title: Text(
+        title,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: context.textSecondary,
+            ),
+      ),
+    );
+  }
+}
+
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title});
+  const _SectionTitle({
+    required this.title,
+    this.subtitle,
+  });
 
   final String title;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: context.textSecondary,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: context.textPrimary,
+                ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: context.textSecondary,
+                  ),
             ),
+          ],
+        ],
       ),
     );
   }

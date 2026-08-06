@@ -63,7 +63,7 @@ class _EmiScheduleBody extends ConsumerWidget {
         title: Text(record.itemName ?? 'EMI Schedule'),
         leading: IconButton(
           onPressed: () => context.pop(),
-          icon: const Icon(AppIcons.close),
+          icon: const Icon(AppIcons.back),
         ),
         actions: [
           IconButton(

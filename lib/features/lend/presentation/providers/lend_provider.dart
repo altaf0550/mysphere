@@ -152,7 +152,9 @@ class PortfolioSummary {
 
 class LendController extends AsyncNotifier<void> {
   @override
-  Future<void> build() async {}
+  Future<void> build() async {
+    await _repairDirectRecordTransactions();
+  }
 
   Future<bool> add({
     required String personName,
@@ -699,7 +701,103 @@ class LendController extends AsyncNotifier<void> {
     }
 
     final result = await ref.read(lendRepositoryProvider).update(updated);
-    return result.isRight();
+    if (!result.isRight()) return false;
+
+    if (!updated.hasEmiSchedule && !updated.hasFinanceSchedule) {
+      await _syncDirectRecordTransactions(updated);
+    }
+    return true;
+  }
+
+  Future<void> _repairDirectRecordTransactions() async {
+    final recordsResult = await ref.read(lendRepositoryProvider).getAll();
+    final records =
+        recordsResult.fold<List<LendRecord>>((_) => const [], (items) => items);
+    if (records.isEmpty) return;
+
+    final txnsResult = await ref.read(transactionRepositoryProvider).getAll();
+    final txns = txnsResult.fold<List<Transaction>>((_) => const [], (items) => items);
+
+    for (final record in records) {
+      if (record.hasEmiSchedule || record.hasFinanceSchedule) continue;
+      if (!record.isLent) continue;
+      if (record.kind != LendRecordKind.cash &&
+          record.kind != LendRecordKind.cardPurchase) {
+        continue;
+      }
+
+      var hasGiven = false;
+      for (final t in txns) {
+        if (t.lendRecordId != record.uuid) continue;
+        if (t.type == TransactionType.expense &&
+            t.title.startsWith('Given ·')) {
+          hasGiven = true;
+          break;
+        }
+      }
+      if (hasGiven) continue;
+
+      await ref.read(transactionRepositoryProvider).add(
+        Transaction(
+          uuid: '${record.uuid}_given',
+          title: 'Given · ${record.personName}',
+          amount: record.totalAmount,
+          type: TransactionType.expense,
+          categoryId: 'bills',
+          date: record.date,
+          note: record.itemName?.trim().isEmpty == true ? null : record.itemName?.trim(),
+          paymentMethod: PaymentMethod.cash,
+          lendRecordId: record.uuid,
+        ),
+      );
+    }
+  }
+
+  Future<void> _syncDirectRecordTransactions(LendRecord record) async {
+    final txnRepo = ref.read(transactionRepositoryProvider);
+    final txnsResult = await txnRepo.getAll();
+    final existing = txnsResult.fold<List<Transaction>>((_) => const [], (r) => r);
+
+    for (final t in existing) {
+      if (t.lendRecordId == record.uuid) {
+        await txnRepo.delete(t.uuid);
+      }
+    }
+
+    if (record.isLent &&
+        (record.kind == LendRecordKind.cash ||
+            record.kind == LendRecordKind.cardPurchase)) {
+      await txnRepo.add(
+        Transaction(
+          uuid: '${record.uuid}_given',
+          title: 'Given · ${record.personName}',
+          amount: record.totalAmount,
+          type: TransactionType.expense,
+          categoryId: 'bills',
+          date: record.date,
+          note: record.itemName?.trim().isEmpty == true ? null : record.itemName?.trim(),
+          paymentMethod: PaymentMethod.cash,
+          lendRecordId: record.uuid,
+        ),
+      );
+    }
+
+    if (record.paidAmount > 0) {
+      await txnRepo.add(
+        Transaction(
+          uuid: '${record.uuid}_settled',
+          title: record.isLent
+              ? 'Received · ${record.personName}'
+              : 'Repay · ${record.personName}',
+          amount: record.paidAmount,
+          type: record.isLent ? TransactionType.income : TransactionType.expense,
+          categoryId: record.isLent ? 'other_income' : 'bills',
+          date: DateTime.now(),
+          paymentMethod: PaymentMethod.cash,
+          lendRecordId: record.uuid,
+        ),
+      );
+    }
   }
 
   LendStatus _statusFor(double paid, double total) {
@@ -898,6 +996,14 @@ class InvestmentController extends AsyncNotifier<void> {
   }
 
   Future<bool> delete(String uuid) async {
+    final txnsResult = await ref.read(transactionRepositoryProvider).getAll();
+    final txns = txnsResult.fold<List<Transaction>>((_) => const [], (r) => r);
+    for (final t in txns) {
+      if (t.investmentId == uuid) {
+        await ref.read(transactionRepositoryProvider).delete(t.uuid);
+      }
+    }
+
     final result = await ref.read(investmentRepositoryProvider).delete(uuid);
     return result.isRight();
   }

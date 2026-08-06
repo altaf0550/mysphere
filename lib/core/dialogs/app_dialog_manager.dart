@@ -123,6 +123,7 @@ class AppDialogManager {
   }) {
     return showModalBottomSheet<T>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       isDismissible: isDismissible,
       useSafeArea: true,

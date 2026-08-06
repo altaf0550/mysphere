@@ -372,6 +372,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
   ) {
     double total = 0;
     final sipCovered = <String>{};
+    final activeInvestmentIds = investments.map((i) => i.uuid).toSet();
 
     for (final inv in investments) {
       if (inv.plan == InvestmentPlan.sip) {
@@ -392,6 +393,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
       if (t.type != TransactionType.expense) continue;
       final id = t.investmentId;
       if (id == null || id.isEmpty) continue;
+      if (!activeInvestmentIds.contains(id)) continue;
       if (sipCovered.contains(id)) continue;
       total += t.amount;
     }

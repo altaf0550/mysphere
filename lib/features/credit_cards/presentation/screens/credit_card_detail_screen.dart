@@ -47,7 +47,7 @@ class CreditCardDetailScreen extends ConsumerWidget {
             appBar: AppBar(
               leading: IconButton(
                 onPressed: () => context.pop(),
-                icon: const Icon(AppIcons.close),
+                icon: const Icon(AppIcons.back),
               ),
             ),
             body: const Center(child: Text('Card not found')),
@@ -60,7 +60,7 @@ class CreditCardDetailScreen extends ConsumerWidget {
             title: Text(card.displayName),
             leading: IconButton(
               onPressed: () => context.pop(),
-              icon: const Icon(AppIcons.close),
+              icon: const Icon(AppIcons.back),
             ),
             actions: [
               IconButton(
