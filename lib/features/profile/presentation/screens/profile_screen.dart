@@ -10,6 +10,7 @@ import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/app_icon_badge.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
+import 'package:mysphere/features/auth/presentation/widgets/link_login_methods.dart';
 import 'package:mysphere/features/goals/presentation/providers/sinking_fund_provider.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
 import 'package:mysphere/features/profile/presentation/providers/profile_provider.dart';
@@ -22,10 +23,16 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
     final user = ref.watch(currentUserProvider);
+    final auth = ref.watch(authControllerProvider);
     final lends = ref.watch(lendRecordsProvider);
     final funds = ref.watch(sinkingFundsProvider);
     final portfolio = ref.watch(portfolioSummaryProvider);
     final money = ref.watch(currencyFormatterProvider);
+
+    final linkedEmail = auth.linkedEmail ?? user?.email;
+    final linkedPhone = auth.linkedPhone;
+    final hasEmail = auth.hasEmailProvider;
+    final hasPhone = auth.hasPhoneProvider;
 
     final lendSubtitle = lends.maybeWhen(
       data: (records) => records.isEmpty
@@ -107,7 +114,9 @@ class ProfileScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                user?.email ?? profile.subtitle,
+                                linkedEmail ??
+                                    linkedPhone ??
+                                    profile.subtitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context)
@@ -218,6 +227,98 @@ class ProfileScreen extends ConsumerWidget {
                       value: 'Open',
                       onTap: () => context.push('/sinking-funds'),
                     ),
+                    const Divider(height: 1),
+                    _NavigationTile(
+                      icon: AppIcons.receipt,
+                      accent: context.inflowColor,
+                      title: 'Statement & audit',
+                      subtitle: 'Bank-style statement and month-end PDF',
+                      value: 'Open',
+                      onTap: () => context.push('/reports'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              _SectionTitle(
+                title: 'Login methods',
+                subtitle:
+                    'Link email and phone to the same account so you never create a duplicate.',
+              ),
+              CustomCard(
+                radius: 24,
+                child: Column(
+                  children: [
+                    _LoginMethodTile(
+                      icon: AppIcons.mail,
+                      accent: context.portfolioColor,
+                      title: 'Email',
+                      subtitle: hasEmail
+                          ? (linkedEmail ?? 'Linked')
+                          : 'Not linked yet',
+                      status: hasEmail
+                          ? (user?.emailVerified == true
+                              ? 'Verified'
+                              : 'Linked')
+                          : 'Add',
+                      onTap: hasEmail
+                          ? (user?.emailVerified == true
+                              ? null
+                              : () async {
+                                  final error = await ref
+                                      .read(authControllerProvider)
+                                      .resendEmailVerification();
+                                  if (!context.mounted) return;
+                                  if (error != null) {
+                                    await AppDialogManager.error(
+                                      context,
+                                      title: 'Verification',
+                                      message: error,
+                                    );
+                                    return;
+                                  }
+                                  await AppDialogManager.success(
+                                    context,
+                                    title: 'Email sent',
+                                    message:
+                                        'Check your inbox and verify the email address.',
+                                  );
+                                })
+                          : () => showLinkEmailSheet(context, ref),
+                    ),
+                    const Divider(height: 1),
+                    _LoginMethodTile(
+                      icon: AppIcons.phone,
+                      accent: context.inflowColor,
+                      title: 'Phone',
+                      subtitle: hasPhone
+                          ? (linkedPhone ?? 'Linked')
+                          : 'Not linked yet',
+                      status: hasPhone ? 'Verified' : 'Add',
+                      onTap: hasPhone
+                          ? null
+                          : () => showLinkPhoneSheet(context, ref),
+                    ),
+                    const Divider(height: 1),
+                    _LoginMethodTile(
+                      icon: Icons.info_outline,
+                      accent: context.warningColor,
+                      title: 'Why link both?',
+                      subtitle:
+                          'Signing in with a new method without linking creates a separate empty account.',
+                      status: 'Tip',
+                      onTap: () => AppDialogManager.show(
+                        context,
+                        const AppDialogConfig(
+                          title: 'Keep one account',
+                          message:
+                              'If you first signed in with email, add phone here (with OTP).\n\n'
+                              'If you first signed in with phone, add email here.\n\n'
+                              'After linking, both methods open the same money data.',
+                          type: AppDialogType.info,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -241,7 +342,10 @@ class ProfileScreen extends ConsumerWidget {
                       icon: AppIcons.mail,
                       accent: context.portfolioColor,
                       title: 'Signed in as',
-                      subtitle: user?.email ?? 'Not signed in',
+                      subtitle: linkedEmail ??
+                          linkedPhone ??
+                          user?.uid ??
+                          'Not signed in',
                     ),
                     const Divider(height: 1),
                     _NavigationTile(
@@ -405,6 +509,73 @@ class _NavigationTile extends StatelessWidget {
                   ),
             ),
           Icon(AppIcons.chevronRight, color: context.textSecondary),
+        ],
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+class _LoginMethodTile extends StatelessWidget {
+  const _LoginMethodTile({
+    required this.icon,
+    required this.accent,
+    required this.title,
+    required this.subtitle,
+    required this.status,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String subtitle;
+  final String status;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: AppIconBadge(
+        icon: icon,
+        accentColor: accent,
+        isActive: true,
+      ),
+      title: Text(
+        title,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: context.textSecondary,
+              height: 1.4,
+            ),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              status,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 4),
+            Icon(AppIcons.chevronRight, color: context.textSecondary),
+          ],
         ],
       ),
       onTap: onTap,

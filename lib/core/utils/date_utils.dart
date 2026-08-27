@@ -34,4 +34,16 @@ class AppDateUtils {
 
   static DateTime endOfMonth(DateTime date) =>
       DateTime(date.year, date.month + 1, 0, 23, 59, 59);
+
+  /// Last calendar day of the month (31 Aug, 30 Sep, 31 Oct, …).
+  static DateTime lastDayOfMonth(DateTime date) =>
+      DateTime(date.year, date.month + 1, 0);
+
+  static String lastDayLabel(DateTime date) =>
+      DateFormat('d MMM yyyy').format(lastDayOfMonth(date));
+
+  static bool isMonthClosed(DateTime month, {DateTime? now}) {
+    final today = now ?? DateTime.now();
+    return today.isAfter(lastDayOfMonth(month));
+  }
 }

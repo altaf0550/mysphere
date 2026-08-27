@@ -232,6 +232,11 @@ class DashboardRepositoryImpl implements DashboardRepository {
             lentReceivedFromSchedules += recovered - linkedIncome;
           }
         } else {
+          // Cash you borrowed is In, not "Received" from people who owe you.
+          if (linkedIncome > 0) {
+            lentReceivedFromTxns =
+                (lentReceivedFromTxns - linkedIncome).clamp(0.0, double.infinity);
+          }
           final paidAndDue = _borrowedMonthImpact(l, start, end);
           debtPaid +=
               paidAndDue.$1 > linkedExpense ? paidAndDue.$1 : linkedExpense;

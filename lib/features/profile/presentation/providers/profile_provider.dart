@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mysphere/features/profile/data/storage_service.dart';
 import 'package:mysphere/features/profile/domain/entities/user_profile.dart';
 import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
@@ -16,6 +17,7 @@ final profileProvider =
 class ProfileNotifier extends Notifier<UserProfile> {
   @override
   UserProfile build() {
+    ref.watch(authStateProvider);
     final prefs = ref.watch(sharedPreferencesProvider);
     final raw = prefs.getString(_profileKey);
     UserProfile local = UserProfile.empty();
@@ -32,7 +34,8 @@ class ProfileNotifier extends Notifier<UserProfile> {
       displayName: local.displayName.isNotEmpty
           ? local.displayName
           : (user.displayName ?? ''),
-      email: local.email ?? user.email,
+      email: user.email ?? local.email,
+      phone: user.phoneNumber ?? local.phone,
       avatarUrl: local.avatarUrl ?? user.photoURL,
       createdAt: local.isSetup
           ? local.createdAt

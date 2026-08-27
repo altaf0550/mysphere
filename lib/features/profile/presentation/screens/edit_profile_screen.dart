@@ -12,6 +12,7 @@ import 'package:mysphere/core/widgets/app_icon_badge.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
+import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mysphere/features/profile/domain/entities/user_profile.dart';
 import 'package:mysphere/features/profile/presentation/providers/profile_provider.dart';
 import 'package:mysphere/features/profile/presentation/widgets/profile_avatar.dart';
@@ -26,8 +27,6 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
   final _bioController = TextEditingController();
   bool _isSaving = false;
   bool _initialized = false;
@@ -35,8 +34,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _emailController.dispose();
-    _phoneController.dispose();
     _bioController.dispose();
     super.dispose();
   }
@@ -44,8 +41,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   void _loadProfile(UserProfile profile) {
     if (_initialized) return;
     _nameController.text = profile.displayName;
-    _emailController.text = profile.email ?? '';
-    _phoneController.text = profile.phone ?? '';
     _bioController.text = profile.bio ?? '';
     _initialized = true;
   }
@@ -88,18 +83,32 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     textCapitalization: TextCapitalization.words,
                   ),
                   const Divider(height: 24),
-                  _ProfileField(
-                    controller: _emailController,
-                    label: 'Email',
-                    icon: AppIcons.mail,
-                    keyboardType: TextInputType.emailAddress,
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: AppIconBadge(
+                      icon: AppIcons.mail,
+                      accentColor: context.portfolioColor,
+                      isActive: true,
+                    ),
+                    title: const Text('Email'),
+                    subtitle: Text(
+                      ref.watch(authControllerProvider).linkedEmail ??
+                          'Add & verify from Profile → Login methods',
+                    ),
                   ),
                   const Divider(height: 24),
-                  _ProfileField(
-                    controller: _phoneController,
-                    label: 'Phone',
-                    icon: AppIcons.phone,
-                    keyboardType: TextInputType.phone,
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: AppIconBadge(
+                      icon: AppIcons.phone,
+                      accentColor: context.inflowColor,
+                      isActive: true,
+                    ),
+                    title: const Text('Phone'),
+                    subtitle: Text(
+                      ref.watch(authControllerProvider).linkedPhone ??
+                          'Add & verify from Profile → Login methods',
+                    ),
                   ),
                 ],
               ),
@@ -179,23 +188,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       return;
     }
 
-    final email = _emailController.text.trim();
-    if (email.isNotEmpty && !email.contains('@')) {
-      await AppDialogManager.error(
-        hostContext,
-        title: 'Invalid Email',
-        message: 'Please enter a valid email address.',
-      );
-      return;
-    }
-
+    final auth = ref.read(authControllerProvider);
+    final profile = ref.read(profileProvider);
     setState(() => _isSaving = true);
     final ok = await ref.read(profileProvider.notifier).save(
           displayName: name,
-          email: email.isEmpty ? null : email,
-          phone: _phoneController.text.trim().isEmpty
-              ? null
-              : _phoneController.text.trim(),
+          email: auth.linkedEmail ?? profile.email,
+          phone: auth.linkedPhone ?? profile.phone,
           bio: _bioController.text.trim().isEmpty
               ? null
               : _bioController.text.trim(),
@@ -397,21 +396,18 @@ class _ProfileField extends StatelessWidget {
     required this.controller,
     required this.label,
     required this.icon,
-    this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
   });
 
   final TextEditingController controller;
   final String label;
   final IconData icon;
-  final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
 
   @override
   Widget build(BuildContext context) {
     return AppTextField(
       controller: controller,
-      keyboardType: keyboardType,
       textCapitalization: textCapitalization,
       labelText: label,
       icon: icon,

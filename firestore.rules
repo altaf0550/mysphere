@@ -1,53 +1,33 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Each signed-in user can only access their own data tree.
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if isOwner(userId);
 
-      match /transactions/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-
-      match /lend_records/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-
-      match /investments/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-
-      match /sinking_funds/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-
-      match /category_budgets/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-
-      match /budget_months/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-
-      match /budget_savings/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-
-      match /credit_cards/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-
-      match /credit_limit_groups/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-
-      match /credit_card_activities/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+      match /{document=**} {
+        allow read, write: if isOwner(userId);
       }
     }
 
+    // Used only for login routing (Google vs email/password).
     match /auth_emails/{emailKey} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isSignedIn();
+    }
+
+    // Phone → account lookup helpers for linked login methods.
+    match /auth_phones/{phoneKey} {
+      allow read: if true;
+      allow write: if isSignedIn();
     }
   }
 }

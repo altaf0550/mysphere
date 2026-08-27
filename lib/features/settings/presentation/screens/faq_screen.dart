@@ -378,6 +378,24 @@ const _faqs = <_FaqItem>[
     ],
   ),
   _FaqItem(
+    question: 'How do I download a statement or month-end audit PDF?',
+    searchText:
+        'month end audit pdf download report statement passbook credit debit balance august september october close',
+    answer: [
+      _FaqParagraph(
+        'Open **Reports** from Profile, Settings, or Analytics. Transactions also has a **Statement** icon.',
+      ),
+      _FaqBulletList([
+        '**Statement** lists every transaction from the 1st to the last entry, with credit, debit, and a running balance. Open **View** or download the PDF.',
+        '**Month-end audit** is the close snapshot: In / Out, splits, cards, and cash taken from cards. Open **View** or download the PDF. Each month closes on its last calendar day — 31 Aug, 30 Sep, 31 Oct.',
+        'Both PDFs use the ₹ symbol and names as you typed them. Android and iOS open the share sheet so you can save to Files, Drive, or WhatsApp.',
+      ]),
+      _FaqGuide(
+        'You can download a live snapshot before the month ends. After the last day, that file is the closed month-end copy.',
+      ),
+    ],
+  ),
+  _FaqItem(
     question: 'How does the app calculate my monthly cashflow?',
     searchText: 'cashflow calculation formula available income outflow',
     answer: [
@@ -647,7 +665,7 @@ const _faqs = <_FaqItem>[
         'Add it under **Borrowed** when you owe money to a lender, vendor, or person.',
       ),
       _FaqBulletList([
-        'Use **cash** if it was simple money in and out.',
+        'Use **cash** if it was simple money in and out. That books **Taken** (In) when you receive it, and **Repay** (Out) when you return it.',
         'Use **EMI** if repayment happens in installments.',
         'Use **finance** if there is structured interest logic.',
       ]),

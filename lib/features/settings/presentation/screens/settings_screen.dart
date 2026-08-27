@@ -85,6 +85,20 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 20),
+              _SectionTitle(title: 'Reports'),
+              CustomCard(
+                radius: 24,
+                padding: const EdgeInsets.all(10),
+                child: _SettingsTile(
+                  icon: AppIcons.receipt,
+                  accent: context.inflowColor,
+                  title: 'Statement & audit',
+                  subtitle: 'Bank-style statement and month-end PDF for the selected month.',
+                  value: 'Open',
+                  onTap: () => context.push('/reports'),
+                ),
+              ),
+              const SizedBox(height: 20),
               _SectionTitle(title: 'Help'),
               CustomCard(
                 radius: 24,

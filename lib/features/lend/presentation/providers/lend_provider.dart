@@ -259,6 +259,23 @@ class LendController extends AsyncNotifier<void> {
           );
     }
 
+    // Cash you took from someone lands in your hand — book it as In.
+    if (direction == LendDirection.borrowed && kind == LendRecordKind.cash) {
+      await ref.read(transactionRepositoryProvider).add(
+            Transaction(
+              uuid: const Uuid().v4(),
+              title: 'Taken · ${personName.trim()}',
+              amount: totalAmount,
+              type: TransactionType.income,
+              categoryId: 'other_income',
+              date: takenDate,
+              note: itemName?.trim().isEmpty == true ? null : itemName?.trim(),
+              paymentMethod: PaymentMethod.cash,
+              lendRecordId: record.uuid,
+            ),
+          );
+    }
+
     final linkCard = direction == LendDirection.borrowed &&
         creditCardId != null &&
         creditCardId.isNotEmpty &&
@@ -720,32 +737,62 @@ class LendController extends AsyncNotifier<void> {
 
     for (final record in records) {
       if (record.hasEmiSchedule || record.hasFinanceSchedule) continue;
-      if (!record.isLent) continue;
-      if (record.kind != LendRecordKind.cash &&
-          record.kind != LendRecordKind.cardPurchase) {
+
+      if (record.isLent) {
+        if (record.kind != LendRecordKind.cash &&
+            record.kind != LendRecordKind.cardPurchase) {
+          continue;
+        }
+        var hasGiven = false;
+        for (final t in txns) {
+          if (t.lendRecordId != record.uuid) continue;
+          if (t.type == TransactionType.expense &&
+              t.title.startsWith('Given ·')) {
+            hasGiven = true;
+            break;
+          }
+        }
+        if (hasGiven) continue;
+        await ref.read(transactionRepositoryProvider).add(
+          Transaction(
+            uuid: '${record.uuid}_given',
+            title: 'Given · ${record.personName}',
+            amount: record.totalAmount,
+            type: TransactionType.expense,
+            categoryId: 'bills',
+            date: record.date,
+            note: record.itemName?.trim().isEmpty == true
+                ? null
+                : record.itemName?.trim(),
+            paymentMethod: PaymentMethod.cash,
+            lendRecordId: record.uuid,
+          ),
+        );
         continue;
       }
 
-      var hasGiven = false;
+      if (record.kind != LendRecordKind.cash) continue;
+      var hasTaken = false;
       for (final t in txns) {
         if (t.lendRecordId != record.uuid) continue;
-        if (t.type == TransactionType.expense &&
-            t.title.startsWith('Given ·')) {
-          hasGiven = true;
+        if (t.type == TransactionType.income &&
+            t.title.startsWith('Taken ·')) {
+          hasTaken = true;
           break;
         }
       }
-      if (hasGiven) continue;
-
+      if (hasTaken) continue;
       await ref.read(transactionRepositoryProvider).add(
         Transaction(
-          uuid: '${record.uuid}_given',
-          title: 'Given · ${record.personName}',
+          uuid: '${record.uuid}_taken',
+          title: 'Taken · ${record.personName}',
           amount: record.totalAmount,
-          type: TransactionType.expense,
-          categoryId: 'bills',
+          type: TransactionType.income,
+          categoryId: 'other_income',
           date: record.date,
-          note: record.itemName?.trim().isEmpty == true ? null : record.itemName?.trim(),
+          note: record.itemName?.trim().isEmpty == true
+              ? null
+              : record.itemName?.trim(),
           paymentMethod: PaymentMethod.cash,
           lendRecordId: record.uuid,
         ),
@@ -776,6 +823,24 @@ class LendController extends AsyncNotifier<void> {
           categoryId: 'bills',
           date: record.date,
           note: record.itemName?.trim().isEmpty == true ? null : record.itemName?.trim(),
+          paymentMethod: PaymentMethod.cash,
+          lendRecordId: record.uuid,
+        ),
+      );
+    }
+
+    if (!record.isLent && record.kind == LendRecordKind.cash) {
+      await txnRepo.add(
+        Transaction(
+          uuid: '${record.uuid}_taken',
+          title: 'Taken · ${record.personName}',
+          amount: record.totalAmount,
+          type: TransactionType.income,
+          categoryId: 'other_income',
+          date: record.date,
+          note: record.itemName?.trim().isEmpty == true
+              ? null
+              : record.itemName?.trim(),
           paymentMethod: PaymentMethod.cash,
           lendRecordId: record.uuid,
         ),

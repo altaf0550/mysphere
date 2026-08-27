@@ -14,6 +14,33 @@ import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart
 
 enum _LoginStep { identity, password, signup, googleOnly, phoneOtp }
 
+class _PhoneCountry {
+  const _PhoneCountry({
+    required this.code,
+    required this.name,
+    required this.dialCode,
+    required this.flag,
+  });
+
+  final String code;
+  final String name;
+  final String dialCode;
+  final String flag;
+}
+
+const _phoneCountries = <_PhoneCountry>[
+  _PhoneCountry(code: 'IN', name: 'India', dialCode: '+91', flag: '🇮🇳'),
+  _PhoneCountry(code: 'US', name: 'United States', dialCode: '+1', flag: '🇺🇸'),
+  _PhoneCountry(code: 'GB', name: 'United Kingdom', dialCode: '+44', flag: '🇬🇧'),
+  _PhoneCountry(code: 'AE', name: 'UAE', dialCode: '+971', flag: '🇦🇪'),
+  _PhoneCountry(code: 'SA', name: 'Saudi Arabia', dialCode: '+966', flag: '🇸🇦'),
+  _PhoneCountry(code: 'SG', name: 'Singapore', dialCode: '+65', flag: '🇸🇬'),
+  _PhoneCountry(code: 'AU', name: 'Australia', dialCode: '+61', flag: '🇦🇺'),
+  _PhoneCountry(code: 'MY', name: 'Malaysia', dialCode: '+60', flag: '🇲🇾'),
+  _PhoneCountry(code: 'PK', name: 'Pakistan', dialCode: '+92', flag: '🇵🇰'),
+  _PhoneCountry(code: 'BD', name: 'Bangladesh', dialCode: '+880', flag: '🇧🇩'),
+];
+
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -30,16 +57,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   _LoginStep _step = _LoginStep.identity;
   bool _obscure = true;
   bool _loading = false;
+  bool _usePhone = false;
   String? _verificationId;
   String _resolvedEmail = '';
+  String _resolvedPhone = '';
+  _PhoneCountry _selectedCountry = _phoneCountries.first; // IN +91
 
-  bool get _isPhone {
+  bool get _identityValid {
     final text = _identityController.text.trim();
     if (text.isEmpty) return false;
-    return text.startsWith('+') || RegExp(r'^\d{7,}$').hasMatch(text);
+    if (_usePhone) return _nationalPhoneDigits.length >= 7;
+    return text.contains('@');
   }
 
-  bool get _identityValid => _identityController.text.trim().isNotEmpty;
+  String get _nationalPhoneDigits {
+    return _identityController.text.trim().replaceAll(RegExp(r'\D'), '');
+  }
+
+  /// Builds E.164 number for Firebase Phone Auth.
+  String _composedPhoneNumber() {
+    final raw = _identityController.text.trim().replaceAll(RegExp(r'[\s\-\(\)]'), '');
+    if (raw.startsWith('+')) return raw;
+
+    var national = raw.replaceAll(RegExp(r'\D'), '');
+    national = national.replaceFirst(RegExp(r'^0+'), '');
+
+    final dialDigits = _selectedCountry.dialCode.replaceAll('+', '');
+    if (national.startsWith(dialDigits) &&
+        national.length > dialDigits.length + 6) {
+      national = national.substring(dialDigits.length);
+    }
+
+    return '${_selectedCountry.dialCode}$national';
+  }
 
   bool get _passwordValid => _passwordController.text.isNotEmpty;
 
@@ -121,7 +171,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
       _LoginStep.phoneOtp => (
           'Verify phone',
-          'Enter the OTP sent to\n${_identityController.text.trim()}',
+          'Enter the OTP sent to\n$_resolvedPhone',
         ),
     };
 
@@ -183,15 +233,60 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   List<Widget> _identityStep() {
     return [
-      AppTextField(
-        controller: _identityController,
-        keyboardType: TextInputType.emailAddress,
-        autofillHints: const [AutofillHints.email, AutofillHints.telephoneNumber],
-        labelText: 'Email or Phone',
-        hintText: 'you@email.com or +91XXXXXXXXXX',
-        icon: _isPhone ? AppIcons.phone : AppIcons.mail,
-        iconColor: _isPhone ? context.inflowColor : context.portfolioColor,
+      _AuthModeToggle(
+        usePhone: _usePhone,
+        enabled: !_loading,
+        onChanged: (usePhone) {
+          setState(() {
+            _usePhone = usePhone;
+            _identityController.clear();
+          });
+        },
       ),
+      const SizedBox(height: 16),
+      if (_usePhone) ...[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _CountryCodeField(
+              selected: _selectedCountry,
+              enabled: !_loading,
+              onChanged: (country) => setState(() => _selectedCountry = country),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: AppTextField(
+                controller: _identityController,
+                keyboardType: TextInputType.phone,
+                autofillHints: const [AutofillHints.telephoneNumber],
+                labelText: 'Phone',
+                hintText: '10-digit number',
+                icon: AppIcons.phone,
+                iconColor: context.inflowColor,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[\d\s\-\(\)]')),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'We’ll send OTP to ${_composedPhoneNumber()}',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.textSecondary,
+              ),
+        ),
+      ] else
+        AppTextField(
+          controller: _identityController,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          labelText: 'Email',
+          hintText: 'you@email.com',
+          icon: AppIcons.mail,
+          iconColor: context.portfolioColor,
+        ),
       const SizedBox(height: 20),
       AnimatedButton(
         label: 'Continue',
@@ -403,6 +498,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _otpController.clear();
       _verificationId = null;
       _resolvedEmail = '';
+      _resolvedPhone = '';
     });
   }
 
@@ -410,7 +506,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final identity = _identityController.text.trim();
     if (identity.isEmpty) return;
 
-    if (_isPhone) {
+    if (_usePhone) {
       await _startPhoneFlow();
       return;
     }
@@ -419,7 +515,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await AppDialogManager.error(
         context,
         title: 'Invalid Email',
-        message: 'Enter a valid email address or phone number with country code.',
+        message: 'Enter a valid email address, or switch to Phone.',
       );
       return;
     }
@@ -444,8 +540,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _startPhoneFlow() async {
-    setState(() => _loading = true);
-    final phone = _identityController.text.trim();
+    final phone = _composedPhoneNumber();
+    if (!RegExp(r'^\+\d{8,15}$').hasMatch(phone)) {
+      await AppDialogManager.error(
+        context,
+        title: 'Phone Sign-In',
+        message: 'Enter a valid mobile number for ${_selectedCountry.name}.',
+      );
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _resolvedPhone = phone;
+    });
 
     final (error, verificationId) =
         await ref.read(authControllerProvider).sendPhoneOtp(phone);
@@ -596,5 +704,170 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } else if (mounted) {
       context.go('/home');
     }
+  }
+}
+
+class _AuthModeToggle extends StatelessWidget {
+  const _AuthModeToggle({
+    required this.usePhone,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final bool usePhone;
+  final ValueChanged<bool> onChanged;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: context.isDark ? const Color(0xFF182536) : const Color(0xFFF3F6FA),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.borderColor),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _ModeChip(
+              label: 'Email',
+              selected: !usePhone,
+              enabled: enabled,
+              onTap: () => onChanged(false),
+            ),
+          ),
+          Expanded(
+            child: _ModeChip(
+              label: 'Phone',
+              selected: usePhone,
+              enabled: enabled,
+              onTap: () => onChanged(true),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeChip extends StatelessWidget {
+  const _ModeChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.enabled = true,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? context.inflowColor : Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: selected ? Colors.white : context.textSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CountryCodeField extends StatelessWidget {
+  const _CountryCodeField({
+    required this.selected,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final _PhoneCountry selected;
+  final ValueChanged<_PhoneCountry> onChanged;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 118,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: 'Code',
+          filled: true,
+          fillColor: context.isDark
+              ? const Color(0xFF182536)
+              : const Color(0xFFFDFEFF),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: BorderSide(color: context.borderColor),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: BorderSide(color: context.inflowColor, width: 1.4),
+          ),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<_PhoneCountry>(
+            value: selected,
+            isExpanded: true,
+            isDense: true,
+            borderRadius: BorderRadius.circular(14),
+            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+            onChanged: enabled
+                ? (value) {
+                    if (value != null) onChanged(value);
+                  }
+                : null,
+            items: _phoneCountries
+                .map(
+                  (country) => DropdownMenuItem(
+                    value: country,
+                    child: Text(
+                      '${country.flag} ${country.dialCode}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                  ),
+                )
+                .toList(),
+            selectedItemBuilder: (context) {
+              return _phoneCountries
+                  .map(
+                    (country) => Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${country.flag} ${country.dialCode}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                  )
+                  .toList();
+            },
+          ),
+        ),
+      ),
+    );
   }
 }

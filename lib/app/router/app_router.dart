@@ -20,6 +20,9 @@ import 'package:mysphere/features/profile/presentation/screens/edit_profile_scre
 import 'package:mysphere/features/profile/presentation/screens/profile_screen.dart';
 import 'package:mysphere/features/settings/presentation/screens/settings_screen.dart';
 import 'package:mysphere/features/settings/presentation/screens/faq_screen.dart';
+import 'package:mysphere/features/reports/presentation/screens/month_statement_screen.dart';
+import 'package:mysphere/features/reports/presentation/screens/reports_screen.dart';
+import 'package:mysphere/features/audit/presentation/screens/month_audit_screen.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/screens/add_transaction_screen.dart';
 import 'package:mysphere/features/transactions/presentation/screens/transactions_screen.dart';
@@ -33,10 +36,26 @@ final _shellNavigatorAnalyticsKey =
 final _shellNavigatorProfileKey =
     GlobalKey<NavigatorState>(debugLabel: 'profile');
 
+bool _isAuthCallback(Uri uri) {
+  final blob = '${uri.scheme}|${uri.host}|${uri.path}|${uri.query}'.toLowerCase();
+  return blob.contains('firebaseauth') ||
+      blob.contains('/__/auth') ||
+      blob.contains('recaptcha') ||
+      uri.path.toLowerCase().contains('firebaseauth');
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/home',
+    onException: (context, state, router) {
+      // Firebase phone-auth reCAPTCHA returns via a custom URL. That is not an
+      // app route — keep the current screen (and open sheets) instead of
+      // GoRouter's "Page not found".
+      if (_isAuthCallback(state.uri)) return;
+      final signedIn = FirebaseAuth.instance.currentUser != null;
+      router.go(signedIn ? '/home' : '/login');
+    },
     redirect: (context, state) {
       final loggingIn = state.matchedLocation == '/login';
       final authAsync = ref.read(authStateProvider);
@@ -151,6 +170,65 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             );
           },
         ),
+      ),
+      GoRoute(
+        path: '/reports',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CustomTransitionPage(
+          child: const ReportsScreen(),
+          transitionsBuilder: (context, animation, secondary, child) {
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(1, 0),
+                end: Offset.zero,
+              ).animate(CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              )),
+              child: child,
+            );
+          },
+        ),
+        routes: [
+          GoRoute(
+            path: 'statement',
+            parentNavigatorKey: _rootNavigatorKey,
+            pageBuilder: (context, state) => CustomTransitionPage(
+              child: const MonthStatementScreen(),
+              transitionsBuilder: (context, animation, secondary, child) {
+                return SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(1, 0),
+                    end: Offset.zero,
+                  ).animate(CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                  )),
+                  child: child,
+                );
+              },
+            ),
+          ),
+          GoRoute(
+            path: 'audit',
+            parentNavigatorKey: _rootNavigatorKey,
+            pageBuilder: (context, state) => CustomTransitionPage(
+              child: const MonthAuditScreen(),
+              transitionsBuilder: (context, animation, secondary, child) {
+                return SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(1, 0),
+                    end: Offset.zero,
+                  ).animate(CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                  )),
+                  child: child,
+                );
+              },
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: '/faq',

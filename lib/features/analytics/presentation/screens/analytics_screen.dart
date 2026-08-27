@@ -42,7 +42,7 @@ class AnalyticsScreen extends ConsumerWidget {
                   'Analytics',
                   style: Theme.of(context).textTheme.headlineMedium,
                 ).animate().fadeIn(duration: 300.ms),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 _OutflowOverviewCard(data: data, money: money),
                 const SizedBox(height: 16),
                 Row(
@@ -172,6 +172,8 @@ class AnalyticsScreen extends ConsumerWidget {
                   const SizedBox(height: 16),
                 ],
                 _RecoveryCard(data: data),
+                const SizedBox(height: 16),
+                const _ReportsEntryCard(),
                 const SizedBox(height: 8),
                 Text(
                   'Showing ${_monthLabel(month)}',
@@ -663,6 +665,53 @@ class _RecoveryCard extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReportsEntryCard extends StatelessWidget {
+  const _ReportsEntryCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomCard(
+      onTap: () => context.push('/reports'),
+      radius: 20,
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: context.portfolioColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(AppIcons.receipt, color: context.portfolioColor),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Statement & audit',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Bank-style statement and month-end PDF',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.textSecondary,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          Icon(AppIcons.chevronRight, color: context.textSecondary),
         ],
       ),
     );
