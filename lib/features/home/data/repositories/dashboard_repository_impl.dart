@@ -208,8 +208,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
     for (final doc in lendSnap.docs) {
       try {
         final l = _lendFromMap(doc.data());
-        final remaining =
-            (l.totalAmount - l.paidAmount).clamp(0.0, double.infinity);
+        final remaining = l.remaining.clamp(0.0, double.infinity);
         if (l.status != LendStatus.settled) {
           if (l.isLent) {
             lentOwed += remaining;
@@ -313,6 +312,14 @@ class DashboardRepositoryImpl implements DashboardRepository {
       }
       return received;
     }
+    if (record.usesReducingBalance) {
+      for (final payment in record.financePayments) {
+        if (_inMonth(payment.date, start, end) && payment.amount > 0) {
+          received += payment.amount;
+        }
+      }
+      return received;
+    }
     if (record.hasFinanceSchedule) {
       for (final entry in record.financeInstallments) {
         if (entry.paidDate != null &&
@@ -342,6 +349,33 @@ class DashboardRepositoryImpl implements DashboardRepository {
           paid += emi.cashflowAmount;
         } else if (_inMonth(emi.dueDate, start, end) && !emi.isPaid) {
           due += emi.balance;
+        }
+      }
+      return (paid, due);
+    }
+
+    if (record.usesReducingBalance) {
+      for (final payment in record.financePayments) {
+        if (_inMonth(payment.date, start, end)) {
+          paid += payment.amount;
+        }
+      }
+      final ledger = record.financeLedger;
+      final next = ledger?.nextInterestDueDate;
+      if (record.status != LendStatus.settled &&
+          next != null &&
+          _inMonth(next, start, end)) {
+        final interestDue =
+            (ledger!.unpaidInterest + ledger.accruedInterest).clamp(
+          0.0,
+          double.infinity,
+        );
+        if (interestDue > 0) {
+          due += interestDue;
+        } else if (ledger.outstandingPrincipal > 0 &&
+            record.interestRatePerHundred != null) {
+          due += ledger.outstandingPrincipal *
+              (record.interestRatePerHundred! / 100);
         }
       }
       return (paid, due);
@@ -445,8 +479,10 @@ class DashboardRepositoryImpl implements DashboardRepository {
       financeRepaymentStyle:
           parseFinanceRepaymentStyle(m['financeRepaymentStyle'] as String?),
       financeInstallments: parseFinanceInstallments(m['financeInstallments']),
+      financePayments: parseFinancePayments(m['financePayments']),
       date: DateTime.parse(m['date'] as String),
       note: m['note'] as String?,
+      dueDate: m['dueDate'] != null ? DateTime.parse(m['dueDate'] as String) : null,
       creditCardId: m['creditCardId'] as String?,
       linkedBorrowedRecordId: m['linkedBorrowedRecordId'] as String?,
     );

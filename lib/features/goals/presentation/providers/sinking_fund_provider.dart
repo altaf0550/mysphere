@@ -1,12 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/core/providers/repository_providers.dart';
+import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mysphere/features/goals/domain/entities/sinking_fund_contribution.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
 import 'package:uuid/uuid.dart';
 
 final sinkingFundsProvider = StreamProvider<List<SinkingFund>>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull;
+  if (user == null) return Stream.value(const []);
   final repo = ref.watch(sinkingFundRepositoryProvider);
-  return repo.watchAll();
+  return Stream.fromFuture(user.getIdToken()).asyncExpand((_) => repo.watchAll());
 });
 
 class SinkingFundController extends AsyncNotifier<void> {

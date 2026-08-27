@@ -85,7 +85,9 @@ class LendRepositoryImpl implements LendRepository {
       yield const [];
       return;
     }
-    await _migrateLocalIfNeeded();
+    try {
+      await _migrateLocalIfNeeded();
+    } catch (_) {}
     yield* _collection.snapshots().map((snap) => _fromDocs(snap.docs));
   }
 
@@ -118,6 +120,7 @@ class LendRepositoryImpl implements LendRepository {
   LendRecord _fromMap(Map<String, dynamic> m) {
     final installments = parseInstallments(m['installments']);
     final financeInstallments = parseFinanceInstallments(m['financeInstallments']);
+    final financePayments = parseFinancePayments(m['financePayments']);
     final record = LendRecord(
       uuid: m['uuid'] as String,
       personName: m['personName'] as String,
@@ -137,9 +140,11 @@ class LendRepositoryImpl implements LendRepository {
       financeTenureMonths: m['financeTenureMonths'] as int?,
       financeRepaymentStyle:
           parseFinanceRepaymentStyle(m['financeRepaymentStyle'] as String?),
-        financeInstallments: financeInstallments,
+      financeInstallments: financeInstallments,
+      financePayments: financePayments,
       date: DateTime.parse(m['date'] as String),
       note: m['note'] as String?,
+      dueDate: m['dueDate'] != null ? DateTime.parse(m['dueDate'] as String) : null,
       creditCardId: m['creditCardId'] as String?,
       linkedBorrowedRecordId: m['linkedBorrowedRecordId'] as String?,
     );
@@ -163,8 +168,13 @@ class LendRepositoryImpl implements LendRepository {
       );
     }
 
+    if (record.usesReducingBalance) {
+      return LendRecord.withSyncedFinanceTotals(record);
+    }
+
     if (record.isFinance &&
         record.financeInstallments.isEmpty &&
+        !record.usesReducingBalance &&
         record.principalAmount != null &&
         record.interestRatePerHundred != null &&
         record.financeTenureMonths != null &&
@@ -204,7 +214,9 @@ class LendRepositoryImpl implements LendRepository {
         financeTenureMonths: record.financeTenureMonths,
         financeRepaymentStyle: record.financeRepaymentStyle,
         financeInstallments: record.financeInstallments,
+        financePayments: record.financePayments,
         note: record.note,
+        dueDate: record.dueDate,
         creditCardId: record.creditCardId,
         linkedBorrowedRecordId: record.linkedBorrowedRecordId,
       );

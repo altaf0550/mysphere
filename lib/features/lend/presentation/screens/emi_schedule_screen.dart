@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
+import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
@@ -552,12 +553,22 @@ class _HeaderCard extends StatelessWidget {
                   ?.copyWith(color: context.textSecondary),
             ),
           ],
+          if (record.description != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              record.description!,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: context.textSecondary),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
                 child: _StatTile(
-                  label: 'Taken On',
+                  label: lendTakenGivenOnLabel(record.direction),
                   value: AppDateUtils.full(record.startDate),
                 ),
               ),
@@ -569,6 +580,13 @@ class _HeaderCard extends StatelessWidget {
               ),
             ],
           ),
+          if (record.dueDate != null) ...[
+            const SizedBox(height: 8),
+            _StatTile(
+              label: 'Due date',
+              value: AppDateUtils.full(record.dueDate!),
+            ),
+          ],
           const SizedBox(height: 8),
           Row(
             children: [

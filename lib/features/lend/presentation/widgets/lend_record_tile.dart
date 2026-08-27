@@ -31,7 +31,7 @@ class LendRecordTile extends ConsumerWidget {
     final showPay = record.status != LendStatus.settled &&
         onRecordPayment != null &&
         !record.hasEmiSchedule &&
-        !record.hasFinanceSchedule;
+        !record.hasFinanceTracking;
     final showActions =
         onEdit != null || onViewSchedule != null || showPay;
 
@@ -108,6 +108,18 @@ class LendRecordTile extends ConsumerWidget {
                                     color: context.textSecondary,
                                   ),
                         ),
+                        if (record.description != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            record.description!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: context.textSecondary),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -171,7 +183,7 @@ class LendRecordTile extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   'Paid ${money.format(record.paidAmount)}'
-                  '${_progressSuffix(record)}',
+                  '${_progressSuffix(record, money)}',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: context.textSecondary,
                       ),
@@ -237,9 +249,14 @@ class LendRecordTile extends ConsumerWidget {
     );
   }
 
-  String _progressSuffix(LendRecord record) {
+  String _progressSuffix(LendRecord record, CurrencyFormatter money) {
     if (record.emiProgressLabel != null) {
       return ' · ${record.emiProgressLabel}';
+    }
+    if (record.usesReducingBalance) {
+      final ledger = record.financeLedger;
+      if (ledger == null) return '';
+      return ' · Principal ${money.format(ledger.outstandingPrincipal)} left';
     }
     if (record.hasFinanceSchedule && record.financeTenureMonths != null) {
       final paid = record.financeInstallments.where((e) => e.isPaid).length;
@@ -274,6 +291,37 @@ class LendRecordTile extends ConsumerWidget {
       }
     }
 
+    if (record.usesReducingBalance) {
+      final ledger = record.financeLedger;
+      final parts = <String>[
+        if (ledger != null)
+          'Outstanding ${money.format(ledger.outstandingPrincipal)}',
+        if (record.interestRatePerHundred != null)
+          '${record.interestRatePerHundred}/100 mo',
+        if (record.isOpenEndedFinance) 'Open-ended',
+      ];
+      if (ledger != null &&
+          !ledger.isSettled &&
+          ledger.accruedInterest + ledger.unpaidInterest > 0) {
+        parts.add(
+          'Interest ${money.format(ledger.accruedInterest + ledger.unpaidInterest)}',
+        );
+      }
+      final next = ledger?.nextInterestDueDate;
+      if (next != null && record.status != LendStatus.settled) {
+        parts.add('Next ${AppDateUtils.dayMonth(next)}');
+        return (
+          parts.join(' · '),
+          record.isScheduleOverdue
+              ? context.outflowColor
+              : context.textSecondary,
+        );
+      }
+      if (parts.isNotEmpty) {
+        return (parts.join(' · '), context.textSecondary);
+      }
+    }
+
     if (record.hasFinanceSchedule) {
       final parts = <String>[
         if (record.principalAmount != null)
@@ -295,6 +343,16 @@ class LendRecordTile extends ConsumerWidget {
       if (parts.isNotEmpty) {
         return (parts.join(' · '), context.textSecondary);
       }
+    }
+
+    final due = record.dueDate;
+    if (due != null) {
+      return (
+        'Due ${AppDateUtils.dayMonth(due)}',
+        record.isScheduleOverdue
+            ? context.outflowColor
+            : context.textSecondary,
+      );
     }
 
     return null;

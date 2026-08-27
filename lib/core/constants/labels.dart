@@ -7,7 +7,30 @@ String lendKindLabel(LendRecordKind kind) => switch (kind) {
       LendRecordKind.finance => 'Finance',
     };
 
+String lendStatusLabel(LendStatus status) => switch (status) {
+      LendStatus.pending => 'Pending',
+      LendStatus.partial => 'Partial',
+      LendStatus.settled => 'Settled',
+    };
+
+String lendDirectionFilterLabel(LendDirection direction) => switch (direction) {
+      LendDirection.lent => 'Owed to you',
+      LendDirection.borrowed => 'You owe',
+    };
+
+String lendTakenGivenDateLabel(LendDirection direction) => switch (direction) {
+      LendDirection.lent => 'Given date',
+      LendDirection.borrowed => 'Taken date',
+    };
+
+String lendTakenGivenOnLabel(LendDirection direction) => switch (direction) {
+      LendDirection.lent => 'Given on',
+      LendDirection.borrowed => 'Taken on',
+    };
+
 String financeRepaymentStyleLabel(FinanceRepaymentStyle style) => switch (style) {
+      FinanceRepaymentStyle.reducingBalance =>
+        'Reducing balance · interest first',
       FinanceRepaymentStyle.interestOnlyThenPrincipal =>
         'Monthly Interest + Principal at End',
       FinanceRepaymentStyle.fullSettlementAtEnd =>

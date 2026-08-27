@@ -1,6 +1,8 @@
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
+import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_installment.dart';
+import 'package:mysphere/features/lend/domain/entities/finance_payment.dart';
 
 class LendRecord {
   const LendRecord({
@@ -22,7 +24,9 @@ class LendRecord {
     this.financeTenureMonths,
     this.financeRepaymentStyle,
     this.financeInstallments = const [],
+    this.financePayments = const [],
     this.note,
+    this.dueDate,
     this.creditCardId,
     this.linkedBorrowedRecordId,
     this.id,
@@ -46,8 +50,10 @@ class LendRecord {
   final int? financeTenureMonths;
   final FinanceRepaymentStyle? financeRepaymentStyle;
   final List<FinanceInstallment> financeInstallments;
+  final List<FinancePayment> financePayments;
   final DateTime date;
   final String? note;
+  final DateTime? dueDate;
 
   /// When EMI / card purchase was charged on a tracked credit card.
   final String? creditCardId;
@@ -57,8 +63,12 @@ class LendRecord {
 
   DateTime get startDate => date;
 
-  double get remaining => totalAmount - paidAmount;
-  double get progress => totalAmount > 0 ? paidAmount / totalAmount : 0;
+  /// User-facing description; stored in [note].
+  String? get description {
+    final value = note?.trim();
+    if (value == null || value.isEmpty) return null;
+    return value;
+  }
 
   bool get isLent => direction == LendDirection.lent;
   bool get isEmi => kind == LendRecordKind.emi;
@@ -66,6 +76,45 @@ class LendRecord {
   bool get isFinance => kind == LendRecordKind.finance;
   bool get hasEmiSchedule => isEmi && installments.isNotEmpty;
   bool get hasFinanceSchedule => isFinance && financeInstallments.isNotEmpty;
+  bool get usesReducingBalance =>
+      isFinance &&
+      financeRepaymentStyle == FinanceRepaymentStyle.reducingBalance;
+  bool get hasFinanceTracking => hasFinanceSchedule || usesReducingBalance;
+  bool get isOpenEndedFinance =>
+      usesReducingBalance &&
+      (financeTenureMonths == null || financeTenureMonths! <= 0);
+
+  FinanceLedgerSnapshot? get financeLedger {
+    if (!usesReducingBalance) return null;
+    final principal = principalAmount;
+    final rate = interestRatePerHundred;
+    if (principal == null || principal <= 0 || rate == null || rate <= 0) {
+      return null;
+    }
+    return snapshotFinanceLedger(
+      originalPrincipal: principal,
+      ratePerHundredPerMonth: rate,
+      startDate: date,
+      payments: financePayments,
+    );
+  }
+
+  double get remaining {
+    final ledger = financeLedger;
+    if (ledger != null) return ledger.amountDue;
+    return totalAmount - paidAmount;
+  }
+
+  double get progress {
+    final ledger = financeLedger;
+    if (ledger != null) {
+      if (ledger.originalPrincipal <= 0) return 0;
+      if (ledger.isSettled) return 1;
+      return (ledger.principalCollected / ledger.originalPrincipal)
+          .clamp(0.0, 1.0);
+    }
+    return totalAmount > 0 ? paidAmount / totalAmount : 0;
+  }
 
   int get computedPaidInstallments =>
       installments.where((e) => e.isPaid).length;
@@ -92,6 +141,61 @@ class LendRecord {
     return unpaid.first;
   }
 
+  bool get hasLinkedCard {
+    final id = creditCardId;
+    return id != null && id.isNotEmpty;
+  }
+
+  bool get isScheduleOverdue {
+    if (status == LendStatus.settled) return false;
+    if (hasEmiSchedule) {
+      final next = nextDueInstallment;
+      return next != null && next.status == EmiInstallmentStatus.overdue;
+    }
+    if (usesReducingBalance) {
+      if (dueDate != null && _isDueDatePast) return true;
+      final next = financeLedger?.nextInterestDueDate;
+      if (next == null) return false;
+      final today = DateTime.now();
+      final dueDay = DateTime(next.year, next.month, next.day);
+      final now = DateTime(today.year, today.month, today.day);
+      return now.isAfter(dueDay);
+    }
+    if (hasFinanceSchedule) {
+      final next = nextDueFinanceInstallment;
+      return next != null && next.status == FinanceInstallmentStatus.overdue;
+    }
+    return _isDueDatePast;
+  }
+
+  bool get isDueThisMonth {
+    if (status == LendStatus.settled) return false;
+    final now = DateTime.now();
+    bool inThisMonth(DateTime due) =>
+        due.year == now.year && due.month == now.month;
+    if (nextDueInstallment != null &&
+        inThisMonth(nextDueInstallment!.dueDate)) {
+      return true;
+    }
+    if (nextDueFinanceInstallment != null &&
+        inThisMonth(nextDueFinanceInstallment!.dueDate)) {
+      return true;
+    }
+    final nextInterest = financeLedger?.nextInterestDueDate;
+    if (nextInterest != null && inThisMonth(nextInterest)) return true;
+    if (dueDate != null && inThisMonth(dueDate!)) return true;
+    return false;
+  }
+
+  bool get _isDueDatePast {
+    final due = dueDate;
+    if (due == null) return false;
+    final now = DateTime.now();
+    final dueDay = DateTime(due.year, due.month, due.day);
+    final today = DateTime(now.year, now.month, now.day);
+    return dueDay.isBefore(today);
+  }
+
   LendRecord copyWith({
     String? personName,
     double? totalAmount,
@@ -109,15 +213,19 @@ class LendRecord {
     int? financeTenureMonths,
     FinanceRepaymentStyle? financeRepaymentStyle,
     List<FinanceInstallment>? financeInstallments,
+    List<FinancePayment>? financePayments,
     DateTime? date,
     String? note,
+    DateTime? dueDate,
     String? creditCardId,
     String? linkedBorrowedRecordId,
     bool clearItemName = false,
     bool clearNote = false,
+    bool clearDueDate = false,
     bool clearMonthlyEmi = false,
     bool clearTotalInstallments = false,
     bool clearFinance = false,
+    bool clearFinanceTenureMonths = false,
     bool clearCreditCardId = false,
     bool clearLinkedBorrowedRecordId = false,
   }) {
@@ -142,15 +250,19 @@ class LendRecord {
       interestRatePerHundred: clearFinance
           ? null
           : (interestRatePerHundred ?? this.interestRatePerHundred),
-      financeTenureMonths:
-          clearFinance ? null : (financeTenureMonths ?? this.financeTenureMonths),
+      financeTenureMonths: clearFinance || clearFinanceTenureMonths
+          ? null
+          : (financeTenureMonths ?? this.financeTenureMonths),
       financeRepaymentStyle: clearFinance
           ? null
           : (financeRepaymentStyle ?? this.financeRepaymentStyle),
       financeInstallments:
           clearFinance ? const [] : (financeInstallments ?? this.financeInstallments),
+      financePayments:
+          clearFinance ? const [] : (financePayments ?? this.financePayments),
       date: date ?? this.date,
       note: clearNote ? null : (note ?? this.note),
+      dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
       creditCardId:
           clearCreditCardId ? null : (creditCardId ?? this.creditCardId),
       linkedBorrowedRecordId: clearLinkedBorrowedRecordId
@@ -172,6 +284,28 @@ class LendRecord {
   }
 
   static LendRecord withSyncedFinanceTotals(LendRecord record) {
+    if (record.usesReducingBalance) {
+      final principal = record.principalAmount;
+      final rate = record.interestRatePerHundred;
+      if (principal == null || principal <= 0 || rate == null || rate <= 0) {
+        return record;
+      }
+      final ledger = snapshotFinanceLedger(
+        originalPrincipal: principal,
+        ratePerHundredPerMonth: rate,
+        startDate: record.date,
+        payments: record.financePayments,
+      );
+      return record.copyWith(
+        financePayments: ledger.payments,
+        paidAmount: ledger.totalPaid,
+        status: ledger.isSettled
+            ? LendStatus.settled
+            : ledger.totalPaid > 0
+                ? LendStatus.partial
+                : LendStatus.pending,
+      );
+    }
     if (!record.hasFinanceSchedule) return record;
     final paid = record.financeInstallments.fold(0.0, (sum, e) => sum + e.paidAmount);
     return record.copyWith(

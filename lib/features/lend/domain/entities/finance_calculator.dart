@@ -1,5 +1,10 @@
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_installment.dart';
+import 'package:mysphere/features/lend/domain/entities/finance_payment.dart';
+
+/// Indian rupee-interest uses a 30-day month:
+/// accrued = outstandingPrincipal × (ratePerHundred / 100) × (days / 30).
+const int financeDaysPerMonth = 30;
 
 class FinanceSetupResult {
   const FinanceSetupResult({
@@ -15,43 +20,264 @@ class FinanceSetupResult {
 
   final double principalAmount;
   final double ratePerHundredPerMonth;
-  final int tenureMonths;
+  final int? tenureMonths;
   final FinanceRepaymentStyle style;
   final double monthlyInterestAmount;
   final double totalInterestAmount;
   final double totalRepayableAmount;
   final List<FinanceInstallment> schedule;
+
+  bool get isOpenEnded => tenureMonths == null || tenureMonths! <= 0;
+
+  bool get usesReducingBalance =>
+      style == FinanceRepaymentStyle.reducingBalance;
+}
+
+class FinancePaymentAllocation {
+  const FinancePaymentAllocation({
+    required this.interestPortion,
+    required this.principalPortion,
+    required this.principalAfter,
+    required this.unpaidInterestAfter,
+  });
+
+  final double interestPortion;
+  final double principalPortion;
+  final double principalAfter;
+  final double unpaidInterestAfter;
+}
+
+class FinanceLedgerSnapshot {
+  const FinanceLedgerSnapshot({
+    required this.originalPrincipal,
+    required this.outstandingPrincipal,
+    required this.unpaidInterest,
+    required this.accruedInterest,
+    required this.accrualDays,
+    required this.interestFromDate,
+    required this.lastPaymentDate,
+    required this.totalPaid,
+    required this.interestCollected,
+    required this.principalCollected,
+    required this.amountDue,
+    required this.isSettled,
+    required this.payments,
+    required this.nextInterestDueDate,
+  });
+
+  final double originalPrincipal;
+  final double outstandingPrincipal;
+  final double unpaidInterest;
+  final double accruedInterest;
+  final int accrualDays;
+  final DateTime interestFromDate;
+  final DateTime? lastPaymentDate;
+  final double totalPaid;
+  final double interestCollected;
+  final double principalCollected;
+  final double amountDue;
+  final bool isSettled;
+  final List<FinancePayment> payments;
+  final DateTime? nextInterestDueDate;
+}
+
+double roundFinanceMoney(double value) =>
+    double.parse(value.toStringAsFixed(2));
+
+DateTime financeDateOnly(DateTime date) =>
+    DateTime(date.year, date.month, date.day);
+
+int financeAccrualDays(DateTime from, DateTime to) {
+  final days =
+      financeDateOnly(to).difference(financeDateOnly(from)).inDays;
+  return days < 0 ? 0 : days;
+}
+
+/// Interest for [days] on outstanding principal. 30-day month convention.
+double financeAccruedInterest({
+  required double outstandingPrincipal,
+  required double ratePerHundredPerMonth,
+  required int days,
+}) {
+  if (outstandingPrincipal <= 0 ||
+      ratePerHundredPerMonth <= 0 ||
+      days <= 0) {
+    return 0;
+  }
+  return roundFinanceMoney(
+    outstandingPrincipal *
+        (ratePerHundredPerMonth / 100) *
+        (days / financeDaysPerMonth),
+  );
+}
+
+FinancePaymentAllocation allocateReducingBalancePayment({
+  required double outstandingPrincipal,
+  required double unpaidInterest,
+  required double newlyAccruedInterest,
+  required double paymentAmount,
+}) {
+  final interestDue =
+      roundFinanceMoney(unpaidInterest + newlyAccruedInterest);
+  final interestPortion =
+      paymentAmount < interestDue ? paymentAmount : interestDue;
+  final leftover = roundFinanceMoney(paymentAmount - interestPortion);
+  final principalPortion = leftover < outstandingPrincipal
+      ? leftover
+      : outstandingPrincipal;
+  return FinancePaymentAllocation(
+    interestPortion: roundFinanceMoney(interestPortion),
+    principalPortion: roundFinanceMoney(principalPortion),
+    principalAfter:
+        roundFinanceMoney(outstandingPrincipal - principalPortion),
+    unpaidInterestAfter:
+        roundFinanceMoney(interestDue - interestPortion),
+  );
+}
+
+List<FinancePayment> replayFinancePayments({
+  required double originalPrincipal,
+  required double ratePerHundredPerMonth,
+  required DateTime startDate,
+  required List<FinancePayment> payments,
+}) {
+  final sorted = [...payments]..sort((a, b) {
+      final byDate =
+          financeDateOnly(a.date).compareTo(financeDateOnly(b.date));
+      if (byDate != 0) return byDate;
+      return a.uuid.compareTo(b.uuid);
+    });
+
+  var principal = originalPrincipal;
+  var unpaidInterest = 0.0;
+  var cursor = startDate;
+  final result = <FinancePayment>[];
+
+  for (final payment in sorted) {
+    final days = financeAccrualDays(cursor, payment.date);
+    final accrued = financeAccruedInterest(
+      outstandingPrincipal: principal,
+      ratePerHundredPerMonth: ratePerHundredPerMonth,
+      days: days,
+    );
+    final alloc = allocateReducingBalancePayment(
+      outstandingPrincipal: principal,
+      unpaidInterest: unpaidInterest,
+      newlyAccruedInterest: accrued,
+      paymentAmount: payment.amount,
+    );
+    result.add(
+      payment.copyWith(
+        interestPortion: alloc.interestPortion,
+        principalPortion: alloc.principalPortion,
+        principalAfter: alloc.principalAfter,
+        unpaidInterestAfter: alloc.unpaidInterestAfter,
+      ),
+    );
+    principal = alloc.principalAfter;
+    unpaidInterest = alloc.unpaidInterestAfter;
+    cursor = payment.date;
+  }
+  return result;
+}
+
+FinanceLedgerSnapshot snapshotFinanceLedger({
+  required double originalPrincipal,
+  required double ratePerHundredPerMonth,
+  required DateTime startDate,
+  required List<FinancePayment> payments,
+  DateTime? asOf,
+}) {
+  final replayed = replayFinancePayments(
+    originalPrincipal: originalPrincipal,
+    ratePerHundredPerMonth: ratePerHundredPerMonth,
+    startDate: startDate,
+    payments: payments,
+  );
+
+  var principal = originalPrincipal;
+  var unpaid = 0.0;
+  var cursor = startDate;
+  var totalPaid = 0.0;
+  var interestCollected = 0.0;
+  var principalCollected = 0.0;
+  DateTime? lastPay;
+
+  for (final payment in replayed) {
+    totalPaid += payment.amount;
+    interestCollected += payment.interestPortion;
+    principalCollected += payment.principalPortion;
+    principal = payment.principalAfter;
+    unpaid = payment.unpaidInterestAfter;
+    cursor = payment.date;
+    lastPay = payment.date;
+  }
+
+  final now = asOf ?? DateTime.now();
+  final days = financeAccrualDays(cursor, now);
+  final accrued = financeAccruedInterest(
+    outstandingPrincipal: principal,
+    ratePerHundredPerMonth: ratePerHundredPerMonth,
+    days: days,
+  );
+  final settled =
+      principal <= 0.005 && unpaid <= 0.005 && accrued <= 0.005;
+
+  return FinanceLedgerSnapshot(
+    originalPrincipal: originalPrincipal,
+    outstandingPrincipal: principal,
+    unpaidInterest: unpaid,
+    accruedInterest: accrued,
+    accrualDays: days,
+    interestFromDate: cursor,
+    lastPaymentDate: lastPay,
+    totalPaid: roundFinanceMoney(totalPaid),
+    interestCollected: roundFinanceMoney(interestCollected),
+    principalCollected: roundFinanceMoney(principalCollected),
+    amountDue: roundFinanceMoney(principal + unpaid + accrued),
+    isSettled: settled,
+    payments: replayed,
+    nextInterestDueDate:
+        settled ? null : financeAddMonths(cursor, 1),
+  );
 }
 
 FinanceSetupResult? calculateFinanceSetup({
   required double principalAmount,
   required double ratePerHundredPerMonth,
-  required int tenureMonths,
+  int? tenureMonths,
   required FinanceRepaymentStyle style,
   required DateTime startDate,
 }) {
-  if (principalAmount <= 0 || ratePerHundredPerMonth <= 0 || tenureMonths <= 0) {
+  if (principalAmount <= 0 || ratePerHundredPerMonth <= 0) {
     return null;
   }
 
-  final monthlyInterest = double.parse(
-    (principalAmount * (ratePerHundredPerMonth / 100)).toStringAsFixed(2),
+  final tenure =
+      (tenureMonths != null && tenureMonths > 0) ? tenureMonths : null;
+  final reducing = style == FinanceRepaymentStyle.reducingBalance;
+  if (!reducing && tenure == null) return null;
+
+  final monthlyInterest = roundFinanceMoney(
+    principalAmount * (ratePerHundredPerMonth / 100),
   );
-  final totalInterest = double.parse(
-    (monthlyInterest * tenureMonths).toStringAsFixed(2),
-  );
-  final schedule = buildFinanceSchedule(
-    principalAmount: principalAmount,
-    ratePerHundredPerMonth: ratePerHundredPerMonth,
-    tenureMonths: tenureMonths,
-    style: style,
-    startDate: startDate,
-  );
+  final totalInterest = tenure == null
+      ? 0.0
+      : roundFinanceMoney(monthlyInterest * tenure);
+  final schedule = reducing || tenure == null
+      ? const <FinanceInstallment>[]
+      : buildFinanceSchedule(
+          principalAmount: principalAmount,
+          ratePerHundredPerMonth: ratePerHundredPerMonth,
+          tenureMonths: tenure,
+          style: style,
+          startDate: startDate,
+        );
 
   return FinanceSetupResult(
     principalAmount: principalAmount,
     ratePerHundredPerMonth: ratePerHundredPerMonth,
-    tenureMonths: tenureMonths,
+    tenureMonths: tenure,
     style: style,
     monthlyInterestAmount: monthlyInterest,
     totalInterestAmount: totalInterest,
@@ -67,18 +293,16 @@ List<FinanceInstallment> buildFinanceSchedule({
   required FinanceRepaymentStyle style,
   required DateTime startDate,
 }) {
-  final monthlyInterest = double.parse(
-    (principalAmount * (ratePerHundredPerMonth / 100)).toStringAsFixed(2),
+  final monthlyInterest = roundFinanceMoney(
+    principalAmount * (ratePerHundredPerMonth / 100),
   );
 
   if (style == FinanceRepaymentStyle.fullSettlementAtEnd) {
     return [
       FinanceInstallment(
         number: 1,
-        dueDate: _addMonths(startDate, tenureMonths),
-        interestDue: double.parse(
-          (monthlyInterest * tenureMonths).toStringAsFixed(2),
-        ),
+        dueDate: financeAddMonths(startDate, tenureMonths),
+        interestDue: roundFinanceMoney(monthlyInterest * tenureMonths),
         principalDue: principalAmount,
       ),
     ];
@@ -88,7 +312,7 @@ List<FinanceInstallment> buildFinanceSchedule({
     final isLast = index == tenureMonths - 1;
     return FinanceInstallment(
       number: index + 1,
-      dueDate: _addMonths(startDate, index + 1),
+      dueDate: financeAddMonths(startDate, index + 1),
       interestDue: monthlyInterest,
       principalDue: isLast ? principalAmount : 0,
     );
@@ -115,7 +339,7 @@ List<FinanceInstallment> rebuildFinanceSchedulePreservingPayments({
   }).toList();
 }
 
-DateTime _addMonths(DateTime date, int months) {
+DateTime financeAddMonths(DateTime date, int months) {
   final month = date.month - 1 + months;
   final year = date.year + month ~/ 12;
   final monthIndex = month % 12;

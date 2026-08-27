@@ -16,6 +16,8 @@ import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart'
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/credit_cards/presentation/screens/credit_cards_screen.dart';
 import 'package:mysphere/features/credit_cards/presentation/widgets/credit_card_plastic.dart';
+import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
+import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
 
 class CreditCardDetailScreen extends ConsumerWidget {
   const CreditCardDetailScreen({super.key, required this.cardId});
@@ -26,6 +28,8 @@ class CreditCardDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final overview = ref.watch(creditCardsOverviewProvider);
     final activities = ref.watch(creditCardActivitiesProvider(cardId));
+    ref.watch(lendControllerProvider);
+    final lendRecords = ref.watch(lendRecordsProvider).valueOrNull ?? const [];
     final money = ref.watch(currencyFormatterProvider);
     final symbol = ref.watch(currencySymbolProvider);
 
@@ -55,6 +59,7 @@ class CreditCardDetailScreen extends ConsumerWidget {
         }
 
         final card = view.card;
+        final linkedRecords = _linkedRecordsForCard(lendRecords, card.uuid);
         return Scaffold(
           appBar: AppBar(
             title: Text(card.displayName),
@@ -222,6 +227,27 @@ class CreditCardDetailScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 20),
+              if (linkedRecords.isNotEmpty) ...[
+                Text(
+                  'Linked on this card',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 10),
+                ...linkedRecords.map(
+                  (record) => _LinkedLendTile(
+                    record: record,
+                    money: money,
+                    onTap: () {
+                      if (record.isEmi) {
+                        context.push('/lend/emi/${record.uuid}');
+                      } else {
+                        context.push('/lend');
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
               Text(
                 'Activity',
                 style: Theme.of(context).textTheme.titleMedium,
@@ -514,6 +540,96 @@ class _ActionChip extends StatelessWidget {
   }
 }
 
+List<LendRecord> _linkedRecordsForCard(
+  List<LendRecord> records,
+  String cardId,
+) {
+  return records
+      .where(
+        (r) =>
+            r.creditCardId == cardId &&
+            r.direction == LendDirection.borrowed &&
+            (r.kind == LendRecordKind.emi ||
+                r.kind == LendRecordKind.cardPurchase),
+      )
+      .toList();
+}
+
+class _LinkedLendTile extends StatelessWidget {
+  const _LinkedLendTile({
+    required this.record,
+    required this.money,
+    required this.onTap,
+  });
+
+  final LendRecord record;
+  final CurrencyFormatter money;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = record.itemName?.trim().isNotEmpty == true
+        ? record.itemName!.trim()
+        : record.personName;
+    final kind = record.isEmi ? 'EMI' : 'Card purchase';
+    final progress = record.emiProgressLabel;
+    final subtitle = [
+      kind,
+      record.personName,
+      ?progress,
+    ].join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: CustomCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: context.outflowColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                record.isEmi
+                    ? Icons.calendar_month_outlined
+                    : Icons.shopping_bag_outlined,
+                color: context.outflowColor,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleSmall),
+                  Text(
+                    subtitle,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.textSecondary,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              money.format(record.remaining),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: context.outflowColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ActivityTile extends StatelessWidget {
   const _ActivityTile({
     required this.activity,
@@ -532,6 +648,15 @@ class _ActivityTile extends StatelessWidget {
     final signed = delta >= 0
         ? '+${money.format(delta)}'
         : '−${money.format(delta.abs())}';
+
+    final kindLabel =
+        activity.linkedLendRecordId != null &&
+                activity.type == CreditCardActivityType.purchase
+            ? (activity.title.startsWith('EMI') ? 'EMI' : 'Card purchase')
+            : creditCardActivityLabel(activity.type);
+    final subtitle =
+        '$kindLabel · ${AppDateUtils.dayMonth(activity.date)}'
+        '${activity.feeAmount > 0 ? ' · fee ${money.format(activity.feeAmount)}' : ''}';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -558,8 +683,7 @@ class _ActivityTile extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   Text(
-                    '${creditCardActivityLabel(activity.type)} · ${AppDateUtils.dayMonth(activity.date)}'
-                    '${activity.feeAmount > 0 ? ' · fee ${money.format(activity.feeAmount)}' : ''}',
+                    subtitle,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: context.textSecondary,
                         ),

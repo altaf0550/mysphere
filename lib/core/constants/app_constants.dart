@@ -35,6 +35,7 @@ enum LendRecordKind { cash, emi, cardPurchase, finance }
 enum EmiInstallmentStatus { pending, partial, paid, overdue }
 
 enum FinanceRepaymentStyle {
+  reducingBalance,
   interestOnlyThenPrincipal,
   fullSettlementAtEnd,
 }

@@ -347,6 +347,7 @@ class CreditCardController {
     String? existingTransactionUuid,
     String? linkedLendRecordId,
     bool affectsStatementDue = true,
+    bool enforceLimit = true,
   }) async {
     if (amount <= 0 && type != CreditCardActivityType.adjustment) {
       return 'Enter a valid amount.';
@@ -396,7 +397,7 @@ class CreditCardController {
       createdAt: DateTime.now(),
     );
 
-    if (activity.outstandingDelta > 0) {
+    if (enforceLimit && activity.outstandingDelta > 0) {
       final over = await _sharedLimitExceeded(
         cardId: cardId,
         extraOutstanding: activity.outstandingDelta,

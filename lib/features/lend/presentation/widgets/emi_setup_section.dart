@@ -58,11 +58,13 @@ class EmiSetupSection extends StatefulWidget {
     required this.currencySymbol,
     required this.onResultChanged,
     this.initial,
+    this.startDateLabel = 'Taken date',
   });
 
   final String currencySymbol;
   final ValueChanged<EmiSetupResult?> onResultChanged;
   final EmiSetupInitial? initial;
+  final String startDateLabel;
 
   @override
   State<EmiSetupSection> createState() => EmiSetupSectionState();
@@ -182,7 +184,7 @@ class EmiSetupSectionState extends State<EmiSetupSection> {
         ),
         const SizedBox(height: 12),
         _DatePickerTile(
-          label: 'Loan Taken On',
+          label: widget.startDateLabel,
           date: _startDate,
           onTap: () async {
             final picked = await showDatePicker(

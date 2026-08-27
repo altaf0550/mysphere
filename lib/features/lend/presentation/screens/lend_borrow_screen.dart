@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
+import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
@@ -42,9 +44,18 @@ class LendBorrowScreen extends ConsumerWidget {
         children: [
           _SummaryStrip(),
           const SizedBox(height: 12),
-          const _LendSearchBar(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                const Expanded(child: _LendSearchBar()),
+                const SizedBox(width: 8),
+                const _LendFilterButton(),
+              ],
+            ),
+          ),
+          if (filter.isActive) const _ActiveFilterBar(),
           const SizedBox(height: 8),
-          _FilterChips(filter: filter, ref: ref),
           Expanded(
             child: records.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -53,11 +64,12 @@ class LendBorrowScreen extends ConsumerWidget {
                 if (list.isEmpty) {
                   return _EmptyLendState(
                     hasActiveSearch: hasActiveSearch,
-                    hasKindFilter: filter != null,
+                    hasActiveFilter: filter.isActive,
                     onClearSearch: () =>
                         ref.read(lendSearchQueryProvider.notifier).clear(),
-                    onClearFilter: () =>
-                        ref.read(lendFilterProvider.notifier).state = null,
+                    onClearFilter: () => ref
+                        .read(lendFilterProvider.notifier)
+                        .state = const LendListFilter(),
                   );
                 }
                 return ListView.builder(
@@ -72,7 +84,7 @@ class LendBorrowScreen extends ConsumerWidget {
                       onTap: () {
                         if (record.hasEmiSchedule) {
                           context.push('/lend/emi/${record.uuid}');
-                        } else if (record.hasFinanceSchedule) {
+                        } else if (record.hasFinanceTracking) {
                           context.push('/lend/finance/${record.uuid}');
                         } else {
                           showLendRecordSheet(context, ref, record: record);
@@ -82,12 +94,12 @@ class LendBorrowScreen extends ConsumerWidget {
                           showLendRecordSheet(context, ref, record: record),
                       onRecordPayment: record.status == LendStatus.settled ||
                               record.hasEmiSchedule ||
-                              record.hasFinanceSchedule
+                              record.hasFinanceTracking
                           ? null
                           : () => _showPaymentSheet(context, ref, record),
                       onViewSchedule: record.hasEmiSchedule
                           ? () => context.push('/lend/emi/${record.uuid}')
-                          : record.hasFinanceSchedule
+                          : record.hasFinanceTracking
                               ? () =>
                                   context.push('/lend/finance/${record.uuid}')
                               : null,
@@ -196,8 +208,12 @@ Future<bool> showLendRecordSheet(
     );
     final itemController =
         TextEditingController(text: record?.itemName ?? '');
+    final descriptionController =
+        TextEditingController(text: record?.note ?? '');
     var direction = record?.direction ?? LendDirection.lent;
     var kind = record?.kind ?? LendRecordKind.cash;
+    var takenGivenDate = record?.date ?? DateTime.now();
+    DateTime? dueDate = record?.dueDate;
     String? creditCardId = record?.creditCardId;
     String? linkedBorrowedRecordId = record?.linkedBorrowedRecordId;
     EmiSetupResult? emiSetup;
@@ -318,7 +334,7 @@ Future<bool> showLendRecordSheet(
                     labelText: kind == LendRecordKind.emi
                         ? 'Item (e.g. Bike EMI)'
                         : kind == LendRecordKind.finance
-                            ? 'Finance Note (optional)'
+                            ? 'Item (optional)'
                         : 'Purchase Item',
                     icon: kind == LendRecordKind.emi
                         ? AppIcons.emi
@@ -327,6 +343,14 @@ Future<bool> showLendRecordSheet(
                         : AppIcons.creditCard,
                   ),
                 ],
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: descriptionController,
+                  labelText: 'Description (optional)',
+                  hintText: 'What this was for',
+                  icon: AppIcons.info,
+                  maxLines: 3,
+                ),
                 if (kind != LendRecordKind.emi && kind != LendRecordKind.finance) ...[
                   const SizedBox(height: 12),
                   AppTextField(
@@ -349,11 +373,31 @@ Future<bool> showLendRecordSheet(
                     icon: AppIcons.checkCircle,
                   ),
                 ],
+                if (kind != LendRecordKind.emi &&
+                    kind != LendRecordKind.finance) ...[
+                  const SizedBox(height: 12),
+                  _FormDateTile(
+                    label: lendTakenGivenDateLabel(direction),
+                    date: takenGivenDate,
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: takenGivenDate,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2035),
+                      );
+                      if (picked != null) {
+                        setState(() => takenGivenDate = picked);
+                      }
+                    },
+                  ),
+                ],
                 if (kind == LendRecordKind.emi) ...[
                   const SizedBox(height: 16),
                   EmiSetupSection(
                     key: emiSetupKey,
                     currencySymbol: currencySymbol,
+                    startDateLabel: lendTakenGivenDateLabel(direction),
                     initial: isEdit && record.isEmi
                         ? EmiSetupInitial.fromRecord(record)
                         : null,
@@ -418,15 +462,36 @@ Future<bool> showLendRecordSheet(
                   FinanceSetupSection(
                     key: financeSetupKey,
                     currencySymbol: currencySymbol,
+                    startDateLabel: lendTakenGivenDateLabel(direction),
                     initialPrincipal: record?.principalAmount,
                     initialRatePerHundred: record?.interestRatePerHundred,
                     initialTenureMonths: record?.financeTenureMonths,
                     initialStyle: record?.financeRepaymentStyle ??
-                        FinanceRepaymentStyle.interestOnlyThenPrincipal,
+                        FinanceRepaymentStyle.reducingBalance,
                     initialStartDate: record?.date,
                     onChanged: (result) => financeSetup = result,
                   ),
                 ],
+                const SizedBox(height: 12),
+                _FormDateTile(
+                  label: 'Due date (optional)',
+                  date: dueDate,
+                  emptyLabel: 'Not set',
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: dueDate ?? takenGivenDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2035),
+                    );
+                    if (picked != null) {
+                      setState(() => dueDate = picked);
+                    }
+                  },
+                  onClear: dueDate == null
+                      ? null
+                      : () => setState(() => dueDate = null),
+                ),
                 if (direction == LendDirection.borrowed &&
                     (kind == LendRecordKind.emi ||
                         kind == LendRecordKind.cardPurchase)) ...[
@@ -482,6 +547,9 @@ Future<bool> showLendRecordSheet(
                   onPressed: () async {
                     final paid =
                         double.tryParse(paidController.text.trim()) ?? 0;
+                    final description = descriptionController.text.trim();
+                    final descriptionOrNull =
+                        description.isEmpty ? null : description;
 
                     if (nameController.text.trim().isEmpty) {
                       await AppDialogManager.error(
@@ -520,6 +588,10 @@ Future<bool> showLendRecordSheet(
                             direction: direction,
                             kind: kind,
                             date: startDate,
+                            note: descriptionOrNull,
+                            clearNote: descriptionOrNull == null,
+                            dueDate: dueDate,
+                            clearDueDate: dueDate == null,
                             itemName: itemController.text.trim().isEmpty
                                 ? null
                                 : itemController.text.trim(),
@@ -547,6 +619,8 @@ Future<bool> showLendRecordSheet(
                           direction: direction,
                           kind: kind,
                           startDate: startDate,
+                          note: descriptionOrNull,
+                          dueDate: dueDate,
                           itemName: itemController.text.trim().isEmpty
                               ? null
                               : itemController.text.trim(),
@@ -569,28 +643,36 @@ Future<bool> showLendRecordSheet(
                           context,
                           title: 'Invalid Finance Setup',
                           message:
-                              'Enter principal, monthly interest per ₹100, and a valid tenure.',
+                              'Enter principal and monthly interest per ₹100. Tenure is optional for open-ended loans.',
                         );
                         return;
                       }
                       final startDate =
                           financeSetupKey.currentState?.startDate ?? DateTime.now();
+                      final totalAmount = setup.usesReducingBalance
+                          ? setup.principalAmount
+                          : setup.totalRepayableAmount;
 
                       if (isEdit) {
                         ok = await controller.saveRecord(
                           record.copyWith(
                             personName: nameController.text.trim(),
-                            totalAmount: setup.totalRepayableAmount,
+                            totalAmount: totalAmount,
                             paidAmount: record.paidAmount,
                             direction: direction,
                             kind: kind,
                             date: startDate,
+                            note: descriptionOrNull,
+                            clearNote: descriptionOrNull == null,
+                            dueDate: dueDate,
+                            clearDueDate: dueDate == null,
                             itemName: itemController.text.trim().isEmpty
                                 ? null
                                 : itemController.text.trim(),
                             principalAmount: setup.principalAmount,
                             interestRatePerHundred: setup.ratePerHundredPerMonth,
                             financeTenureMonths: setup.tenureMonths,
+                            clearFinanceTenureMonths: setup.tenureMonths == null,
                             financeRepaymentStyle: setup.style,
                             installments: const [],
                             clearItemName:
@@ -604,10 +686,12 @@ Future<bool> showLendRecordSheet(
                       } else {
                         ok = await controller.add(
                           personName: nameController.text,
-                          totalAmount: setup.totalRepayableAmount,
+                          totalAmount: totalAmount,
                           direction: direction,
                           kind: kind,
                           startDate: startDate,
+                          note: descriptionOrNull,
+                          dueDate: dueDate,
                           itemName: itemController.text.trim().isEmpty
                               ? null
                               : itemController.text.trim(),
@@ -648,6 +732,11 @@ Future<bool> showLendRecordSheet(
                             paidAmount: paid,
                             direction: direction,
                             kind: kind,
+                            date: takenGivenDate,
+                            note: descriptionOrNull,
+                            clearNote: descriptionOrNull == null,
+                            dueDate: dueDate,
+                            clearDueDate: dueDate == null,
                             itemName: itemController.text.trim().isEmpty
                                 ? null
                                 : itemController.text.trim(),
@@ -672,6 +761,9 @@ Future<bool> showLendRecordSheet(
                           totalAmount: amount,
                           direction: direction,
                           kind: kind,
+                          startDate: takenGivenDate,
+                          note: descriptionOrNull,
+                          dueDate: dueDate,
                           itemName: itemController.text.trim().isEmpty
                               ? null
                               : itemController.text.trim(),
@@ -743,6 +835,77 @@ Future<bool> showLendRecordSheet(
   return deleted == true;
 }
 
+class _FormDateTile extends StatelessWidget {
+  const _FormDateTile({
+    required this.label,
+    required this.onTap,
+    this.date,
+    this.emptyLabel = 'Not set',
+    this.onClear,
+  });
+
+  final String label;
+  final DateTime? date;
+  final String emptyLabel;
+  final VoidCallback onTap;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: context.borderColor),
+        ),
+        child: Row(
+          children: [
+            Icon(AppIcons.calendar, size: 18, color: context.textSecondary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.textSecondary,
+                        ),
+                  ),
+                  Text(
+                    date != null ? AppDateUtils.full(date!) : emptyLabel,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: date != null ? null : context.textSecondary,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            if (onClear != null)
+              IconButton(
+                tooltip: 'Clear',
+                onPressed: onClear,
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: context.textSecondary,
+                ),
+              )
+            else
+              Icon(Icons.chevron_right, color: context.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _LendSearchBar extends ConsumerStatefulWidget {
   const _LendSearchBar();
 
@@ -791,7 +954,7 @@ class _LendSearchBarState extends ConsumerState<_LendSearchBar> {
     final hasText = _controller.text.isNotEmpty;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.zero,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         decoration: BoxDecoration(
@@ -847,19 +1010,19 @@ class _LendSearchBarState extends ConsumerState<_LendSearchBar> {
 class _EmptyLendState extends StatelessWidget {
   const _EmptyLendState({
     required this.hasActiveSearch,
-    required this.hasKindFilter,
+    required this.hasActiveFilter,
     required this.onClearSearch,
     required this.onClearFilter,
   });
 
   final bool hasActiveSearch;
-  final bool hasKindFilter;
+  final bool hasActiveFilter;
   final VoidCallback onClearSearch;
   final VoidCallback onClearFilter;
 
   @override
   Widget build(BuildContext context) {
-    final filteredEmpty = hasActiveSearch || hasKindFilter;
+    final filteredEmpty = hasActiveSearch || hasActiveFilter;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -898,10 +1061,10 @@ class _EmptyLendState extends StatelessWidget {
                       onPressed: onClearSearch,
                       child: const Text('Clear search'),
                     ),
-                  if (hasKindFilter)
+                  if (hasActiveFilter)
                     TextButton(
                       onPressed: onClearFilter,
-                      child: const Text('Clear type filter'),
+                      child: const Text('Clear filters'),
                     ),
                 ],
               ),
@@ -1001,56 +1164,499 @@ class _SummaryCard extends ConsumerWidget {
   }
 }
 
-class _FilterChips extends StatelessWidget {
-  const _FilterChips({required this.filter, required this.ref});
-
-  final LendRecordKind? filter;
-  final WidgetRef ref;
+class _LendFilterButton extends ConsumerWidget {
+  const _LendFilterButton();
 
   @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final filter = ref.watch(lendFilterProvider);
+    final active = filter.isActive;
+    final accent = context.portfolioColor;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          showLendFilterDialog(context);
+        },
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active
+                ? accent.withValues(alpha: context.isDark ? 0.18 : 0.12)
+                : context.surfaceColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: active
+                  ? accent.withValues(alpha: 0.55)
+                  : context.borderColor,
+            ),
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(
+                Icons.tune_rounded,
+                color: active ? accent : context.textSecondary,
+              ),
+              if (active)
+                Positioned(
+                  right: -6,
+                  top: -6,
+                  child: Container(
+                    height: 16,
+                    constraints: const BoxConstraints(minWidth: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '${filter.activeCount}',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveFilterBar extends ConsumerWidget {
+  const _ActiveFilterBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final filter = ref.watch(lendFilterProvider);
+    final chips = <({String label, VoidCallback onClear})>[
+      if (filter.direction != null)
+        (
+          label: lendDirectionFilterLabel(filter.direction!),
+          onClear: () => ref.read(lendFilterProvider.notifier).state =
+              filter.copyWith(clearDirection: true),
+        ),
+      if (filter.kind != null)
+        (
+          label: filter.kind == LendRecordKind.cardPurchase
+              ? 'Card'
+              : lendKindLabel(filter.kind!),
+          onClear: () => ref.read(lendFilterProvider.notifier).state =
+              filter.copyWith(clearKind: true),
+        ),
+      if (filter.status != null)
+        (
+          label: lendStatusLabel(filter.status!),
+          onClear: () => ref.read(lendFilterProvider.notifier).state =
+              filter.copyWith(clearStatus: true),
+        ),
+      if (filter.overdueOnly)
+        (
+          label: 'Overdue',
+          onClear: () => ref.read(lendFilterProvider.notifier).state =
+              filter.copyWith(overdueOnly: false),
+        ),
+      if (filter.dueThisMonthOnly)
+        (
+          label: 'Due this month',
+          onClear: () => ref.read(lendFilterProvider.notifier).state =
+              filter.copyWith(dueThisMonthOnly: false),
+        ),
+      if (filter.linkedToCardOnly)
+        (
+          label: 'Linked to card',
+          onClear: () => ref.read(lendFilterProvider.notifier).state =
+              filter.copyWith(linkedToCardOnly: false),
+        ),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
       child: Row(
         children: [
-          _chip(context, 'All', null),
-          ...LendRecordKind.values.map(
-            (k) => _chip(context, lendKindLabel(k), k),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final chip in chips)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: InputChip(
+                        label: Text(chip.label),
+                        visualDensity: VisualDensity.compact,
+                        onDeleted: chip.onClear,
+                        onPressed: chip.onClear,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => ref.read(lendFilterProvider.notifier).state =
+                const LendListFilter(),
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Clear'),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _chip(BuildContext context, String label, LendRecordKind? type) {
-    final selected = filter == type;
-    final accent = switch (type) {
-      null => context.inflowColor,
-      LendRecordKind.cash => context.inflowColor,
-      LendRecordKind.emi => context.emiColor,
-      LendRecordKind.cardPurchase => context.cardPurchaseColor,
-      LendRecordKind.finance => context.warningColor,
-    };
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: FilterChip(
-        label: Text(
-          label,
-          style: selected
-              ? TextStyle(color: accent, fontWeight: FontWeight.w600)
-              : null,
+Future<void> showLendFilterDialog(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => const _LendFilterDialog(),
+  );
+}
+
+class _LendFilterDialog extends ConsumerStatefulWidget {
+  const _LendFilterDialog();
+
+  @override
+  ConsumerState<_LendFilterDialog> createState() => _LendFilterDialogState();
+}
+
+class _LendFilterDialogState extends ConsumerState<_LendFilterDialog> {
+  late LendListFilter _draft;
+
+  @override
+  void initState() {
+    super.initState();
+    _draft = ref.read(lendFilterProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      backgroundColor: Colors.transparent,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.82,
         ),
-        selected: selected,
-        onSelected: (_) {
-          ref.read(lendFilterProvider.notifier).state = type;
+        child: Material(
+          color: context.surfaceColor,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: context.borderColor),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 8, 8),
+                child: Row(
+                  children: [
+                    Text(
+                      'Filter',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(AppIcons.close),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _FilterSection(
+                        title: 'Direction',
+                        children: [
+                          _FilterChoice(
+                            label: 'All',
+                            selected: _draft.direction == null,
+                            onTap: () => setState(
+                              () => _draft =
+                                  _draft.copyWith(clearDirection: true),
+                            ),
+                          ),
+                          _FilterChoice(
+                            label: 'Owed to you',
+                            selected: _draft.direction == LendDirection.lent,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                direction: LendDirection.lent,
+                              ),
+                            ),
+                          ),
+                          _FilterChoice(
+                            label: 'You owe',
+                            selected:
+                                _draft.direction == LendDirection.borrowed,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                direction: LendDirection.borrowed,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      _FilterSection(
+                        title: 'Type',
+                        children: [
+                          _FilterChoice(
+                            label: 'All',
+                            selected: _draft.kind == null,
+                            onTap: () => setState(
+                              () =>
+                                  _draft = _draft.copyWith(clearKind: true),
+                            ),
+                          ),
+                          _FilterChoice(
+                            label: 'Cash',
+                            selected: _draft.kind == LendRecordKind.cash,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                kind: LendRecordKind.cash,
+                              ),
+                            ),
+                          ),
+                          _FilterChoice(
+                            label: 'EMI',
+                            selected: _draft.kind == LendRecordKind.emi,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                kind: LendRecordKind.emi,
+                              ),
+                            ),
+                          ),
+                          _FilterChoice(
+                            label: 'Card',
+                            selected:
+                                _draft.kind == LendRecordKind.cardPurchase,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                kind: LendRecordKind.cardPurchase,
+                              ),
+                            ),
+                          ),
+                          _FilterChoice(
+                            label: 'Finance',
+                            selected: _draft.kind == LendRecordKind.finance,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                kind: LendRecordKind.finance,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      _FilterSection(
+                        title: 'Status',
+                        children: [
+                          _FilterChoice(
+                            label: 'All',
+                            selected: _draft.status == null,
+                            onTap: () => setState(
+                              () => _draft =
+                                  _draft.copyWith(clearStatus: true),
+                            ),
+                          ),
+                          _FilterChoice(
+                            label: 'Pending',
+                            selected: _draft.status == LendStatus.pending,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                status: LendStatus.pending,
+                              ),
+                            ),
+                          ),
+                          _FilterChoice(
+                            label: 'Partial',
+                            selected: _draft.status == LendStatus.partial,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                status: LendStatus.partial,
+                              ),
+                            ),
+                          ),
+                          _FilterChoice(
+                            label: 'Settled',
+                            selected: _draft.status == LendStatus.settled,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                status: LendStatus.settled,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      _FilterSection(
+                        title: 'More',
+                        children: [
+                          _FilterChoice(
+                            label: 'Overdue',
+                            selected: _draft.overdueOnly,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                overdueOnly: !_draft.overdueOnly,
+                              ),
+                            ),
+                          ),
+                          _FilterChoice(
+                            label: 'Due this month',
+                            selected: _draft.dueThisMonthOnly,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                dueThisMonthOnly: !_draft.dueThisMonthOnly,
+                              ),
+                            ),
+                          ),
+                          _FilterChoice(
+                            label: 'Linked to a card',
+                            selected: _draft.linkedToCardOnly,
+                            onTap: () => setState(
+                              () => _draft = _draft.copyWith(
+                                linkedToCardOnly: !_draft.linkedToCardOnly,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          setState(() => _draft = const LendListFilter());
+                          ref.read(lendFilterProvider.notifier).state =
+                              const LendListFilter();
+                          Navigator.pop(context);
+                        },
+                        child: const Text('Clear'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () {
+                          ref.read(lendFilterProvider.notifier).state = _draft;
+                          Navigator.pop(context);
+                        },
+                        child: const Text('Apply'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterSection extends StatelessWidget {
+  const _FilterSection({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: context.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: children,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChoice extends StatelessWidget {
+  const _FilterChoice({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = context.portfolioColor;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
         },
-        selectedColor: accent.withValues(alpha: 0.15),
-        checkmarkColor: accent,
-        side: selected
-            ? BorderSide(color: accent.withValues(alpha: 0.4))
-            : BorderSide(color: context.borderColor),
-        backgroundColor: context.surfaceColor,
+        borderRadius: BorderRadius.circular(20),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected
+                ? accent.withValues(alpha: context.isDark ? 0.2 : 0.12)
+                : context.surfaceColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected
+                  ? accent.withValues(alpha: 0.55)
+                  : context.borderColor,
+            ),
+          ),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: selected ? accent : context.textPrimary,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                ),
+          ),
+        ),
       ),
     );
   }

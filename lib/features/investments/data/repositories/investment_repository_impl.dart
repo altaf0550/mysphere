@@ -84,7 +84,9 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
       yield const [];
       return;
     }
-    await _migrateLocalIfNeeded();
+    try {
+      await _migrateLocalIfNeeded();
+    } catch (_) {}
     await for (final snap in _collection.snapshots()) {
       yield await _fromDocsSynced(snap.docs);
     }

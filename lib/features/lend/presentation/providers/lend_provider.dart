@@ -8,17 +8,24 @@ import 'package:mysphere/features/investments/domain/entities/investment.dart';
 import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_installment.dart';
+import 'package:mysphere/features/lend/domain/entities/finance_payment.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
+import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
+import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:uuid/uuid.dart';
 
 final lendRecordsProvider = StreamProvider<List<LendRecord>>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull;
+  if (user == null) return Stream.value(const []);
   final repo = ref.watch(lendRepositoryProvider);
-  return repo.watchAll();
+  return Stream.fromFuture(user.getIdToken()).asyncExpand((_) => repo.watchAll());
 });
 
-final lendFilterProvider = StateProvider<LendRecordKind?>((ref) => null);
+final lendFilterProvider = StateProvider<LendListFilter>(
+  (ref) => const LendListFilter(),
+);
 
 final lendSearchQueryProvider =
     NotifierProvider<LendSearchQueryNotifier, String>(
@@ -95,6 +102,94 @@ bool matchesLendSearch(LendRecord record, String query) {
   return tokens.every(haystack.contains);
 }
 
+class LendListFilter {
+  const LendListFilter({
+    this.kind,
+    this.direction,
+    this.status,
+    this.overdueOnly = false,
+    this.dueThisMonthOnly = false,
+    this.linkedToCardOnly = false,
+  });
+
+  final LendRecordKind? kind;
+  final LendDirection? direction;
+  final LendStatus? status;
+  final bool overdueOnly;
+  final bool dueThisMonthOnly;
+  final bool linkedToCardOnly;
+
+  bool get isActive =>
+      kind != null ||
+      direction != null ||
+      status != null ||
+      overdueOnly ||
+      dueThisMonthOnly ||
+      linkedToCardOnly;
+
+  int get activeCount =>
+      (kind != null ? 1 : 0) +
+      (direction != null ? 1 : 0) +
+      (status != null ? 1 : 0) +
+      (overdueOnly ? 1 : 0) +
+      (dueThisMonthOnly ? 1 : 0) +
+      (linkedToCardOnly ? 1 : 0);
+
+  LendListFilter copyWith({
+    LendRecordKind? kind,
+    LendDirection? direction,
+    LendStatus? status,
+    bool? overdueOnly,
+    bool? dueThisMonthOnly,
+    bool? linkedToCardOnly,
+    bool clearKind = false,
+    bool clearDirection = false,
+    bool clearStatus = false,
+  }) {
+    return LendListFilter(
+      kind: clearKind ? null : (kind ?? this.kind),
+      direction: clearDirection ? null : (direction ?? this.direction),
+      status: clearStatus ? null : (status ?? this.status),
+      overdueOnly: overdueOnly ?? this.overdueOnly,
+      dueThisMonthOnly: dueThisMonthOnly ?? this.dueThisMonthOnly,
+      linkedToCardOnly: linkedToCardOnly ?? this.linkedToCardOnly,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is LendListFilter &&
+        other.kind == kind &&
+        other.direction == direction &&
+        other.status == status &&
+        other.overdueOnly == overdueOnly &&
+        other.dueThisMonthOnly == dueThisMonthOnly &&
+        other.linkedToCardOnly == linkedToCardOnly;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        kind,
+        direction,
+        status,
+        overdueOnly,
+        dueThisMonthOnly,
+        linkedToCardOnly,
+      );
+}
+
+bool matchesLendFilter(LendRecord record, LendListFilter filter) {
+  if (filter.kind != null && record.kind != filter.kind) return false;
+  if (filter.direction != null && record.direction != filter.direction) {
+    return false;
+  }
+  if (filter.status != null && record.status != filter.status) return false;
+  if (filter.overdueOnly && !record.isScheduleOverdue) return false;
+  if (filter.dueThisMonthOnly && !record.isDueThisMonth) return false;
+  if (filter.linkedToCardOnly && !record.hasLinkedCard) return false;
+  return true;
+}
+
 final filteredLendRecordsProvider =
     Provider<AsyncValue<List<LendRecord>>>((ref) {
   final filter = ref.watch(lendFilterProvider);
@@ -102,15 +197,17 @@ final filteredLendRecordsProvider =
   final records = ref.watch(lendRecordsProvider);
   return records.whenData((list) {
     return list.where((r) {
-      if (filter != null && r.kind != filter) return false;
+      if (!matchesLendFilter(r, filter)) return false;
       return matchesLendSearch(r, query);
     }).toList();
   });
 });
 
 final investmentsProvider = StreamProvider<List<Investment>>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull;
+  if (user == null) return Stream.value(const []);
   final repo = ref.watch(investmentRepositoryProvider);
-  return repo.watchAll();
+  return Stream.fromFuture(user.getIdToken()).asyncExpand((_) => repo.watchAll());
 });
 
 final portfolioSummaryProvider = Provider<AsyncValue<PortfolioSummary>>((ref) {
@@ -153,7 +250,11 @@ class PortfolioSummary {
 class LendController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {
+    final user = ref.watch(authStateProvider).valueOrNull;
+    if (user == null) return;
+    await user.getIdToken();
     await _repairDirectRecordTransactions();
+    await _repairLinkedCardPurchases();
   }
 
   Future<bool> add({
@@ -165,6 +266,7 @@ class LendController extends AsyncNotifier<void> {
     double? monthlyEmiAmount,
     int? totalInstallments,
     DateTime? startDate,
+    DateTime? dueDate,
     String? note,
     List<double>? installmentAmounts,
     double? principalAmount,
@@ -196,16 +298,20 @@ class LendController extends AsyncNotifier<void> {
         principalAmount > 0 &&
         interestRatePerHundred != null &&
         interestRatePerHundred > 0 &&
-        financeTenureMonths != null &&
-        financeTenureMonths > 0 &&
         financeRepaymentStyle != null) {
-      financeInstallments = buildFinanceSchedule(
-        principalAmount: principalAmount,
-        ratePerHundredPerMonth: interestRatePerHundred,
-        tenureMonths: financeTenureMonths,
-        style: financeRepaymentStyle,
-        startDate: takenDate,
-      );
+      final reducing =
+          financeRepaymentStyle == FinanceRepaymentStyle.reducingBalance;
+      if (!reducing &&
+          financeTenureMonths != null &&
+          financeTenureMonths > 0) {
+        financeInstallments = buildFinanceSchedule(
+          principalAmount: principalAmount,
+          ratePerHundredPerMonth: interestRatePerHundred,
+          tenureMonths: financeTenureMonths,
+          style: financeRepaymentStyle,
+          startDate: takenDate,
+        );
+      }
     }
 
     final repo = ref.read(lendRepositoryProvider);
@@ -228,6 +334,7 @@ class LendController extends AsyncNotifier<void> {
       financeInstallments: financeInstallments,
       date: takenDate,
       note: note,
+      dueDate: dueDate,
       creditCardId:
           direction == LendDirection.borrowed ? creditCardId : null,
       linkedBorrowedRecordId:
@@ -276,32 +383,7 @@ class LendController extends AsyncNotifier<void> {
           );
     }
 
-    final linkCard = direction == LendDirection.borrowed &&
-        creditCardId != null &&
-        creditCardId.isNotEmpty &&
-        (kind == LendRecordKind.emi || kind == LendRecordKind.cardPurchase);
-    if (linkCard) {
-      final title = (itemName != null && itemName.trim().isNotEmpty)
-          ? itemName.trim()
-          : (kind == LendRecordKind.emi
-              ? 'EMI · ${personName.trim()}'
-              : 'Card purchase · ${personName.trim()}');
-      final err =
-          await ref.read(creditCardControllerProvider).recordActivity(
-                cardId: creditCardId,
-                type: CreditCardActivityType.purchase,
-                amount: totalAmount,
-                title: title,
-                date: takenDate,
-                logAgainstSalary: false,
-                linkedLendRecordId: record.uuid,
-              );
-      if (err != null) {
-        await repo.delete(record.uuid);
-        return false;
-      }
-    }
-
+    await _syncLinkedCardPurchase(record);
     return true;
   }
 
@@ -320,6 +402,16 @@ class LendController extends AsyncNotifier<void> {
         record,
         next.number,
         addonAmount: next.addonAmount,
+        paidAmount: amount,
+        paidDate: DateTime.now(),
+        paymentMethod: paymentMethod,
+        logAgainstSalary: logAgainstSalary,
+      );
+    }
+
+    if (record.usesReducingBalance) {
+      return recordReducingBalancePayment(
+        record,
         paidAmount: amount,
         paidDate: DateTime.now(),
         paymentMethod: paymentMethod,
@@ -568,6 +660,51 @@ class LendController extends AsyncNotifier<void> {
     return true;
   }
 
+  Future<bool> recordReducingBalancePayment(
+    LendRecord record, {
+    required double paidAmount,
+    DateTime? paidDate,
+    String? note,
+    PaymentMethod paymentMethod = PaymentMethod.cash,
+    bool logAgainstSalary = true,
+  }) async {
+    if (!record.usesReducingBalance || paidAmount <= 0) return false;
+    final principal = record.principalAmount;
+    final rate = record.interestRatePerHundred;
+    if (principal == null || principal <= 0 || rate == null || rate <= 0) {
+      return false;
+    }
+    if (record.status == LendStatus.settled) return false;
+
+    final payment = FinancePayment(
+      uuid: const Uuid().v4(),
+      date: paidDate ?? DateTime.now(),
+      amount: paidAmount,
+      note: note?.trim().isEmpty == true ? null : note?.trim(),
+    );
+    var updated = record.copyWith(
+      financePayments: [...record.financePayments, payment],
+    );
+    updated = LendRecord.withSyncedFinanceTotals(updated);
+    final result = await ref.read(lendRepositoryProvider).update(updated);
+    if (result.isLeft()) return false;
+
+    if (logAgainstSalary) {
+      final label = record.itemName ?? record.personName;
+      await _logCashMovement(
+        record: record,
+        amount: paidAmount,
+        date: payment.date,
+        paymentMethod: paymentMethod,
+        title: record.isLent
+            ? 'Received · $label · Finance'
+            : 'Finance repay · $label',
+        note: note,
+      );
+    }
+    return true;
+  }
+
   /// Borrowed repay → salary expense (+ card pay if linked).
   /// Lent recovery → other income (not salary).
   Future<void> _logCashMovement({
@@ -686,28 +823,31 @@ class LendController extends AsyncNotifier<void> {
     if (updated.isFinance &&
         updated.principalAmount != null &&
         updated.interestRatePerHundred != null &&
-        updated.financeTenureMonths != null &&
-        updated.financeTenureMonths! > 0 &&
         updated.financeRepaymentStyle != null) {
-      final fresh = buildFinanceSchedule(
-        principalAmount: updated.principalAmount!,
-        ratePerHundredPerMonth: updated.interestRatePerHundred!,
-        tenureMonths: updated.financeTenureMonths!,
-        style: updated.financeRepaymentStyle!,
-        startDate: updated.date,
-      );
-      final schedule = updated.financeInstallments.isNotEmpty
-          ? rebuildFinanceSchedulePreservingPayments(
-              fresh: fresh,
-              existing: updated.financeInstallments,
-            )
-          : fresh;
-      updated = updated.copyWith(financeInstallments: schedule);
+      if (updated.usesReducingBalance) {
+        updated = updated.copyWith(financeInstallments: const []);
+      } else if (updated.financeTenureMonths != null &&
+          updated.financeTenureMonths! > 0) {
+        final fresh = buildFinanceSchedule(
+          principalAmount: updated.principalAmount!,
+          ratePerHundredPerMonth: updated.interestRatePerHundred!,
+          tenureMonths: updated.financeTenureMonths!,
+          style: updated.financeRepaymentStyle!,
+          startDate: updated.date,
+        );
+        final schedule = updated.financeInstallments.isNotEmpty
+            ? rebuildFinanceSchedulePreservingPayments(
+                fresh: fresh,
+                existing: updated.financeInstallments,
+              )
+            : fresh;
+        updated = updated.copyWith(financeInstallments: schedule);
+      }
     }
 
     if (updated.hasEmiSchedule) {
       updated = LendRecord.withSyncedEmiTotals(updated);
-    } else if (updated.hasFinanceSchedule) {
+    } else if (updated.usesReducingBalance || updated.hasFinanceSchedule) {
       updated = LendRecord.withSyncedFinanceTotals(updated);
     } else {
       final paid = updated.paidAmount.clamp(0.0, updated.totalAmount);
@@ -720,10 +860,106 @@ class LendController extends AsyncNotifier<void> {
     final result = await ref.read(lendRepositoryProvider).update(updated);
     if (!result.isRight()) return false;
 
-    if (!updated.hasEmiSchedule && !updated.hasFinanceSchedule) {
+    if (!updated.hasEmiSchedule &&
+        !updated.hasFinanceSchedule &&
+        !updated.usesReducingBalance) {
       await _syncDirectRecordTransactions(updated);
     }
+    await _syncLinkedCardPurchase(updated);
     return true;
+  }
+
+  bool _shouldLinkCardPurchase(LendRecord record) {
+    final cardId = record.creditCardId;
+    return record.direction == LendDirection.borrowed &&
+        cardId != null &&
+        cardId.isNotEmpty &&
+        (record.kind == LendRecordKind.emi ||
+            record.kind == LendRecordKind.cardPurchase);
+  }
+
+  String _cardPurchaseTitle(LendRecord record) {
+    final item = record.itemName?.trim();
+    if (item != null && item.isNotEmpty) {
+      return record.isEmi ? 'EMI · $item' : item;
+    }
+    return record.isEmi
+        ? 'EMI · ${record.personName}'
+        : 'Card purchase · ${record.personName}';
+  }
+
+  Future<void> _repairLinkedCardPurchases() async {
+    final recordsResult = await ref.read(lendRepositoryProvider).getAll();
+    final records =
+        recordsResult.fold<List<LendRecord>>((_) => const [], (items) => items);
+    if (records.isEmpty) return;
+
+    final activities = await ref
+        .read(creditCardRepositoryProvider)
+        .watchActivities()
+        .first;
+    for (final record in records) {
+      final hasPurchase = activities.any(
+        (a) =>
+            a.linkedLendRecordId == record.uuid &&
+            a.type == CreditCardActivityType.purchase,
+      );
+      if (!_shouldLinkCardPurchase(record) && !hasPurchase) continue;
+      await _syncLinkedCardPurchase(record);
+    }
+  }
+
+  /// Keep the card's purchase row in sync with a borrowed EMI / card buy.
+  Future<void> _syncLinkedCardPurchase(
+    LendRecord record, {
+    List<CreditCardActivity>? activities,
+  }) async {
+    try {
+      final acts = activities ??
+          await ref.read(creditCardRepositoryProvider).watchActivities().first;
+      final linkedPurchases = acts
+          .where(
+            (a) =>
+                a.linkedLendRecordId == record.uuid &&
+                a.type == CreditCardActivityType.purchase,
+          )
+          .toList();
+
+      final shouldLink = _shouldLinkCardPurchase(record);
+      final cardId = record.creditCardId;
+      final title = _cardPurchaseTitle(record);
+      final amount = record.totalAmount;
+
+      CreditCardActivity? keep;
+      for (final activity in linkedPurchases) {
+        final sameCard = shouldLink && activity.cardId == cardId;
+        final sameAmount = (activity.amount - amount).abs() < 0.01;
+        if (keep == null && sameCard && sameAmount && activity.title == title) {
+          keep = activity;
+          continue;
+        }
+        await ref.read(creditCardControllerProvider).deleteActivity(activity.uuid);
+      }
+
+      if (!shouldLink || cardId == null || cardId.isEmpty) return;
+      if (keep != null) return;
+
+      await ref.read(creditCardControllerProvider).recordActivity(
+            cardId: cardId,
+            type: CreditCardActivityType.purchase,
+            amount: amount,
+            title: title,
+            date: record.date,
+            note: record.isEmi
+                ? 'Borrowed EMI · ${record.personName}'
+                : 'Card purchase · ${record.personName}',
+            logAgainstSalary: false,
+            linkedLendRecordId: record.uuid,
+            enforceLimit: false,
+          );
+    } catch (_) {
+      // EMI record stays even if the card post fails; repair retries later.
+    }
   }
 
   Future<void> _repairDirectRecordTransactions() async {
@@ -736,7 +972,9 @@ class LendController extends AsyncNotifier<void> {
     final txns = txnsResult.fold<List<Transaction>>((_) => const [], (items) => items);
 
     for (final record in records) {
-      if (record.hasEmiSchedule || record.hasFinanceSchedule) continue;
+      if (record.hasEmiSchedule || record.isFinance) {
+        continue;
+      }
 
       if (record.isLent) {
         if (record.kind != LendRecordKind.cash &&

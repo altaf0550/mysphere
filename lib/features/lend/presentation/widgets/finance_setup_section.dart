@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 
@@ -12,8 +13,9 @@ class FinanceSetupSection extends StatefulWidget {
     this.initialPrincipal,
     this.initialRatePerHundred,
     this.initialTenureMonths,
-    this.initialStyle = FinanceRepaymentStyle.interestOnlyThenPrincipal,
+    this.initialStyle = FinanceRepaymentStyle.reducingBalance,
     this.initialStartDate,
+    this.startDateLabel = 'Taken date',
   });
 
   final String currencySymbol;
@@ -23,6 +25,7 @@ class FinanceSetupSection extends StatefulWidget {
   final int? initialTenureMonths;
   final FinanceRepaymentStyle initialStyle;
   final DateTime? initialStartDate;
+  final String startDateLabel;
 
   @override
   State<FinanceSetupSection> createState() => FinanceSetupSectionState();
@@ -69,11 +72,14 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
 
   DateTime get startDate => _startDate;
   FinanceSetupResult? get result => _result;
+  bool get isLegacyScheduleStyle =>
+      _style != FinanceRepaymentStyle.reducingBalance;
 
-  int get tenureMonths {
+  int? get tenureMonthsOrNull {
     final years = int.tryParse(_yearsController.text.trim()) ?? 0;
     final months = int.tryParse(_monthsController.text.trim()) ?? 0;
-    return (years * 12) + months;
+    final total = (years * 12) + months;
+    return total > 0 ? total : null;
   }
 
   void _recalculate() {
@@ -82,7 +88,7 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
     final next = calculateFinanceSetup(
       principalAmount: principal,
       ratePerHundredPerMonth: rate,
-      tenureMonths: tenureMonths,
+      tenureMonths: tenureMonthsOrNull,
       style: _style,
       startDate: _startDate,
     );
@@ -127,6 +133,7 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
                 controller: _yearsController,
                 keyboardType: TextInputType.number,
                 labelText: 'Years',
+                hintText: 'Optional',
                 icon: Icons.calendar_today_outlined,
                 onChanged: (_) => _recalculate(),
               ),
@@ -137,47 +144,33 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
                 controller: _monthsController,
                 keyboardType: TextInputType.number,
                 labelText: 'Months',
+                hintText: 'Optional',
                 icon: Icons.calendar_month_outlined,
                 onChanged: (_) => _recalculate(),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        SegmentedButton<FinanceRepaymentStyle>(
-          segments: const [
-            ButtonSegment(
-              value: FinanceRepaymentStyle.interestOnlyThenPrincipal,
-              label: Text('Interest Monthly'),
-            ),
-            ButtonSegment(
-              value: FinanceRepaymentStyle.fullSettlementAtEnd,
-              label: Text('Full End Settlement'),
-            ),
-          ],
-          selected: {_style},
-          onSelectionChanged: (selection) {
-            setState(() => _style = selection.first);
-            _recalculate();
-          },
-          style: ButtonStyle(
-            backgroundColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.selected)) {
-                return context.warningColor.withValues(alpha: 0.12);
-              }
-              return null;
-            }),
-            foregroundColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.selected)) {
-                return context.warningColor;
-              }
-              return context.textSecondary;
-            }),
-            side: WidgetStatePropertyAll(
-              BorderSide(color: context.borderColor),
-            ),
-          ),
+        const SizedBox(height: 8),
+        Text(
+          isLegacyScheduleStyle
+              ? 'Tenure is required for this older monthly schedule.'
+              : 'Tenure is optional. Leave blank for an open-ended loan — interest runs until it is settled.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.textSecondary,
+                height: 1.35,
+              ),
         ),
+        if (isLegacyScheduleStyle) ...[
+          const SizedBox(height: 12),
+          Text(
+            'This record uses a monthly installment schedule. New finance uses reducing balance (interest first, then principal).',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: context.warningColor,
+                  height: 1.35,
+                ),
+          ),
+        ],
         const SizedBox(height: 12),
         InkWell(
           onTap: () async {
@@ -209,13 +202,13 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Finance Start Date',
+                        widget.startDateLabel,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: context.textSecondary,
                             ),
                       ),
                       Text(
-                        '${_startDate.day}/${_startDate.month}/${_startDate.year}',
+                        AppDateUtils.full(_startDate),
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
@@ -256,16 +249,34 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
                   'Monthly Interest',
                   '${widget.currencySymbol}${_fmt(_result!.monthlyInterestAmount)}',
                 ),
-                _summaryRow(
-                  context,
-                  'Total Interest',
-                  '${widget.currencySymbol}${_fmt(_result!.totalInterestAmount)}',
-                ),
-                _summaryRow(
-                  context,
-                  'Total to Receive/Pay',
-                  '${widget.currencySymbol}${_fmt(_result!.totalRepayableAmount)}',
-                  bold: true,
+                if (_result!.isOpenEnded)
+                  _summaryRow(context, 'Tenure', 'Open-ended until settled')
+                else ...[
+                  _summaryRow(
+                    context,
+                    _result!.usesReducingBalance
+                        ? 'Projected Interest'
+                        : 'Total Interest',
+                    '${widget.currencySymbol}${_fmt(_result!.totalInterestAmount)}',
+                  ),
+                  _summaryRow(
+                    context,
+                    _result!.usesReducingBalance
+                        ? 'Projected Total'
+                        : 'Total to Receive/Pay',
+                    '${widget.currencySymbol}${_fmt(_result!.totalRepayableAmount)}',
+                    bold: true,
+                  ),
+                ],
+                const SizedBox(height: 4),
+                Text(
+                  _result!.usesReducingBalance
+                      ? 'Interest uses a 30-day month. A payment after 20 days charges 20/30 of a month. Cash is applied to accrued interest first, then principal.'
+                      : 'Monthly interest is charged on the original principal for the tenure.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.textSecondary,
+                        height: 1.35,
+                      ),
                 ),
               ],
             ),

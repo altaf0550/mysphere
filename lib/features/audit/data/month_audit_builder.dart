@@ -206,6 +206,11 @@ class MonthAuditBuilder {
         if (e.paidDate != null && inMonth(e.paidDate!)) return true;
       }
     }
+    if (record.usesReducingBalance) {
+      for (final p in record.financePayments) {
+        if (inMonth(p.date)) return true;
+      }
+    }
     return inMonth(record.date);
   }
 

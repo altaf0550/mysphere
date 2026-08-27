@@ -102,7 +102,9 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
       yield const [];
       return;
     }
-    await _migrateLocalIfNeeded();
+    try {
+      await _migrateLocalIfNeeded();
+    } catch (_) {}
     yield* _collection.snapshots().map((snap) => _fromDocs(snap.docs));
   }
 
