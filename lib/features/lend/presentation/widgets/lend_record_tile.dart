@@ -13,6 +13,7 @@ class LendRecordTile extends ConsumerWidget {
     required this.record,
     this.onTap,
     this.onEdit,
+    this.onRemind,
     this.onRecordPayment,
     this.onViewSchedule,
   });
@@ -20,6 +21,7 @@ class LendRecordTile extends ConsumerWidget {
   final LendRecord record;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
+  final VoidCallback? onRemind;
   final VoidCallback? onRecordPayment;
   final VoidCallback? onViewSchedule;
 
@@ -32,8 +34,9 @@ class LendRecordTile extends ConsumerWidget {
         onRecordPayment != null &&
         !record.hasEmiSchedule &&
         !record.hasFinanceTracking;
+    final showRemind = onRemind != null;
     final showActions =
-        onEdit != null || onViewSchedule != null || showPay;
+        onEdit != null || onViewSchedule != null || showPay || showRemind;
 
     final subtitleParts = <String>[
       record.isLent ? 'Owes you' : 'You owe',
@@ -214,25 +217,39 @@ class LendRecordTile extends ConsumerWidget {
                 const SizedBox(height: 2),
                 Row(
                   children: [
-                    if (onEdit != null)
-                      _ActionLink(
-                        label: 'Edit',
-                        icon: Icons.edit_outlined,
-                        onPressed: onEdit!,
+                    Expanded(
+                      child: Wrap(
+                        spacing: 0,
+                        runSpacing: 0,
+                        children: [
+                          if (showRemind)
+                            _ActionLink(
+                              label: 'Remind',
+                              icon: Icons.chat_outlined,
+                              onPressed: onRemind!,
+                              color: const Color(0xFF128C7E),
+                            ),
+                          if (onEdit != null)
+                            _ActionLink(
+                              label: 'Edit',
+                              icon: Icons.edit_outlined,
+                              onPressed: onEdit!,
+                            ),
+                          if (onViewSchedule != null)
+                            _ActionLink(
+                              label: 'Schedule',
+                              icon: Icons.calendar_month_outlined,
+                              onPressed: onViewSchedule!,
+                            ),
+                          if (showPay)
+                            _ActionLink(
+                              label: 'Pay',
+                              icon: Icons.payments_outlined,
+                              onPressed: onRecordPayment!,
+                            ),
+                        ],
                       ),
-                    if (onViewSchedule != null)
-                      _ActionLink(
-                        label: 'Schedule',
-                        icon: Icons.calendar_month_outlined,
-                        onPressed: onViewSchedule!,
-                      ),
-                    if (showPay)
-                      _ActionLink(
-                        label: 'Pay',
-                        icon: Icons.payments_outlined,
-                        onPressed: onRecordPayment!,
-                      ),
-                    const Spacer(),
+                    ),
                     if (onViewSchedule != null || onTap != null)
                       Icon(
                         Icons.chevron_right_rounded,
@@ -382,11 +399,13 @@ class _ActionLink extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.color,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -397,7 +416,7 @@ class _ActionLink extends StatelessWidget {
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
-        foregroundColor: context.textSecondary,
+        foregroundColor: color ?? context.textSecondary,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

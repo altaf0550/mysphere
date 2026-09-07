@@ -145,6 +145,7 @@ class LendRepositoryImpl implements LendRepository {
       date: DateTime.parse(m['date'] as String),
       note: m['note'] as String?,
       dueDate: m['dueDate'] != null ? DateTime.parse(m['dueDate'] as String) : null,
+      contactPhone: m['contactPhone'] as String?,
       creditCardId: m['creditCardId'] as String?,
       linkedBorrowedRecordId: m['linkedBorrowedRecordId'] as String?,
     );
@@ -217,6 +218,7 @@ class LendRepositoryImpl implements LendRepository {
         financePayments: record.financePayments,
         note: record.note,
         dueDate: record.dueDate,
+        contactPhone: record.contactPhone,
         creditCardId: record.creditCardId,
         linkedBorrowedRecordId: record.linkedBorrowedRecordId,
       );

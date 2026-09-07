@@ -16,8 +16,10 @@ import 'package:mysphere/features/credit_cards/presentation/providers/credit_car
 import 'package:mysphere/features/lend/domain/entities/emi_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
+import 'package:mysphere/features/lend/domain/whatsapp_phone.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
 import 'package:mysphere/features/lend/presentation/widgets/emi_setup_section.dart';
+import 'package:mysphere/features/lend/presentation/widgets/lend_remind_sheet.dart';
 import 'package:mysphere/features/lend/presentation/widgets/finance_setup_section.dart';
 import 'package:mysphere/features/lend/presentation/widgets/lend_record_tile.dart';
 
@@ -92,6 +94,9 @@ class LendBorrowScreen extends ConsumerWidget {
                       },
                       onEdit: () =>
                           showLendRecordSheet(context, ref, record: record),
+                      onRemind: record.canRemind
+                          ? () => showLendRemindSheet(context, ref, record)
+                          : null,
                       onRecordPayment: record.status == LendStatus.settled ||
                               record.hasEmiSchedule ||
                               record.hasFinanceTracking
@@ -210,6 +215,8 @@ Future<bool> showLendRecordSheet(
         TextEditingController(text: record?.itemName ?? '');
     final descriptionController =
         TextEditingController(text: record?.note ?? '');
+    final phoneController =
+        TextEditingController(text: record?.contactPhone ?? '');
     var direction = record?.direction ?? LendDirection.lent;
     var kind = record?.kind ?? LendRecordKind.cash;
     var takenGivenDate = record?.date ?? DateTime.now();
@@ -326,6 +333,18 @@ Future<bool> showLendRecordSheet(
                   controller: nameController,
                   labelText: 'Person Name',
                   icon: AppIcons.user,
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: phoneController,
+                  labelText: 'WhatsApp number (optional)',
+                  hintText: '98765 43210',
+                  icon: AppIcons.phone,
+                  keyboardType: TextInputType.phone,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s]')),
+                    LengthLimitingTextInputFormatter(16),
+                  ],
                 ),
                 if (kind != LendRecordKind.cash) ...[
                   const SizedBox(height: 12),
@@ -550,6 +569,8 @@ Future<bool> showLendRecordSheet(
                     final description = descriptionController.text.trim();
                     final descriptionOrNull =
                         description.isEmpty ? null : description;
+                    final contactPhone =
+                        storedContactPhone(phoneController.text);
 
                     if (nameController.text.trim().isEmpty) {
                       await AppDialogManager.error(
@@ -592,6 +613,8 @@ Future<bool> showLendRecordSheet(
                             clearNote: descriptionOrNull == null,
                             dueDate: dueDate,
                             clearDueDate: dueDate == null,
+                            contactPhone: contactPhone,
+                            clearContactPhone: contactPhone == null,
                             itemName: itemController.text.trim().isEmpty
                                 ? null
                                 : itemController.text.trim(),
@@ -621,6 +644,7 @@ Future<bool> showLendRecordSheet(
                           startDate: startDate,
                           note: descriptionOrNull,
                           dueDate: dueDate,
+                          contactPhone: contactPhone,
                           itemName: itemController.text.trim().isEmpty
                               ? null
                               : itemController.text.trim(),
@@ -666,6 +690,8 @@ Future<bool> showLendRecordSheet(
                             clearNote: descriptionOrNull == null,
                             dueDate: dueDate,
                             clearDueDate: dueDate == null,
+                            contactPhone: contactPhone,
+                            clearContactPhone: contactPhone == null,
                             itemName: itemController.text.trim().isEmpty
                                 ? null
                                 : itemController.text.trim(),
@@ -692,6 +718,7 @@ Future<bool> showLendRecordSheet(
                           startDate: startDate,
                           note: descriptionOrNull,
                           dueDate: dueDate,
+                          contactPhone: contactPhone,
                           itemName: itemController.text.trim().isEmpty
                               ? null
                               : itemController.text.trim(),
@@ -737,6 +764,8 @@ Future<bool> showLendRecordSheet(
                             clearNote: descriptionOrNull == null,
                             dueDate: dueDate,
                             clearDueDate: dueDate == null,
+                            contactPhone: contactPhone,
+                            clearContactPhone: contactPhone == null,
                             itemName: itemController.text.trim().isEmpty
                                 ? null
                                 : itemController.text.trim(),
@@ -764,6 +793,7 @@ Future<bool> showLendRecordSheet(
                           startDate: takenGivenDate,
                           note: descriptionOrNull,
                           dueDate: dueDate,
+                          contactPhone: contactPhone,
                           itemName: itemController.text.trim().isEmpty
                               ? null
                               : itemController.text.trim(),

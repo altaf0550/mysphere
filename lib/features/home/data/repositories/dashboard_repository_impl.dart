@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/data/firestore_month_query.dart';
 import 'package:mysphere/core/data/hive_boxes.dart';
 import 'package:mysphere/core/errors/failure.dart';
 import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
@@ -54,44 +55,90 @@ class DashboardRepositoryImpl implements DashboardRepository {
       return;
     }
 
-    try {
-      yield await _buildSummary(month);
-    } catch (e) {
-      throw _mapError(e);
+    await _migrateLocalIfNeeded();
+
+    final controller = StreamController<DashboardSummary>();
+    QuerySnapshot<Map<String, dynamic>>? txnSnap;
+    QuerySnapshot<Map<String, dynamic>>? actSnap;
+    QuerySnapshot<Map<String, dynamic>>? lendSnap;
+    QuerySnapshot<Map<String, dynamic>>? fundSnap;
+    QuerySnapshot<Map<String, dynamic>>? invSnap;
+
+    void emit() {
+      final txns = txnSnap;
+      final acts = actSnap;
+      final lends = lendSnap;
+      final funds = fundSnap;
+      final invs = invSnap;
+      if (txns == null ||
+          acts == null ||
+          lends == null ||
+          funds == null ||
+          invs == null) {
+        return;
+      }
+      if (controller.isClosed) return;
+      try {
+        controller.add(
+          _composeSummary(
+            month,
+            txns.docs.map((d) => d.data()),
+            acts.docs.map((d) => d.data()),
+            lends.docs.map((d) => d.data()),
+            funds.docs.map((d) => d.data()),
+            invs.docs.map((d) => d.data()),
+          ),
+        );
+      } catch (e, st) {
+        controller.addError(_mapError(e), st);
+      }
     }
 
-    final controller = StreamController<void>.broadcast();
     final subscriptions = [
-      userDoc.collection('transactions').snapshots().listen(
-            (_) => controller.add(null),
+      firestoreMonthDateQuery(userDoc.collection('transactions'), month)
+          .snapshots()
+          .listen(
+            (snap) {
+              txnSnap = snap;
+              emit();
+            },
+            onError: controller.addError,
+          ),
+      firestoreMonthDateQuery(
+        userDoc.collection('credit_card_activities'),
+        month,
+      ).snapshots().listen(
+            (snap) {
+              actSnap = snap;
+              emit();
+            },
             onError: controller.addError,
           ),
       userDoc.collection('lend_records').snapshots().listen(
-            (_) => controller.add(null),
+            (snap) {
+              lendSnap = snap;
+              emit();
+            },
             onError: controller.addError,
           ),
       userDoc.collection('sinking_funds').snapshots().listen(
-            (_) => controller.add(null),
+            (snap) {
+              fundSnap = snap;
+              emit();
+            },
             onError: controller.addError,
           ),
       userDoc.collection('investments').snapshots().listen(
-            (_) => controller.add(null),
-            onError: controller.addError,
-          ),
-      userDoc.collection('credit_card_activities').snapshots().listen(
-            (_) => controller.add(null),
+            (snap) {
+              invSnap = snap;
+              emit();
+            },
             onError: controller.addError,
           ),
     ];
 
     try {
-      await for (final _ in controller.stream) {
-        try {
-          yield await _buildSummary(month);
-        } catch (e) {
-          throw _mapError(e);
-        }
-      }
+      yield* controller.stream;
     } finally {
       for (final sub in subscriptions) {
         await sub.cancel();
@@ -105,21 +152,47 @@ class DashboardRepositoryImpl implements DashboardRepository {
     if (userDoc == null) return DashboardSummary.empty;
 
     await _migrateLocalIfNeeded();
+
+    final txnSnap = await firestoreMonthDateQuery(
+      userDoc.collection('transactions'),
+      month,
+    ).get();
+    final actSnap = await firestoreMonthDateQuery(
+      userDoc.collection('credit_card_activities'),
+      month,
+    ).get();
+    final lendSnap = await userDoc.collection('lend_records').get();
+    final fundSnap = await userDoc.collection('sinking_funds').get();
+    final invSnap = await userDoc.collection('investments').get();
+
+    return _composeSummary(
+      month,
+      txnSnap.docs.map((d) => d.data()),
+      actSnap.docs.map((d) => d.data()),
+      lendSnap.docs.map((d) => d.data()),
+      fundSnap.docs.map((d) => d.data()),
+      invSnap.docs.map((d) => d.data()),
+    );
+  }
+
+  DashboardSummary _composeSummary(
+    DateTime month,
+    Iterable<Map<String, dynamic>> txnDocs,
+    Iterable<Map<String, dynamic>> actDocs,
+    Iterable<Map<String, dynamic>> lendDocs,
+    Iterable<Map<String, dynamic>> fundDocs,
+    Iterable<Map<String, dynamic>> invDocs,
+  ) {
     final start = DateTime(month.year, month.month);
     final end = DateTime(month.year, month.month + 1);
 
-    final txnSnap = await userDoc.collection('transactions').get();
-    final allTxns = <Transaction>[];
-    for (final doc in txnSnap.docs) {
+    final monthTxns = <Transaction>[];
+    for (final data in txnDocs) {
       try {
-        allTxns.add(_txnFromMap(doc.data()));
+        monthTxns.add(_txnFromMap(data));
       } catch (_) {}
     }
-    allTxns.sort((a, b) => b.date.compareTo(a.date));
-
-    final monthTxns = allTxns.where((t) {
-      return !t.date.isBefore(start) && t.date.isBefore(end);
-    });
+    monthTxns.sort((a, b) => b.date.compareTo(a.date));
 
     double income = 0;
     double salaryIncome = 0;
@@ -167,11 +240,9 @@ class DashboardRepositoryImpl implements DashboardRepository {
     // Card bill pays leave the bank account.
     double cardBills = 0;
     double cardBillsAlreadyInExpense = 0;
-    final actSnap =
-        await userDoc.collection('credit_card_activities').get();
-    for (final doc in actSnap.docs) {
+    for (final data in actDocs) {
       try {
-        final a = CreditCardActivity.fromMap(doc.data());
+        final a = CreditCardActivity.fromMap(data);
         if (a.type != CreditCardActivityType.payment) continue;
         if (!_inMonth(a.date, start, end)) continue;
         final linked = a.linkedTransactionUuid;
@@ -204,10 +275,9 @@ class DashboardRepositoryImpl implements DashboardRepository {
     double debtDue = 0;
     double lentOut = 0;
     double lentReceivedFromSchedules = 0;
-    final lendSnap = await userDoc.collection('lend_records').get();
-    for (final doc in lendSnap.docs) {
+    for (final data in lendDocs) {
       try {
-        final l = _lendFromMap(doc.data());
+        final l = _lendFromMap(data);
         final remaining = l.remaining.clamp(0.0, double.infinity);
         if (l.status != LendStatus.settled) {
           if (l.isLent) {
@@ -248,24 +318,22 @@ class DashboardRepositoryImpl implements DashboardRepository {
     income += lentReceivedFromSchedules;
 
     final funds = <SinkingFund>[];
-    final fundSnap = await userDoc.collection('sinking_funds').get();
-    for (final doc in fundSnap.docs) {
+    for (final data in fundDocs) {
       try {
-        funds.add(_fundFromMap(doc.data()));
+        funds.add(_fundFromMap(data));
       } catch (_) {}
     }
 
     final investments = <Investment>[];
-    final invSnap = await userDoc.collection('investments').get();
-    for (final doc in invSnap.docs) {
+    for (final data in invDocs) {
       try {
-        investments.add(_invFromMap(doc.data()));
+        investments.add(_invFromMap(data));
       } catch (_) {}
     }
 
     final investmentOutflow = _investmentOutflowForMonth(
       investments,
-      monthTxns.toList(),
+      monthTxns,
       start,
       end,
     );
@@ -285,7 +353,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
       debtDueThisMonth: debtDue,
       sinkingOutflow: sinkingOutflow,
       lentOutThisMonth: lentOut,
-      recentTransactions: allTxns.take(5).toList(),
+      recentTransactions: monthTxns.take(5).toList(),
       categoryBreakdown: breakdown,
       totalLentOwed: lentOwed,
       totalBorrowedOwed: borrowedOwed,
@@ -483,6 +551,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
       date: DateTime.parse(m['date'] as String),
       note: m['note'] as String?,
       dueDate: m['dueDate'] != null ? DateTime.parse(m['dueDate'] as String) : null,
+      contactPhone: m['contactPhone'] as String?,
       creditCardId: m['creditCardId'] as String?,
       linkedBorrowedRecordId: m['linkedBorrowedRecordId'] as String?,
     );

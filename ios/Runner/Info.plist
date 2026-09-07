@@ -72,6 +72,11 @@
 		<true/>
 		<key>LSSupportsOpeningDocumentsInPlace</key>
 		<true/>
+		<key>LSApplicationQueriesSchemes</key>
+		<array>
+			<string>whatsapp</string>
+			<string>https</string>
+		</array>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>MySphere needs access to your photo library so you can set a profile picture.</string>
 		<key>GIDClientID</key>

@@ -10,6 +10,7 @@ import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_installment.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_payment.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
+import 'package:mysphere/features/lend/domain/whatsapp_phone.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
@@ -268,6 +269,7 @@ class LendController extends AsyncNotifier<void> {
     DateTime? startDate,
     DateTime? dueDate,
     String? note,
+    String? contactPhone,
     List<double>? installmentAmounts,
     double? principalAmount,
     double? interestRatePerHundred,
@@ -335,6 +337,7 @@ class LendController extends AsyncNotifier<void> {
       date: takenDate,
       note: note,
       dueDate: dueDate,
+      contactPhone: storedContactPhone(contactPhone),
       creditCardId:
           direction == LendDirection.borrowed ? creditCardId : null,
       linkedBorrowedRecordId:
@@ -867,6 +870,18 @@ class LendController extends AsyncNotifier<void> {
     }
     await _syncLinkedCardPurchase(updated);
     return true;
+  }
+
+  Future<bool> saveContactPhone(LendRecord record, String? phone) async {
+    final stored = storedContactPhone(phone);
+    if (stored == record.contactPhone) return true;
+    final result = await ref.read(lendRepositoryProvider).update(
+          record.copyWith(
+            contactPhone: stored,
+            clearContactPhone: stored == null,
+          ),
+        );
+    return result.isRight();
   }
 
   bool _shouldLinkCardPurchase(LendRecord record) {

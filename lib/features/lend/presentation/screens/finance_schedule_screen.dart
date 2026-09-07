@@ -16,6 +16,7 @@ import 'package:mysphere/features/lend/domain/entities/finance_payment.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
 import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
+import 'package:mysphere/features/lend/presentation/widgets/lend_remind_sheet.dart';
 
 class FinanceScheduleScreen extends ConsumerWidget {
   const FinanceScheduleScreen({super.key, required this.recordUuid});
@@ -69,6 +70,12 @@ class _FinanceScheduleBody extends ConsumerWidget {
           icon: const Icon(AppIcons.back),
         ),
         actions: [
+          if (record.canRemind)
+            IconButton(
+              tooltip: 'Remind on WhatsApp',
+              onPressed: () => showLendRemindSheet(context, ref, record),
+              icon: const Icon(Icons.chat_outlined),
+            ),
           IconButton(
             tooltip: 'Edit Finance',
             onPressed: () async {

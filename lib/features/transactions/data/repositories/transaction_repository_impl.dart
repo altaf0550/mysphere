@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/data/firestore_month_query.dart';
 import 'package:mysphere/core/data/hive_boxes.dart';
 import 'package:mysphere/core/errors/failure.dart';
 import 'package:mysphere/features/transactions/data/models/transaction_model.dart';
@@ -42,13 +43,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
   Future<Result<List<Transaction>>> getByMonth(DateTime month) async {
     try {
       await _migrateLocalIfNeeded();
-      final start = DateTime(month.year, month.month);
-      final end = DateTime(month.year, month.month + 1);
-      final snap = await _collection.get();
-      final list = _sortedFromDocs(snap.docs).where((t) {
-        return !t.date.isBefore(start) && t.date.isBefore(end);
-      }).toList();
-      return Right(list);
+      final snap = await firestoreMonthDateQuery(_collection, month).get();
+      return Right(_sortedFromDocs(snap.docs));
     } catch (e) {
       return Left(failureFrom(e));
     }

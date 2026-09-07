@@ -27,6 +27,7 @@ class LendRecord {
     this.financePayments = const [],
     this.note,
     this.dueDate,
+    this.contactPhone,
     this.creditCardId,
     this.linkedBorrowedRecordId,
     this.id,
@@ -55,6 +56,9 @@ class LendRecord {
   final String? note;
   final DateTime? dueDate;
 
+  /// Digits only; used to open a WhatsApp chat for reminders.
+  final String? contactPhone;
+
   /// When EMI / card purchase was charged on a tracked credit card.
   final String? creditCardId;
 
@@ -71,6 +75,11 @@ class LendRecord {
   }
 
   bool get isLent => direction == LendDirection.lent;
+
+  /// Lent money still outstanding — you can send a WhatsApp reminder.
+  bool get canRemind =>
+      isLent && status != LendStatus.settled && remaining > 0;
+
   bool get isEmi => kind == LendRecordKind.emi;
   bool get isCardPurchase => kind == LendRecordKind.cardPurchase;
   bool get isFinance => kind == LendRecordKind.finance;
@@ -217,6 +226,7 @@ class LendRecord {
     DateTime? date,
     String? note,
     DateTime? dueDate,
+    String? contactPhone,
     String? creditCardId,
     String? linkedBorrowedRecordId,
     bool clearItemName = false,
@@ -226,6 +236,7 @@ class LendRecord {
     bool clearTotalInstallments = false,
     bool clearFinance = false,
     bool clearFinanceTenureMonths = false,
+    bool clearContactPhone = false,
     bool clearCreditCardId = false,
     bool clearLinkedBorrowedRecordId = false,
   }) {
@@ -263,6 +274,9 @@ class LendRecord {
       date: date ?? this.date,
       note: clearNote ? null : (note ?? this.note),
       dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
+      contactPhone: clearContactPhone
+          ? null
+          : (contactPhone ?? this.contactPhone),
       creditCardId:
           clearCreditCardId ? null : (creditCardId ?? this.creditCardId),
       linkedBorrowedRecordId: clearLinkedBorrowedRecordId
