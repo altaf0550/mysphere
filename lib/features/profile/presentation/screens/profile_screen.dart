@@ -41,8 +41,9 @@ class ProfileScreen extends ConsumerWidget {
       orElse: () => 'Track who owes you and what you owe',
     );
     final fundsSubtitle = funds.maybeWhen(
-      data: (items) =>
-          items.isEmpty ? 'Plan future savings goals' : '${items.length} active funds',
+      data: (items) => items.isEmpty
+          ? 'Plan future savings goals'
+          : '${items.length} active funds',
       orElse: () => 'Plan future savings goals',
     );
     final portfolioSubtitle = portfolio.maybeWhen(
@@ -72,9 +73,8 @@ class ProfileScreen extends ConsumerWidget {
                         const SizedBox(height: 4),
                         Text(
                           'Account, tools, settings, and help in one place.',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: context.textSecondary,
-                              ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: context.textSecondary),
                         ),
                       ],
                     ),
@@ -106,22 +106,17 @@ class ProfileScreen extends ConsumerWidget {
                               Text(
                                 profile.isSetup
                                     ? profile.displayName
-                                    : (user?.displayName ?? 'Set up your profile'),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
+                                    : (user?.displayName ??
+                                          'Set up your profile'),
+                                style: Theme.of(context).textTheme.titleLarge
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                linkedEmail ??
-                                    linkedPhone ??
-                                    profile.subtitle,
+                                linkedEmail ?? linkedPhone ?? profile.subtitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
+                                style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(color: context.textSecondary),
                               ),
                               const SizedBox(height: 10),
@@ -131,16 +126,16 @@ class ProfileScreen extends ConsumerWidget {
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: context.surfaceColor.withValues(alpha: 0.9),
+                                  color: context.surfaceColor.withValues(
+                                    alpha: 0.9,
+                                  ),
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
                                   profile.isSetup
                                       ? 'Tap to edit profile'
                                       : 'Complete profile setup',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelMedium
+                                  style: Theme.of(context).textTheme.labelMedium
                                       ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                               ),
@@ -160,7 +155,8 @@ class ProfileScreen extends ConsumerWidget {
                           child: _ProfileStat(
                             label: 'Portfolio',
                             value: portfolio.maybeWhen(
-                              data: (data) => money.format(data.totalValue, compact: true),
+                              data: (data) =>
+                                  money.format(data.totalValue, compact: true),
                               orElse: () => '—',
                             ),
                           ),
@@ -258,32 +254,32 @@ class ProfileScreen extends ConsumerWidget {
                           : 'Not linked yet',
                       status: hasEmail
                           ? (user?.emailVerified == true
-                              ? 'Verified'
-                              : 'Linked')
+                                ? 'Verified'
+                                : 'Linked')
                           : 'Add',
                       onTap: hasEmail
                           ? (user?.emailVerified == true
-                              ? null
-                              : () async {
-                                  final error = await ref
-                                      .read(authControllerProvider)
-                                      .resendEmailVerification();
-                                  if (!context.mounted) return;
-                                  if (error != null) {
-                                    await AppDialogManager.error(
+                                ? null
+                                : () async {
+                                    final error = await ref
+                                        .read(authControllerProvider)
+                                        .resendEmailVerification();
+                                    if (!context.mounted) return;
+                                    if (error != null) {
+                                      await AppDialogManager.error(
+                                        context,
+                                        title: 'Verification',
+                                        message: error,
+                                      );
+                                      return;
+                                    }
+                                    await AppDialogManager.success(
                                       context,
-                                      title: 'Verification',
-                                      message: error,
+                                      title: 'Email sent',
+                                      message:
+                                          'Check your inbox and verify the email address.',
                                     );
-                                    return;
-                                  }
-                                  await AppDialogManager.success(
-                                    context,
-                                    title: 'Email sent',
-                                    message:
-                                        'Check your inbox and verify the email address.',
-                                  );
-                                })
+                                  })
                           : () => showLinkEmailSheet(context, ref),
                     ),
                     const Divider(height: 1),
@@ -342,7 +338,8 @@ class ProfileScreen extends ConsumerWidget {
                       icon: AppIcons.mail,
                       accent: context.portfolioColor,
                       title: 'Signed in as',
-                      subtitle: linkedEmail ??
+                      subtitle:
+                          linkedEmail ??
                           linkedPhone ??
                           user?.uid ??
                           'Not signed in',
@@ -411,9 +408,9 @@ class _TopShortcut extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 label,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -424,10 +421,7 @@ class _TopShortcut extends StatelessWidget {
 }
 
 class _ProfileStat extends StatelessWidget {
-  const _ProfileStat({
-    required this.label,
-    required this.value,
-  });
+  const _ProfileStat({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -438,16 +432,16 @@ class _ProfileStat extends StatelessWidget {
       children: [
         Text(
           value,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 4),
         Text(
           label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: context.textSecondary,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
         ),
       ],
     );
@@ -477,24 +471,20 @@ class _NavigationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: AppIconBadge(
-        icon: icon,
-        accentColor: accent,
-        isActive: true,
-      ),
+      leading: AppIconBadge(icon: icon, accentColor: accent, isActive: true),
       title: Text(
         title,
         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: titleColor,
-              fontWeight: FontWeight.w700,
-            ),
+          color: titleColor,
+          fontWeight: FontWeight.w700,
+        ),
       ),
       subtitle: Text(
         subtitle,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.textSecondary,
-              height: 1.4,
-            ),
+          color: context.textSecondary,
+          height: 1.4,
+        ),
       ),
       trailing: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -504,9 +494,9 @@ class _NavigationTile extends StatelessWidget {
             Text(
               value!,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: context.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: context.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           Icon(AppIcons.chevronRight, color: context.textSecondary),
         ],
@@ -537,23 +527,19 @@ class _LoginMethodTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: AppIconBadge(
-        icon: icon,
-        accentColor: accent,
-        isActive: true,
-      ),
+      leading: AppIconBadge(icon: icon, accentColor: accent, isActive: true),
       title: Text(
         title,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
       ),
       subtitle: Text(
         subtitle,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.textSecondary,
-              height: 1.4,
-            ),
+          color: context.textSecondary,
+          height: 1.4,
+        ),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -567,9 +553,9 @@ class _LoginMethodTile extends StatelessWidget {
             child: Text(
               status,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w700,
-                  ),
+                color: accent,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           if (onTap != null) ...[
@@ -600,32 +586,25 @@ class _InfoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: AppIconBadge(
-        icon: icon,
-        accentColor: accent,
-        isActive: true,
-      ),
+      leading: AppIconBadge(icon: icon, accentColor: accent, isActive: true),
       title: Text(
         title,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
       ),
       subtitle: Text(
         subtitle,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.textSecondary,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
       ),
     );
   }
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({
-    required this.title,
-    this.subtitle,
-  });
+  const _SectionTitle({required this.title, this.subtitle});
 
   final String title;
   final String? subtitle;
@@ -640,17 +619,17 @@ class _SectionTitle extends StatelessWidget {
           Text(
             title,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: context.textPrimary,
-                ),
+              fontWeight: FontWeight.w700,
+              color: context.textPrimary,
+            ),
           ),
           if (subtitle != null) ...[
             const SizedBox(height: 4),
             Text(
               subtitle!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
           ],
         ],

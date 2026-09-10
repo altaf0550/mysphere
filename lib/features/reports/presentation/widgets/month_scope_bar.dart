@@ -31,7 +31,10 @@ class MonthScopeBar extends StatelessWidget {
             tooltip: 'Previous month',
             onPressed: () => _shift(-1),
             visualDensity: VisualDensity.compact,
-            icon: Icon(Icons.chevron_left_rounded, color: context.textSecondary),
+            icon: Icon(
+              Icons.chevron_left_rounded,
+              color: context.textSecondary,
+            ),
           ),
           Expanded(
             child: Material(
@@ -46,9 +49,8 @@ class MonthScopeBar extends StatelessWidget {
                       if (caption != null)
                         Text(
                           caption!,
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: context.textSecondary,
-                              ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: context.textSecondary),
                         ),
                       if (caption != null) const SizedBox(height: 2),
                       Row(
@@ -57,9 +59,8 @@ class MonthScopeBar extends StatelessWidget {
                         children: [
                           Text(
                             AppDateUtils.monthYear(month),
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(width: 4),
                           Icon(
@@ -79,7 +80,10 @@ class MonthScopeBar extends StatelessWidget {
             tooltip: 'Next month',
             onPressed: () => _shift(1),
             visualDensity: VisualDensity.compact,
-            icon: Icon(Icons.chevron_right_rounded, color: context.textSecondary),
+            icon: Icon(
+              Icons.chevron_right_rounded,
+              color: context.textSecondary,
+            ),
           ),
         ],
       ),

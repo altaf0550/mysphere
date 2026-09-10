@@ -12,11 +12,11 @@ class SinkingFundContribution {
   final String? note;
 
   Map<String, dynamic> toMap() => {
-        'uuid': uuid,
-        'amount': amount,
-        'date': date.toIso8601String(),
-        'note': note,
-      };
+    'uuid': uuid,
+    'amount': amount,
+    'date': date.toIso8601String(),
+    'note': note,
+  };
 
   factory SinkingFundContribution.fromMap(Map<String, dynamic> map) {
     return SinkingFundContribution(

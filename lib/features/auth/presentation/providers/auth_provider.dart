@@ -31,10 +31,7 @@ final needsOnboardingProvider = StateProvider<bool>((ref) => false);
 enum EmailAccountType { googleOnly, emailPassword, notFound, ambiguous }
 
 class EmailLookupResult {
-  const EmailLookupResult({
-    required this.type,
-    required this.providers,
-  });
+  const EmailLookupResult({required this.type, required this.providers});
 
   final EmailAccountType type;
   final List<String> providers;
@@ -54,9 +51,7 @@ class AuthController {
   }
 
   List<String> get providerIds {
-    return _auth.currentUser?.providerData
-            .map((p) => p.providerId)
-            .toList() ??
+    return _auth.currentUser?.providerData.map((p) => p.providerId).toList() ??
         [];
   }
 
@@ -75,8 +70,9 @@ class AuthController {
         );
       }
 
-      final providers =
-          List<String>.from(snap.data()?['providers'] as List? ?? []);
+      final providers = List<String>.from(
+        snap.data()?['providers'] as List? ?? [],
+      );
       if (providers.isEmpty) {
         return const EmailLookupResult(
           type: EmailAccountType.ambiguous,
@@ -119,11 +115,11 @@ class AuthController {
           .collection('auth_emails')
           .doc(_emailKey(normalized))
           .set({
-        'email': normalized,
-        'uid': _auth.currentUser!.uid,
-        'providers': FieldValue.arrayUnion([provider]),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+            'email': normalized,
+            'uid': _auth.currentUser!.uid,
+            'providers': FieldValue.arrayUnion([provider]),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
     } catch (e, st) {
       // Indexing must not block sign-in / home load.
       await FirebaseCrashlytics.instance.recordError(e, st);
@@ -141,10 +137,10 @@ class AuthController {
           .collection('auth_phones')
           .doc(_phoneKey(normalized))
           .set({
-        'phone': normalized,
-        'uid': user.uid,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+            'phone': normalized,
+            'uid': user.uid,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
     } catch (e, st) {
       await FirebaseCrashlytics.instance.recordError(e, st);
     }
@@ -486,7 +482,10 @@ class AuthController {
       return (_messageFor(e), false);
     } catch (e, st) {
       await FirebaseCrashlytics.instance.recordError(e, st);
-      return ('Google sign-in failed. Enable Google provider and add SHA-1.', false);
+      return (
+        'Google sign-in failed. Enable Google provider and add SHA-1.',
+        false,
+      );
     }
   }
 
@@ -513,7 +512,10 @@ class AuthController {
   }
 
   /// Refresh auth token + ensure `users/{uid}` exists before any Firestore use.
-  Future<void> _prepareCloudSession(User? user, {required String method}) async {
+  Future<void> _prepareCloudSession(
+    User? user, {
+    required String method,
+  }) async {
     if (user == null) return;
     await user.getIdToken(true);
     await FirebaseCrashlytics.instance.setUserIdentifier(user.uid);
@@ -552,8 +554,10 @@ class AuthController {
 
   String _messageForLink(FirebaseAuthException e) {
     return switch (e.code) {
-      'credential-already-in-use' || 'email-already-in-use' ||
-      'provider-already-linked' || 'account-exists-with-different-credential' =>
+      'credential-already-in-use' ||
+      'email-already-in-use' ||
+      'provider-already-linked' ||
+      'account-exists-with-different-credential' =>
         'This email/phone is already used by another My Sphere account.\n\n'
             'Sign into that account, or keep using this one. '
             'To merge money data from both accounts, contact support with both login details.',
@@ -563,17 +567,19 @@ class AuthController {
       'session-expired' => 'OTP expired. Request a new code and try again.',
       'weak-password' => 'Password must be at least 6 characters.',
       'invalid-email' => 'Enter a valid email address.',
-      _ => _messageForPhone(e).contains('(${e.code})') ||
-              e.code.contains('phone') ||
-              e.code.contains('verification')
-          ? _messageForPhone(e)
-          : _messageFor(e),
+      _ =>
+        _messageForPhone(e).contains('(${e.code})') ||
+                e.code.contains('phone') ||
+                e.code.contains('verification')
+            ? _messageForPhone(e)
+            : _messageFor(e),
     };
   }
 
   String _messageForPhone(FirebaseAuthException e) {
     final raw = (e.message ?? '').toLowerCase();
-    if (raw.contains('region enabled') || raw.contains('sms unable to be sent')) {
+    if (raw.contains('region enabled') ||
+        raw.contains('sms unable to be sent')) {
       return 'Phone SMS for this country is blocked in Firebase.\n\n'
           'Fix in Firebase Console → Authentication → Settings → SMS region policy:\n'
           '1. Choose Allow (allowlist)\n'
@@ -600,9 +606,10 @@ class AuthController {
       'network-request-failed' => 'Network error. Check your connection.',
       'invalid-verification-code' => 'The OTP you entered is incorrect.',
       'session-expired' => 'OTP expired. Tap Resend OTP and try again.',
-      _ => e.message?.isNotEmpty == true
-          ? '${e.message} (${e.code})'
-          : 'Phone sign-in failed (${e.code}).',
+      _ =>
+        e.message?.isNotEmpty == true
+            ? '${e.message} (${e.code})'
+            : 'Phone sign-in failed (${e.code}).',
     };
   }
 
@@ -611,8 +618,8 @@ class AuthController {
       'invalid-email' => 'Enter a valid email address.',
       'user-disabled' => 'This account has been disabled.',
       'user-not-found' => 'No account found for this email.',
-      'wrong-password' || 'invalid-credential' =>
-        'Incorrect email or password.',
+      'wrong-password' ||
+      'invalid-credential' => 'Incorrect email or password.',
       'email-already-in-use' => 'An account already exists for this email.',
       'weak-password' => 'Password must be at least 6 characters.',
       'operation-not-allowed' =>
@@ -620,7 +627,7 @@ class AuthController {
       'network-request-failed' => 'Network error. Check your connection.',
       'too-many-requests' => 'Too many attempts. Try again later.',
       'invalid-phone-number' =>
-          'Enter a valid mobile number. Country code is selected from the dropdown.',
+        'Enter a valid mobile number. Country code is selected from the dropdown.',
       'invalid-verification-code' => 'The OTP you entered is incorrect.',
       _ => e.message ?? 'Authentication failed.',
     };

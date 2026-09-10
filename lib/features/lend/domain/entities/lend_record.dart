@@ -77,8 +77,7 @@ class LendRecord {
   bool get isLent => direction == LendDirection.lent;
 
   /// Lent money still outstanding — you can send a WhatsApp reminder.
-  bool get canRemind =>
-      isLent && status != LendStatus.settled && remaining > 0;
+  bool get canRemind => isLent && status != LendStatus.settled && remaining > 0;
 
   bool get isEmi => kind == LendRecordKind.emi;
   bool get isCardPurchase => kind == LendRecordKind.cardPurchase;
@@ -119,8 +118,10 @@ class LendRecord {
     if (ledger != null) {
       if (ledger.originalPrincipal <= 0) return 0;
       if (ledger.isSettled) return 1;
-      return (ledger.principalCollected / ledger.originalPrincipal)
-          .clamp(0.0, 1.0);
+      return (ledger.principalCollected / ledger.originalPrincipal).clamp(
+        0.0,
+        1.0,
+      );
     }
     return totalAmount > 0 ? paidAmount / totalAmount : 0;
   }
@@ -250,14 +251,17 @@ class LendRecord {
       status: status ?? this.status,
       kind: kind ?? this.kind,
       itemName: clearItemName ? null : (itemName ?? this.itemName),
-      monthlyEmiAmount:
-          clearMonthlyEmi ? null : (monthlyEmiAmount ?? this.monthlyEmiAmount),
+      monthlyEmiAmount: clearMonthlyEmi
+          ? null
+          : (monthlyEmiAmount ?? this.monthlyEmiAmount),
       totalInstallments: clearTotalInstallments
           ? null
           : (totalInstallments ?? this.totalInstallments),
       paidInstallments: paidInstallments ?? this.paidInstallments,
       installments: installments ?? this.installments,
-      principalAmount: clearFinance ? null : (principalAmount ?? this.principalAmount),
+      principalAmount: clearFinance
+          ? null
+          : (principalAmount ?? this.principalAmount),
       interestRatePerHundred: clearFinance
           ? null
           : (interestRatePerHundred ?? this.interestRatePerHundred),
@@ -267,18 +271,21 @@ class LendRecord {
       financeRepaymentStyle: clearFinance
           ? null
           : (financeRepaymentStyle ?? this.financeRepaymentStyle),
-      financeInstallments:
-          clearFinance ? const [] : (financeInstallments ?? this.financeInstallments),
-      financePayments:
-          clearFinance ? const [] : (financePayments ?? this.financePayments),
+      financeInstallments: clearFinance
+          ? const []
+          : (financeInstallments ?? this.financeInstallments),
+      financePayments: clearFinance
+          ? const []
+          : (financePayments ?? this.financePayments),
       date: date ?? this.date,
       note: clearNote ? null : (note ?? this.note),
       dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
       contactPhone: clearContactPhone
           ? null
           : (contactPhone ?? this.contactPhone),
-      creditCardId:
-          clearCreditCardId ? null : (creditCardId ?? this.creditCardId),
+      creditCardId: clearCreditCardId
+          ? null
+          : (creditCardId ?? this.creditCardId),
       linkedBorrowedRecordId: clearLinkedBorrowedRecordId
           ? null
           : (linkedBorrowedRecordId ?? this.linkedBorrowedRecordId),
@@ -287,8 +294,7 @@ class LendRecord {
 
   static LendRecord withSyncedEmiTotals(LendRecord record) {
     if (!record.hasEmiSchedule) return record;
-    final paid =
-        record.installments.fold(0.0, (sum, e) => sum + e.paidAmount);
+    final paid = record.installments.fold(0.0, (sum, e) => sum + e.paidAmount);
     final paidCount = record.installments.where((e) => e.isPaid).length;
     return record.copyWith(
       paidAmount: paid,
@@ -316,12 +322,15 @@ class LendRecord {
         status: ledger.isSettled
             ? LendStatus.settled
             : ledger.totalPaid > 0
-                ? LendStatus.partial
-                : LendStatus.pending,
+            ? LendStatus.partial
+            : LendStatus.pending,
       );
     }
     if (!record.hasFinanceSchedule) return record;
-    final paid = record.financeInstallments.fold(0.0, (sum, e) => sum + e.paidAmount);
+    final paid = record.financeInstallments.fold(
+      0.0,
+      (sum, e) => sum + e.paidAmount,
+    );
     return record.copyWith(
       paidAmount: paid,
       status: _statusFor(paid, record.totalAmount),

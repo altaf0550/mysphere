@@ -62,8 +62,9 @@ class TransactionTile extends ConsumerWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: Color(cat?.colorHex ?? 0xFF64748B)
-                        .withValues(alpha: 0.12),
+                    color: Color(
+                      cat?.colorHex ?? 0xFF64748B,
+                    ).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
@@ -84,21 +85,18 @@ class TransactionTile extends ConsumerWidget {
                       Text(
                         '${cat?.name ?? 'Other'} · ${AppDateUtils.dayMonth(transaction.date)}',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: context.textSecondary,
-                            ),
+                          color: context.textSecondary,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 Text(
-                  money.formatSigned(
-                    transaction.amount,
-                    isIncome: isIncome,
-                  ),
+                  money.formatSigned(transaction.amount, isIncome: isIncome),
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),

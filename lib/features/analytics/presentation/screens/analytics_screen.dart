@@ -4,11 +4,13 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_colors.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/outflow_palette.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/analytics/presentation/providers/analytics_provider.dart';
 import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
@@ -26,15 +28,19 @@ class AnalyticsScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: analytics.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text('Error: $e', textAlign: TextAlign.center),
-            ),
+          loading: () => const AppListSkeleton(),
+          error: (e, _) => AppErrorState(
+            title: 'Could not load analytics',
+            message: describeError(e),
+            onRetry: () => ref.invalidate(analyticsProvider),
           ),
           data: (data) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.scrollBottom,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -99,17 +105,16 @@ class AnalyticsScreen extends ConsumerWidget {
                               children: [
                                 Text(
                                   'Category discipline',
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   data.trackedBudgetCount == 0
                                       ? 'Set budgets to track envelopes'
                                       : '${data.underBudgetCount} on track · ${data.overBudgetCount} over',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
+                                  style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(color: context.textSecondary),
                                 ),
                               ],
@@ -125,17 +130,14 @@ class AnalyticsScreen extends ConsumerWidget {
                       ...data.discipline
                           .where((d) => d.limit != null || d.spent > 0)
                           .take(8)
-                          .map(
-                            (d) => _DisciplineRow(item: d, money: money),
-                          ),
-                      if (data.discipline
-                          .every((d) => d.limit == null && d.spent == 0))
+                          .map((d) => _DisciplineRow(item: d, money: money)),
+                      if (data.discipline.every(
+                        (d) => d.limit == null && d.spent == 0,
+                      ))
                         Text(
                           'No spend or budgets yet for this month.',
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: context.textSecondary,
-                                  ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.textSecondary),
                         ),
                     ],
                   ),
@@ -178,8 +180,8 @@ class AnalyticsScreen extends ConsumerWidget {
                 Text(
                   'Showing ${_monthLabel(month)}',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                    color: context.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -235,9 +237,9 @@ class _OutflowOverviewCard extends StatelessWidget {
           if (slices.isEmpty)
             Text(
               'No outflow yet this month.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             )
           else
             Row(
@@ -272,17 +274,13 @@ class _OutflowOverviewCard extends StatelessWidget {
                             money.format(total),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
+                            style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           Text(
                             'Total',
-                            style:
-                                Theme.of(context).textTheme.labelSmall?.copyWith(
-                                      color: context.textSecondary,
-                                    ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: context.textSecondary),
                           ),
                         ],
                       ),
@@ -317,9 +315,7 @@ class _OutflowOverviewCard extends StatelessWidget {
                               ),
                               Text(
                                 money.format(slice.amount),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                             ],
@@ -352,7 +348,7 @@ class _MoneyFlowCard extends StatelessWidget {
         (
           'Card bills',
           money.format(data.cardBills),
-          AppColors.outflowCardBills
+          AppColors.outflowCardBills,
         ),
       if (data.lentOut > 0.009)
         ('Given', money.format(data.lentOut), AppColors.outflowGiven),
@@ -362,7 +358,7 @@ class _MoneyFlowCard extends StatelessWidget {
         (
           'Invested',
           money.format(data.investmentOutflow),
-          AppColors.outflowInvested
+          AppColors.outflowInvested,
         ),
       if (data.sinkingOutflow > 0.009)
         ('Goals', money.format(data.sinkingOutflow), AppColors.outflowGoals),
@@ -426,16 +422,16 @@ class _SpendCategoryList extends StatelessWidget {
               ),
               Text(
                 '${(pct * 100).round()}%',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
               ),
               const SizedBox(width: 10),
               Text(
                 money.format(e.value),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -490,9 +486,9 @@ class _DisciplineRow extends StatelessWidget {
               Text(
                 statusLabel,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: statusColor,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  color: statusColor,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),
@@ -511,10 +507,10 @@ class _DisciplineRow extends StatelessWidget {
             item.limit == null
                 ? 'Spent ${money.format(item.spent)}'
                 : '${money.format(item.spent)} of ${money.format(item.limit!)}'
-                    '${item.isOver ? ' · over by ${money.format(item.spent - item.limit!)}' : ''}',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+                      '${item.isOver ? ' · over by ${money.format(item.spent - item.limit!)}' : ''}',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
           ),
         ],
       ),
@@ -551,16 +547,16 @@ class _FlowLine extends StatelessWidget {
             child: Text(
               label,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-                  ),
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+              ),
             ),
           ),
           Text(
             value,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -593,8 +589,8 @@ class _MetricTile extends StatelessWidget {
                 Text(
                   title,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                    color: context.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(value, style: Theme.of(context).textTheme.titleMedium),
@@ -642,9 +638,9 @@ class _RecoveryCard extends StatelessWidget {
                 Text(
                   '${(data.lentRecoveryPercent * 100).toStringAsFixed(0)}%',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: context.inflowColor,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    color: context.inflowColor,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
@@ -697,16 +693,16 @@ class _ReportsEntryCard extends StatelessWidget {
               children: [
                 Text(
                   'Statement & audit',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Bank-style statement and month-end PDF',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
                 ),
               ],
             ),

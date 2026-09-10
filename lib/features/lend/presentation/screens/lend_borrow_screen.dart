@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
@@ -10,6 +10,8 @@ import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
+import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
@@ -20,6 +22,7 @@ import 'package:mysphere/features/lend/domain/whatsapp_phone.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
 import 'package:mysphere/features/lend/presentation/widgets/emi_setup_section.dart';
 import 'package:mysphere/features/lend/presentation/widgets/lend_remind_sheet.dart';
+import 'package:mysphere/features/lend/presentation/widgets/whatsapp_phone_field.dart';
 import 'package:mysphere/features/lend/presentation/widgets/finance_setup_section.dart';
 import 'package:mysphere/features/lend/presentation/widgets/lend_record_tile.dart';
 
@@ -41,80 +44,114 @@ class LendBorrowScreen extends ConsumerWidget {
           icon: const Icon(AppIcons.back),
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _SummaryStrip(),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                const Expanded(child: _LendSearchBar()),
-                const SizedBox(width: 8),
-                const _LendFilterButton(),
-              ],
+      body: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _SummaryStrip(),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  const Expanded(child: _LendSearchBar()),
+                  const SizedBox(width: 8),
+                  const _LendFilterButton(),
+                ],
+              ),
             ),
-          ),
-          if (filter.isActive) const _ActiveFilterBar(),
-          const SizedBox(height: 8),
-          Expanded(
-            child: records.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error: $e')),
-              data: (list) {
-                if (list.isEmpty) {
-                  return _EmptyLendState(
-                    hasActiveSearch: hasActiveSearch,
-                    hasActiveFilter: filter.isActive,
-                    onClearSearch: () =>
-                        ref.read(lendSearchQueryProvider.notifier).clear(),
-                    onClearFilter: () => ref
-                        .read(lendFilterProvider.notifier)
-                        .state = const LendListFilter(),
-                  );
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-                  itemCount: list.length,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  itemBuilder: (context, index) {
-                    final record = list[index];
-                    return LendRecordTile(
-                      record: record,
-                      onTap: () {
-                        if (record.hasEmiSchedule) {
-                          context.push('/lend/emi/${record.uuid}');
-                        } else if (record.hasFinanceTracking) {
-                          context.push('/lend/finance/${record.uuid}');
-                        } else {
-                          showLendRecordSheet(context, ref, record: record);
-                        }
-                      },
-                      onEdit: () =>
-                          showLendRecordSheet(context, ref, record: record),
-                      onRemind: record.canRemind
-                          ? () => showLendRemindSheet(context, ref, record)
-                          : null,
-                      onRecordPayment: record.status == LendStatus.settled ||
-                              record.hasEmiSchedule ||
-                              record.hasFinanceTracking
+            if (filter.isActive) const _ActiveFilterBar(),
+            const SizedBox(height: 8),
+            Expanded(
+              child: records.when(
+                loading: () => const AppListSkeleton(),
+                error: (e, _) => AppErrorState(
+                  title: 'Could not load your records',
+                  message: describeError(e),
+                  onRetry: () => ref.invalidate(filteredLendRecordsProvider),
+                ),
+                data: (list) {
+                  if (list.isEmpty) {
+                    return AppEmptyState(
+                      icon: hasActiveSearch || filter.isActive
+                          ? Icons.search_off_rounded
+                          : AppIcons.lend,
+                      title: hasActiveSearch || filter.isActive
+                          ? 'No matching records'
+                          : 'No lend or borrow records',
+                      message: hasActiveSearch || filter.isActive
+                          ? 'Try another name, item, status, or amount — or clear filters.'
+                          : 'Track cash, EMI, finance, or card purchases for friends and family.',
+                      actionLabel: hasActiveSearch
+                          ? 'Clear search'
+                          : filter.isActive
+                          ? 'Clear filters'
+                          : 'Add record',
+                      actionIcon: (hasActiveSearch || filter.isActive)
                           ? null
-                          : () => _showPaymentSheet(context, ref, record),
-                      onViewSchedule: record.hasEmiSchedule
-                          ? () => context.push('/lend/emi/${record.uuid}')
-                          : record.hasFinanceTracking
-                              ? () =>
-                                  context.push('/lend/finance/${record.uuid}')
+                          : AppIcons.add,
+                      onAction: hasActiveSearch
+                          ? () => ref
+                                .read(lendSearchQueryProvider.notifier)
+                                .clear()
+                          : filter.isActive
+                          ? () => ref.read(lendFilterProvider.notifier).state =
+                                const LendListFilter()
+                          : () => showLendRecordSheet(context, ref),
+                    );
+                  }
+                  return ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.xs,
+                      AppSpacing.lg,
+                      AppSpacing.scrollBottom,
+                    ),
+                    itemCount: list.length,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    itemBuilder: (context, index) {
+                      final record = list[index];
+                      return AppStagger.item(
+                        index: index,
+                        child: LendRecordTile(
+                          record: record,
+                          onTap: () {
+                            if (record.hasEmiSchedule) {
+                              context.push('/lend/emi/${record.uuid}');
+                            } else if (record.hasFinanceTracking) {
+                              context.push('/lend/finance/${record.uuid}');
+                            } else {
+                              showLendRecordSheet(context, ref, record: record);
+                            }
+                          },
+                          onEdit: () =>
+                              showLendRecordSheet(context, ref, record: record),
+                          onRemind: record.canRemind
+                              ? () => showLendRemindSheet(context, ref, record)
                               : null,
-                    ).animate(delay: (index * 40).ms).fadeIn(duration: 250.ms);
-                  },
-                );
-              },
+                          onRecordPayment:
+                              record.status == LendStatus.settled ||
+                                  record.hasEmiSchedule ||
+                                  record.hasFinanceTracking
+                              ? null
+                              : () => _showPaymentSheet(context, ref, record),
+                          onViewSchedule: record.hasEmiSchedule
+                              ? () => context.push('/lend/emi/${record.uuid}')
+                              : record.hasFinanceTracking
+                              ? () =>
+                                    context.push('/lend/finance/${record.uuid}')
+                              : null,
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showLendRecordSheet(context, ref),
@@ -146,9 +183,9 @@ class LendBorrowScreen extends ConsumerWidget {
           children: [
             Text(
               'Payment from ${record.personName}',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),
             ),
             const SizedBox(height: 16),
             AppTextField(
@@ -194,7 +231,6 @@ class LendBorrowScreen extends ConsumerWidget {
       ),
     );
   }
-
 }
 
 Future<bool> showLendRecordSheet(
@@ -202,666 +238,644 @@ Future<bool> showLendRecordSheet(
   WidgetRef ref, {
   LendRecord? record,
 }) async {
-    final isEdit = record != null;
-    final nameController =
-        TextEditingController(text: record?.personName ?? '');
-    final amountController = TextEditingController(
-      text: record != null ? record.totalAmount.toStringAsFixed(0) : '',
-    );
-    final paidController = TextEditingController(
-      text: record != null ? record.paidAmount.toStringAsFixed(0) : '0',
-    );
-    final itemController =
-        TextEditingController(text: record?.itemName ?? '');
-    final descriptionController =
-        TextEditingController(text: record?.note ?? '');
-    final phoneController =
-        TextEditingController(text: record?.contactPhone ?? '');
-    var direction = record?.direction ?? LendDirection.lent;
-    var kind = record?.kind ?? LendRecordKind.cash;
-    var takenGivenDate = record?.date ?? DateTime.now();
-    DateTime? dueDate = record?.dueDate;
-    String? creditCardId = record?.creditCardId;
-    String? linkedBorrowedRecordId = record?.linkedBorrowedRecordId;
-    EmiSetupResult? emiSetup;
-    final emiSetupKey = GlobalKey<EmiSetupSectionState>();
-    FinanceSetupResult? financeSetup;
-    final financeSetupKey = GlobalKey<FinanceSetupSectionState>();
-    final currencySymbol = ref.read(currencySymbolProvider);
+  final isEdit = record != null;
+  final nameController = TextEditingController(text: record?.personName ?? '');
+  final amountController = TextEditingController(
+    text: record != null ? record.totalAmount.toStringAsFixed(0) : '',
+  );
+  final paidController = TextEditingController(
+    text: record != null ? record.paidAmount.toStringAsFixed(0) : '0',
+  );
+  final itemController = TextEditingController(text: record?.itemName ?? '');
+  final descriptionController = TextEditingController(text: record?.note ?? '');
+  final phoneController = TextEditingController(
+    text: record?.contactPhone ?? '',
+  );
+  var direction = record?.direction ?? LendDirection.lent;
+  var kind = record?.kind ?? LendRecordKind.cash;
+  var takenGivenDate = record?.date ?? DateTime.now();
+  DateTime? dueDate = record?.dueDate;
+  String? creditCardId = record?.creditCardId;
+  String? linkedBorrowedRecordId = record?.linkedBorrowedRecordId;
+  EmiSetupResult? emiSetup;
+  final emiSetupKey = GlobalKey<EmiSetupSectionState>();
+  FinanceSetupResult? financeSetup;
+  final financeSetupKey = GlobalKey<FinanceSetupSectionState>();
+  final currencySymbol = ref.read(currencySymbolProvider);
 
-    final deleted = await AppDialogManager.showBottomSheet<bool>(
-      context,
-      title: isEdit ? 'Edit Lend / Borrow' : 'Add Lend / Borrow',
-      child: StatefulBuilder(
-        builder: (context, setState) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SegmentedButton<LendDirection>(
-                  segments: const [
-                    ButtonSegment(
-                      value: LendDirection.lent,
-                      label: Text('Lent'),
-                    ),
-                    ButtonSegment(
-                      value: LendDirection.borrowed,
-                      label: Text('Borrowed'),
-                    ),
-                  ],
-                  selected: {direction},
-                  onSelectionChanged: (s) => setState(() {
-                    direction = s.first;
-                    if (direction != LendDirection.borrowed) {
-                      creditCardId = null;
+  final deleted = await AppDialogManager.showBottomSheet<bool>(
+    context,
+    title: isEdit ? 'Edit Lend / Borrow' : 'Add Lend / Borrow',
+    child: StatefulBuilder(
+      builder: (context, setState) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SegmentedButton<LendDirection>(
+                segments: const [
+                  ButtonSegment(value: LendDirection.lent, label: Text('Lent')),
+                  ButtonSegment(
+                    value: LendDirection.borrowed,
+                    label: Text('Borrowed'),
+                  ),
+                ],
+                selected: {direction},
+                onSelectionChanged: (s) => setState(() {
+                  direction = s.first;
+                  if (direction != LendDirection.borrowed) {
+                    creditCardId = null;
+                  }
+                }),
+                style: ButtonStyle(
+                  backgroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return context.inflowColor.withValues(alpha: 0.15);
                     }
+                    return null;
                   }),
-                  style: ButtonStyle(
-                    backgroundColor:
-                        WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.selected)) {
-                        return context.inflowColor.withValues(alpha: 0.15);
-                      }
-                      return null;
-                    }),
-                    foregroundColor:
-                        WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.selected)) {
-                        return context.inflowColor;
-                      }
-                      return context.textSecondary;
-                    }),
-                    side: WidgetStatePropertyAll(
-                      BorderSide(color: context.borderColor),
-                    ),
+                  foregroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return context.inflowColor;
+                    }
+                    return context.textSecondary;
+                  }),
+                  side: WidgetStatePropertyAll(
+                    BorderSide(color: context.borderColor),
                   ),
                 ),
-                const SizedBox(height: 16),
-                SegmentedButton<LendRecordKind>(
-                  segments: LendRecordKind.values
-                      .map(
-                        (k) => ButtonSegment(
-                          value: k,
-                          label: Text(lendKindLabel(k)),
-                        ),
-                      )
-                      .toList(),
-                  selected: {kind},
-                  onSelectionChanged: (s) => setState(() {
-                    kind = s.first;
-                    if (kind != LendRecordKind.emi &&
-                        kind != LendRecordKind.cardPurchase) {
-                      creditCardId = null;
+              ),
+              const SizedBox(height: 16),
+              SegmentedButton<LendRecordKind>(
+                segments: LendRecordKind.values
+                    .map(
+                      (k) => ButtonSegment(
+                        value: k,
+                        label: Text(lendKindLabel(k)),
+                      ),
+                    )
+                    .toList(),
+                selected: {kind},
+                onSelectionChanged: (s) => setState(() {
+                  kind = s.first;
+                  if (kind != LendRecordKind.emi &&
+                      kind != LendRecordKind.cardPurchase) {
+                    creditCardId = null;
+                  }
+                }),
+                style: ButtonStyle(
+                  backgroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      final c = switch (kind) {
+                        LendRecordKind.cash => context.inflowColor,
+                        LendRecordKind.emi => context.emiColor,
+                        LendRecordKind.cardPurchase =>
+                          context.cardPurchaseColor,
+                        LendRecordKind.finance => context.warningColor,
+                      };
+                      return c.withValues(alpha: 0.15);
                     }
+                    return null;
                   }),
-                  style: ButtonStyle(
-                    backgroundColor:
-                        WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.selected)) {
-                        final c = switch (kind) {
-                          LendRecordKind.cash => context.inflowColor,
-                          LendRecordKind.emi => context.emiColor,
-                          LendRecordKind.cardPurchase =>
-                            context.cardPurchaseColor,
-                          LendRecordKind.finance => context.warningColor,
-                        };
-                        return c.withValues(alpha: 0.15);
-                      }
-                      return null;
-                    }),
-                    foregroundColor:
-                        WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.selected)) {
-                        return switch (kind) {
-                          LendRecordKind.cash => context.inflowColor,
-                          LendRecordKind.emi => context.emiColor,
-                          LendRecordKind.cardPurchase =>
-                            context.cardPurchaseColor,
-                          LendRecordKind.finance => context.warningColor,
-                        };
-                      }
-                      return context.textSecondary;
-                    }),
-                    side: WidgetStatePropertyAll(
-                      BorderSide(color: context.borderColor),
-                    ),
+                  foregroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return switch (kind) {
+                        LendRecordKind.cash => context.inflowColor,
+                        LendRecordKind.emi => context.emiColor,
+                        LendRecordKind.cardPurchase =>
+                          context.cardPurchaseColor,
+                        LendRecordKind.finance => context.warningColor,
+                      };
+                    }
+                    return context.textSecondary;
+                  }),
+                  side: WidgetStatePropertyAll(
+                    BorderSide(color: context.borderColor),
                   ),
                 ),
-                const SizedBox(height: 16),
-                AppTextField(
-                  controller: nameController,
-                  labelText: 'Person Name',
-                  icon: AppIcons.user,
-                ),
+              ),
+              const SizedBox(height: 16),
+              AppTextField(
+                controller: nameController,
+                labelText: 'Person Name',
+                icon: AppIcons.user,
+              ),
+              const SizedBox(height: 12),
+              WhatsAppPhoneField(
+                controller: phoneController,
+                nameController: nameController,
+              ),
+              if (kind != LendRecordKind.cash) ...[
                 const SizedBox(height: 12),
                 AppTextField(
-                  controller: phoneController,
-                  labelText: 'WhatsApp number (optional)',
-                  hintText: '98765 43210',
-                  icon: AppIcons.phone,
-                  keyboardType: TextInputType.phone,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s]')),
-                    LengthLimitingTextInputFormatter(16),
-                  ],
+                  controller: itemController,
+                  labelText: kind == LendRecordKind.emi
+                      ? 'Item (e.g. Bike EMI)'
+                      : kind == LendRecordKind.finance
+                      ? 'Item (optional)'
+                      : 'Purchase Item',
+                  icon: kind == LendRecordKind.emi
+                      ? AppIcons.emi
+                      : kind == LendRecordKind.finance
+                      ? Icons.account_balance_outlined
+                      : AppIcons.creditCard,
                 ),
-                if (kind != LendRecordKind.cash) ...[
-                  const SizedBox(height: 12),
-                  AppTextField(
-                    controller: itemController,
-                    labelText: kind == LendRecordKind.emi
-                        ? 'Item (e.g. Bike EMI)'
-                        : kind == LendRecordKind.finance
-                            ? 'Item (optional)'
-                        : 'Purchase Item',
-                    icon: kind == LendRecordKind.emi
-                        ? AppIcons.emi
-                        : kind == LendRecordKind.finance
-                            ? Icons.account_balance_outlined
-                        : AppIcons.creditCard,
-                  ),
-                ],
+              ],
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: descriptionController,
+                labelText: 'Description (optional)',
+                hintText: 'What this was for',
+                icon: AppIcons.info,
+                maxLines: 3,
+              ),
+              if (kind != LendRecordKind.emi &&
+                  kind != LendRecordKind.finance) ...[
                 const SizedBox(height: 12),
                 AppTextField(
-                  controller: descriptionController,
-                  labelText: 'Description (optional)',
-                  hintText: 'What this was for',
-                  icon: AppIcons.info,
-                  maxLines: 3,
+                  controller: amountController,
+                  variant: AppTextFieldVariant.amount,
+                  labelText: 'Total Amount',
+                  prefixText: '$currencySymbol ',
+                  icon: AppIcons.coins,
                 ),
-                if (kind != LendRecordKind.emi && kind != LendRecordKind.finance) ...[
-                  const SizedBox(height: 12),
-                  AppTextField(
-                    controller: amountController,
-                    variant: AppTextFieldVariant.amount,
-                    labelText: 'Total Amount',
-                    prefixText: '$currencySymbol ',
-                    icon: AppIcons.coins,
-                  ),
-                ],
-                if (isEdit &&
-                    kind != LendRecordKind.emi &&
-                    kind != LendRecordKind.finance) ...[
-                  const SizedBox(height: 12),
-                  AppTextField(
-                    controller: paidController,
-                    variant: AppTextFieldVariant.amount,
-                    labelText: 'Paid Amount',
-                    prefixText: '$currencySymbol ',
-                    icon: AppIcons.checkCircle,
-                  ),
-                ],
-                if (kind != LendRecordKind.emi &&
-                    kind != LendRecordKind.finance) ...[
-                  const SizedBox(height: 12),
-                  _FormDateTile(
-                    label: lendTakenGivenDateLabel(direction),
-                    date: takenGivenDate,
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: takenGivenDate,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime(2035),
-                      );
-                      if (picked != null) {
-                        setState(() => takenGivenDate = picked);
-                      }
-                    },
-                  ),
-                ],
-                if (kind == LendRecordKind.emi) ...[
-                  const SizedBox(height: 16),
-                  EmiSetupSection(
-                    key: emiSetupKey,
-                    currencySymbol: currencySymbol,
-                    startDateLabel: lendTakenGivenDateLabel(direction),
-                    initial: isEdit && record.isEmi
-                        ? EmiSetupInitial.fromRecord(record)
-                        : null,
-                    onResultChanged: (result) => emiSetup = result,
-                  ),
-                ],
-                if (direction == LendDirection.lent &&
-                    kind == LendRecordKind.emi) ...[
-                  const SizedBox(height: 14),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Pass-through vendor (optional)',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Consumer(
-                    builder: (context, ref, _) {
-                      final all = ref.watch(lendRecordsProvider).valueOrNull ??
-                          const <LendRecord>[];
-                      final vendors = all
-                          .where(
-                            (r) =>
-                                !r.isLent &&
-                                r.hasEmiSchedule &&
-                                r.uuid != record?.uuid,
-                          )
-                          .toList();
-                      return DropdownButtonFormField<String?>(
-                        initialValue: linkedBorrowedRecordId,
-                        decoration: InputDecoration(
-                          labelText: 'Pays to vendor EMI',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        items: [
-                          const DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text('None'),
-                          ),
-                          for (final v in vendors)
-                            DropdownMenuItem<String?>(
-                              value: v.uuid,
-                              child: Text(
-                                '${v.personName}${v.itemName != null ? ' · ${v.itemName}' : ''}',
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => linkedBorrowedRecordId = v),
-                      );
-                    },
-                  ),
-                ],
-                if (kind == LendRecordKind.finance) ...[
-                  const SizedBox(height: 16),
-                  FinanceSetupSection(
-                    key: financeSetupKey,
-                    currencySymbol: currencySymbol,
-                    startDateLabel: lendTakenGivenDateLabel(direction),
-                    initialPrincipal: record?.principalAmount,
-                    initialRatePerHundred: record?.interestRatePerHundred,
-                    initialTenureMonths: record?.financeTenureMonths,
-                    initialStyle: record?.financeRepaymentStyle ??
-                        FinanceRepaymentStyle.reducingBalance,
-                    initialStartDate: record?.date,
-                    onChanged: (result) => financeSetup = result,
-                  ),
-                ],
+              ],
+              if (isEdit &&
+                  kind != LendRecordKind.emi &&
+                  kind != LendRecordKind.finance) ...[
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: paidController,
+                  variant: AppTextFieldVariant.amount,
+                  labelText: 'Paid Amount',
+                  prefixText: '$currencySymbol ',
+                  icon: AppIcons.checkCircle,
+                ),
+              ],
+              if (kind != LendRecordKind.emi &&
+                  kind != LendRecordKind.finance) ...[
                 const SizedBox(height: 12),
                 _FormDateTile(
-                  label: 'Due date (optional)',
-                  date: dueDate,
-                  emptyLabel: 'Not set',
+                  label: lendTakenGivenDateLabel(direction),
+                  date: takenGivenDate,
                   onTap: () async {
                     final picked = await showDatePicker(
                       context: context,
-                      initialDate: dueDate ?? takenGivenDate,
+                      initialDate: takenGivenDate,
                       firstDate: DateTime(2020),
                       lastDate: DateTime(2035),
                     );
                     if (picked != null) {
-                      setState(() => dueDate = picked);
+                      setState(() => takenGivenDate = picked);
                     }
                   },
-                  onClear: dueDate == null
-                      ? null
-                      : () => setState(() => dueDate = null),
                 ),
-                if (direction == LendDirection.borrowed &&
-                    (kind == LendRecordKind.emi ||
-                        kind == LendRecordKind.cardPurchase)) ...[
-                  const SizedBox(height: 14),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Link credit card',
-                      style: Theme.of(context).textTheme.labelMedium,
+              ],
+              if (kind == LendRecordKind.emi) ...[
+                const SizedBox(height: 16),
+                EmiSetupSection(
+                  key: emiSetupKey,
+                  currencySymbol: currencySymbol,
+                  startDateLabel: lendTakenGivenDateLabel(direction),
+                  initial: isEdit && record.isEmi
+                      ? EmiSetupInitial.fromRecord(record)
+                      : null,
+                  onResultChanged: (result) => emiSetup = result,
+                ),
+              ],
+              if (direction == LendDirection.lent &&
+                  kind == LendRecordKind.emi) ...[
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Pass-through vendor (optional)',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Builder(
-                    builder: (context) {
-                      final cards =
-                          ref.watch(creditCardsProvider).valueOrNull ??
-                              const [];
-                      if (cards.isEmpty) {
-                        return Text(
-                          'No cards yet.',
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: context.textSecondary,
-                                  ),
-                        );
-                      }
-                      return Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('None'),
-                            selected: creditCardId == null,
-                            onSelected: (_) =>
-                                setState(() => creditCardId = null),
-                          ),
-                          ...cards.map(
-                            (c) => ChoiceChip(
-                              label: Text(c.displayName),
-                              selected: creditCardId == c.uuid,
-                              onSelected: (_) =>
-                                  setState(() => creditCardId = c.uuid),
+                ),
+                const SizedBox(height: 8),
+                Consumer(
+                  builder: (context, ref, _) {
+                    final all =
+                        ref.watch(lendRecordsProvider).valueOrNull ??
+                        const <LendRecord>[];
+                    final vendors = all
+                        .where(
+                          (r) =>
+                              !r.isLent &&
+                              r.hasEmiSchedule &&
+                              r.uuid != record?.uuid,
+                        )
+                        .toList();
+                    return DropdownButtonFormField<String?>(
+                      initialValue: linkedBorrowedRecordId,
+                      decoration: InputDecoration(
+                        labelText: 'Pays to vendor EMI',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('None'),
+                        ),
+                        for (final v in vendors)
+                          DropdownMenuItem<String?>(
+                            value: v.uuid,
+                            child: Text(
+                              '${v.personName}${v.itemName != null ? ' · ${v.itemName}' : ''}',
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        ],
-                      );
-                    },
+                      ],
+                      onChanged: (v) =>
+                          setState(() => linkedBorrowedRecordId = v),
+                    );
+                  },
+                ),
+              ],
+              if (kind == LendRecordKind.finance) ...[
+                const SizedBox(height: 16),
+                FinanceSetupSection(
+                  key: financeSetupKey,
+                  currencySymbol: currencySymbol,
+                  startDateLabel: lendTakenGivenDateLabel(direction),
+                  initialPrincipal: record?.principalAmount,
+                  initialRatePerHundred: record?.interestRatePerHundred,
+                  initialTenureMonths: record?.financeTenureMonths,
+                  initialStyle:
+                      record?.financeRepaymentStyle ??
+                      FinanceRepaymentStyle.reducingBalance,
+                  initialStartDate: record?.date,
+                  onChanged: (result) => financeSetup = result,
+                ),
+              ],
+              const SizedBox(height: 12),
+              _FormDateTile(
+                label: 'Due date (optional)',
+                date: dueDate,
+                emptyLabel: 'Not set',
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: dueDate ?? takenGivenDate,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2035),
+                  );
+                  if (picked != null) {
+                    setState(() => dueDate = picked);
+                  }
+                },
+                onClear: dueDate == null
+                    ? null
+                    : () => setState(() => dueDate = null),
+              ),
+              if (direction == LendDirection.borrowed &&
+                  (kind == LendRecordKind.emi ||
+                      kind == LendRecordKind.cardPurchase)) ...[
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Link credit card',
+                    style: Theme.of(context).textTheme.labelMedium,
                   ),
-                ],
-                const SizedBox(height: 20),
-                AnimatedButton(
-                  label: isEdit ? 'Save Changes' : 'Save Record',
-                  onPressed: () async {
-                    final paid =
-                        double.tryParse(paidController.text.trim()) ?? 0;
-                    final description = descriptionController.text.trim();
-                    final descriptionOrNull =
-                        description.isEmpty ? null : description;
-                    final contactPhone =
-                        storedContactPhone(phoneController.text);
+                ),
+                const SizedBox(height: 8),
+                Builder(
+                  builder: (context) {
+                    final cards =
+                        ref.watch(creditCardsProvider).valueOrNull ?? const [];
+                    if (cards.isEmpty) {
+                      return Text(
+                        'No cards yet.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.textSecondary,
+                        ),
+                      );
+                    }
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('None'),
+                          selected: creditCardId == null,
+                          onSelected: (_) =>
+                              setState(() => creditCardId = null),
+                        ),
+                        ...cards.map(
+                          (c) => ChoiceChip(
+                            label: Text(c.displayName),
+                            selected: creditCardId == c.uuid,
+                            onSelected: (_) =>
+                                setState(() => creditCardId = c.uuid),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+              const SizedBox(height: 20),
+              AnimatedButton(
+                label: isEdit ? 'Save Changes' : 'Save Record',
+                onPressed: () async {
+                  final paid = double.tryParse(paidController.text.trim()) ?? 0;
+                  final description = descriptionController.text.trim();
+                  final descriptionOrNull = description.isEmpty
+                      ? null
+                      : description;
+                  final contactPhone = storedContactPhone(phoneController.text);
 
-                    if (nameController.text.trim().isEmpty) {
+                  if (nameController.text.trim().isEmpty) {
+                    await AppDialogManager.error(
+                      context,
+                      title: 'Invalid Input',
+                      message: 'Enter a valid person name.',
+                    );
+                    return;
+                  }
+
+                  final controller = ref.read(lendControllerProvider.notifier);
+                  final bool ok;
+
+                  if (kind == LendRecordKind.emi) {
+                    final setup = emiSetup ?? emiSetupKey.currentState?.result;
+                    if (setup == null || !setup.isValid) {
                       await AppDialogManager.error(
                         context,
-                        title: 'Invalid Input',
-                        message: 'Enter a valid person name.',
+                        title: 'Invalid EMI Setup',
+                        message:
+                            'Enter total or monthly EMI, number of EMIs, and check the calculated summary.',
                       );
                       return;
                     }
+                    final startDate =
+                        emiSetupKey.currentState?.startDate ?? DateTime.now();
 
-                    final controller =
-                        ref.read(lendControllerProvider.notifier);
-                    final bool ok;
-
-                    if (kind == LendRecordKind.emi) {
-                      final setup =
-                          emiSetup ?? emiSetupKey.currentState?.result;
-                      if (setup == null || !setup.isValid) {
-                        await AppDialogManager.error(
-                          context,
-                          title: 'Invalid EMI Setup',
-                          message:
-                              'Enter total or monthly EMI, number of EMIs, and check the calculated summary.',
-                        );
-                        return;
-                      }
-                      final startDate =
-                          emiSetupKey.currentState?.startDate ?? DateTime.now();
-
-                      if (isEdit) {
-                        ok = await controller.saveRecord(
-                          record.copyWith(
-                            personName: nameController.text.trim(),
-                            totalAmount: setup.totalAmount,
-                            paidAmount: record.paidAmount,
-                            direction: direction,
-                            kind: kind,
-                            date: startDate,
-                            note: descriptionOrNull,
-                            clearNote: descriptionOrNull == null,
-                            dueDate: dueDate,
-                            clearDueDate: dueDate == null,
-                            contactPhone: contactPhone,
-                            clearContactPhone: contactPhone == null,
-                            itemName: itemController.text.trim().isEmpty
-                                ? null
-                                : itemController.text.trim(),
-                            monthlyEmiAmount: setup.monthlyEmi,
-                            totalInstallments: setup.installments,
-                            creditCardId: creditCardId,
-                            clearCreditCardId: creditCardId == null,
-                            linkedBorrowedRecordId: linkedBorrowedRecordId,
-                            clearLinkedBorrowedRecordId:
-                                linkedBorrowedRecordId == null ||
-                                    direction != LendDirection.lent,
-                            clearItemName:
-                                itemController.text.trim().isEmpty,
-                            clearMonthlyEmi: false,
-                            clearTotalInstallments: false,
-                            clearFinance: true,
-                          ),
-                          installmentAmounts: setup.installmentAmounts,
-                          startDate: startDate,
-                        );
-                      } else {
-                        ok = await controller.add(
-                          personName: nameController.text,
+                    if (isEdit) {
+                      ok = await controller.saveRecord(
+                        record.copyWith(
+                          personName: nameController.text.trim(),
                           totalAmount: setup.totalAmount,
+                          paidAmount: record.paidAmount,
                           direction: direction,
                           kind: kind,
-                          startDate: startDate,
+                          date: startDate,
                           note: descriptionOrNull,
+                          clearNote: descriptionOrNull == null,
                           dueDate: dueDate,
+                          clearDueDate: dueDate == null,
                           contactPhone: contactPhone,
+                          clearContactPhone: contactPhone == null,
                           itemName: itemController.text.trim().isEmpty
                               ? null
                               : itemController.text.trim(),
                           monthlyEmiAmount: setup.monthlyEmi,
                           totalInstallments: setup.installments,
-                          installmentAmounts: setup.installmentAmounts,
-                          principalAmount: null,
-                          interestRatePerHundred: null,
-                          financeTenureMonths: null,
-                          financeRepaymentStyle: null,
                           creditCardId: creditCardId,
+                          clearCreditCardId: creditCardId == null,
                           linkedBorrowedRecordId: linkedBorrowedRecordId,
-                        );
-                      }
-                    } else if (kind == LendRecordKind.finance) {
-                      final setup =
-                          financeSetup ?? financeSetupKey.currentState?.result;
-                      if (setup == null) {
-                        await AppDialogManager.error(
-                          context,
-                          title: 'Invalid Finance Setup',
-                          message:
-                              'Enter principal and monthly interest per ₹100. Tenure is optional for open-ended loans.',
-                        );
-                        return;
-                      }
-                      final startDate =
-                          financeSetupKey.currentState?.startDate ?? DateTime.now();
-                      final totalAmount = setup.usesReducingBalance
-                          ? setup.principalAmount
-                          : setup.totalRepayableAmount;
+                          clearLinkedBorrowedRecordId:
+                              linkedBorrowedRecordId == null ||
+                              direction != LendDirection.lent,
+                          clearItemName: itemController.text.trim().isEmpty,
+                          clearMonthlyEmi: false,
+                          clearTotalInstallments: false,
+                          clearFinance: true,
+                        ),
+                        installmentAmounts: setup.installmentAmounts,
+                        startDate: startDate,
+                      );
+                    } else {
+                      ok = await controller.add(
+                        personName: nameController.text,
+                        totalAmount: setup.totalAmount,
+                        direction: direction,
+                        kind: kind,
+                        startDate: startDate,
+                        note: descriptionOrNull,
+                        dueDate: dueDate,
+                        contactPhone: contactPhone,
+                        itemName: itemController.text.trim().isEmpty
+                            ? null
+                            : itemController.text.trim(),
+                        monthlyEmiAmount: setup.monthlyEmi,
+                        totalInstallments: setup.installments,
+                        installmentAmounts: setup.installmentAmounts,
+                        principalAmount: null,
+                        interestRatePerHundred: null,
+                        financeTenureMonths: null,
+                        financeRepaymentStyle: null,
+                        creditCardId: creditCardId,
+                        linkedBorrowedRecordId: linkedBorrowedRecordId,
+                      );
+                    }
+                  } else if (kind == LendRecordKind.finance) {
+                    final setup =
+                        financeSetup ?? financeSetupKey.currentState?.result;
+                    if (setup == null) {
+                      await AppDialogManager.error(
+                        context,
+                        title: 'Invalid Finance Setup',
+                        message:
+                            'Enter principal and monthly interest per ₹100. Tenure is optional for open-ended loans.',
+                      );
+                      return;
+                    }
+                    final startDate =
+                        financeSetupKey.currentState?.startDate ??
+                        DateTime.now();
+                    final totalAmount = setup.usesReducingBalance
+                        ? setup.principalAmount
+                        : setup.totalRepayableAmount;
 
-                      if (isEdit) {
-                        ok = await controller.saveRecord(
-                          record.copyWith(
-                            personName: nameController.text.trim(),
-                            totalAmount: totalAmount,
-                            paidAmount: record.paidAmount,
-                            direction: direction,
-                            kind: kind,
-                            date: startDate,
-                            note: descriptionOrNull,
-                            clearNote: descriptionOrNull == null,
-                            dueDate: dueDate,
-                            clearDueDate: dueDate == null,
-                            contactPhone: contactPhone,
-                            clearContactPhone: contactPhone == null,
-                            itemName: itemController.text.trim().isEmpty
-                                ? null
-                                : itemController.text.trim(),
-                            principalAmount: setup.principalAmount,
-                            interestRatePerHundred: setup.ratePerHundredPerMonth,
-                            financeTenureMonths: setup.tenureMonths,
-                            clearFinanceTenureMonths: setup.tenureMonths == null,
-                            financeRepaymentStyle: setup.style,
-                            installments: const [],
-                            clearItemName:
-                                itemController.text.trim().isEmpty,
-                            clearMonthlyEmi: true,
-                            clearTotalInstallments: true,
-                            clearFinance: false,
-                          ),
-                          startDate: startDate,
-                        );
-                      } else {
-                        ok = await controller.add(
-                          personName: nameController.text,
+                    if (isEdit) {
+                      ok = await controller.saveRecord(
+                        record.copyWith(
+                          personName: nameController.text.trim(),
                           totalAmount: totalAmount,
+                          paidAmount: record.paidAmount,
                           direction: direction,
                           kind: kind,
-                          startDate: startDate,
+                          date: startDate,
                           note: descriptionOrNull,
+                          clearNote: descriptionOrNull == null,
                           dueDate: dueDate,
+                          clearDueDate: dueDate == null,
                           contactPhone: contactPhone,
+                          clearContactPhone: contactPhone == null,
                           itemName: itemController.text.trim().isEmpty
                               ? null
                               : itemController.text.trim(),
                           principalAmount: setup.principalAmount,
                           interestRatePerHundred: setup.ratePerHundredPerMonth,
                           financeTenureMonths: setup.tenureMonths,
+                          clearFinanceTenureMonths: setup.tenureMonths == null,
                           financeRepaymentStyle: setup.style,
-                          monthlyEmiAmount: null,
-                          totalInstallments: null,
-                        );
-                      }
+                          installments: const [],
+                          clearItemName: itemController.text.trim().isEmpty,
+                          clearMonthlyEmi: true,
+                          clearTotalInstallments: true,
+                          clearFinance: false,
+                        ),
+                        startDate: startDate,
+                      );
                     } else {
-                      final amount =
-                          double.tryParse(amountController.text.trim());
-                      if (amount == null || amount <= 0) {
-                        await AppDialogManager.error(
-                          context,
-                          title: 'Invalid Input',
-                          message: 'Enter a valid amount.',
-                        );
-                        return;
-                      }
-                      if (isEdit &&
-                          (paid < 0 || paid > amount)) {
-                        await AppDialogManager.error(
-                          context,
-                          title: 'Invalid Paid Amount',
-                          message: 'Paid amount must be between 0 and total.',
-                        );
-                        return;
-                      }
+                      ok = await controller.add(
+                        personName: nameController.text,
+                        totalAmount: totalAmount,
+                        direction: direction,
+                        kind: kind,
+                        startDate: startDate,
+                        note: descriptionOrNull,
+                        dueDate: dueDate,
+                        contactPhone: contactPhone,
+                        itemName: itemController.text.trim().isEmpty
+                            ? null
+                            : itemController.text.trim(),
+                        principalAmount: setup.principalAmount,
+                        interestRatePerHundred: setup.ratePerHundredPerMonth,
+                        financeTenureMonths: setup.tenureMonths,
+                        financeRepaymentStyle: setup.style,
+                        monthlyEmiAmount: null,
+                        totalInstallments: null,
+                      );
+                    }
+                  } else {
+                    final amount = double.tryParse(
+                      amountController.text.trim(),
+                    );
+                    if (amount == null || amount <= 0) {
+                      await AppDialogManager.error(
+                        context,
+                        title: 'Invalid Input',
+                        message: 'Enter a valid amount.',
+                      );
+                      return;
+                    }
+                    if (isEdit && (paid < 0 || paid > amount)) {
+                      await AppDialogManager.error(
+                        context,
+                        title: 'Invalid Paid Amount',
+                        message: 'Paid amount must be between 0 and total.',
+                      );
+                      return;
+                    }
 
-                      if (isEdit) {
-                        ok = await controller.saveRecord(
-                          record.copyWith(
-                            personName: nameController.text.trim(),
-                            totalAmount: amount,
-                            paidAmount: paid,
-                            direction: direction,
-                            kind: kind,
-                            date: takenGivenDate,
-                            note: descriptionOrNull,
-                            clearNote: descriptionOrNull == null,
-                            dueDate: dueDate,
-                            clearDueDate: dueDate == null,
-                            contactPhone: contactPhone,
-                            clearContactPhone: contactPhone == null,
-                            itemName: itemController.text.trim().isEmpty
-                                ? null
-                                : itemController.text.trim(),
-                            creditCardId: creditCardId,
-                            clearCreditCardId: creditCardId == null ||
-                                kind != LendRecordKind.cardPurchase,
-                            principalAmount: null,
-                            interestRatePerHundred: null,
-                            financeTenureMonths: null,
-                            financeRepaymentStyle: null,
-                            financeInstallments: const [],
-                            clearItemName:
-                                itemController.text.trim().isEmpty,
-                            clearMonthlyEmi: true,
-                            clearTotalInstallments: true,
-                            clearFinance: true,
-                          ),
-                        );
-                      } else {
-                        ok = await controller.add(
-                          personName: nameController.text,
+                    if (isEdit) {
+                      ok = await controller.saveRecord(
+                        record.copyWith(
+                          personName: nameController.text.trim(),
                           totalAmount: amount,
+                          paidAmount: paid,
                           direction: direction,
                           kind: kind,
-                          startDate: takenGivenDate,
+                          date: takenGivenDate,
                           note: descriptionOrNull,
+                          clearNote: descriptionOrNull == null,
                           dueDate: dueDate,
+                          clearDueDate: dueDate == null,
                           contactPhone: contactPhone,
+                          clearContactPhone: contactPhone == null,
                           itemName: itemController.text.trim().isEmpty
                               ? null
                               : itemController.text.trim(),
-                          creditCardId: kind == LendRecordKind.cardPurchase
-                              ? creditCardId
-                              : null,
-                        );
-                      }
+                          creditCardId: creditCardId,
+                          clearCreditCardId:
+                              creditCardId == null ||
+                              kind != LendRecordKind.cardPurchase,
+                          principalAmount: null,
+                          interestRatePerHundred: null,
+                          financeTenureMonths: null,
+                          financeRepaymentStyle: null,
+                          financeInstallments: const [],
+                          clearItemName: itemController.text.trim().isEmpty,
+                          clearMonthlyEmi: true,
+                          clearTotalInstallments: true,
+                          clearFinance: true,
+                        ),
+                      );
+                    } else {
+                      ok = await controller.add(
+                        personName: nameController.text,
+                        totalAmount: amount,
+                        direction: direction,
+                        kind: kind,
+                        startDate: takenGivenDate,
+                        note: descriptionOrNull,
+                        dueDate: dueDate,
+                        contactPhone: contactPhone,
+                        itemName: itemController.text.trim().isEmpty
+                            ? null
+                            : itemController.text.trim(),
+                        creditCardId: kind == LendRecordKind.cardPurchase
+                            ? creditCardId
+                            : null,
+                      );
                     }
+                  }
 
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  if (ok) {
+                    await AppDialogManager.success(
+                      context,
+                      title: isEdit ? 'Record Updated' : 'Record Saved',
+                    );
+                  } else {
+                    await AppDialogManager.error(context, title: 'Save Failed');
+                  }
+                },
+              ),
+              if (isEdit) ...[
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () async {
+                    final confirmed = await AppDialogManager.confirm(
+                      context,
+                      title: 'Delete Record?',
+                      message:
+                          'This lend/borrow record will be removed permanently.',
+                      confirmLabel: 'Delete',
+                    );
+                    if (confirmed != true || !context.mounted) return;
+
+                    final ok = await ref
+                        .read(lendControllerProvider.notifier)
+                        .delete(record.uuid);
                     if (!context.mounted) return;
-                    Navigator.pop(context);
                     if (ok) {
+                      Navigator.pop(context, true);
                       await AppDialogManager.success(
                         context,
-                        title: isEdit ? 'Record Updated' : 'Record Saved',
+                        title: 'Record Deleted',
                       );
                     } else {
                       await AppDialogManager.error(
                         context,
-                        title: 'Save Failed',
+                        title: 'Delete Failed',
                       );
                     }
                   },
-                ),
-                if (isEdit) ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: () async {
-                      final confirmed = await AppDialogManager.confirm(
-                        context,
-                        title: 'Delete Record?',
-                        message:
-                            'This lend/borrow record will be removed permanently.',
-                        confirmLabel: 'Delete',
-                      );
-                      if (confirmed != true || !context.mounted) return;
-
-                      final ok = await ref
-                          .read(lendControllerProvider.notifier)
-                          .delete(record.uuid);
-                      if (!context.mounted) return;
-                      if (ok) {
-                        Navigator.pop(context, true);
-                        await AppDialogManager.success(
-                          context,
-                          title: 'Record Deleted',
-                        );
-                      } else {
-                        await AppDialogManager.error(
-                          context,
-                          title: 'Delete Failed',
-                        );
-                      }
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: context.outflowColor,
-                      side: BorderSide(color: context.outflowColor),
-                    ),
-                    child: const Text('Delete Record'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: context.outflowColor,
+                    side: BorderSide(color: context.outflowColor),
                   ),
-                ],
+                  child: const Text('Delete Record'),
+                ),
               ],
-            ),
-          );
-        },
-      ),
-    );
+            ],
+          ),
+        );
+      },
+    ),
+  );
   return deleted == true;
 }
 
@@ -903,15 +917,15 @@ class _FormDateTile extends StatelessWidget {
                   Text(
                     label,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
+                      color: context.textSecondary,
+                    ),
                   ),
                   Text(
                     date != null ? AppDateUtils.full(date!) : emptyLabel,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: date != null ? null : context.textSecondary,
-                        ),
+                      fontWeight: FontWeight.w600,
+                      color: date != null ? null : context.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -1008,9 +1022,9 @@ class _LendSearchBarState extends ConsumerState<_LendSearchBar> {
           style: Theme.of(context).textTheme.bodyMedium,
           decoration: InputDecoration(
             hintText: 'Search name, item, EMI, amount…',
-            hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: context.textSecondary,
-                ),
+            hintStyle: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),
             prefixIcon: Icon(
               Icons.search_rounded,
               color: context.textSecondary,
@@ -1031,75 +1045,6 @@ class _LendSearchBarState extends ConsumerState<_LendSearchBar> {
             focusedBorder: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(vertical: 14),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyLendState extends StatelessWidget {
-  const _EmptyLendState({
-    required this.hasActiveSearch,
-    required this.hasActiveFilter,
-    required this.onClearSearch,
-    required this.onClearFilter,
-  });
-
-  final bool hasActiveSearch;
-  final bool hasActiveFilter;
-  final VoidCallback onClearSearch;
-  final VoidCallback onClearFilter;
-
-  @override
-  Widget build(BuildContext context) {
-    final filteredEmpty = hasActiveSearch || hasActiveFilter;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              filteredEmpty ? Icons.search_off_rounded : AppIcons.lend,
-              size: 48,
-              color: context.textSecondary,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              filteredEmpty ? 'No matching records' : 'No lend or borrow records',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              filteredEmpty
-                  ? 'Try another name, item, status, or amount — or clear filters.'
-                  : 'Track cash, EMI, finance, or card purchases for friends & family.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.textSecondary,
-                  ),
-            ),
-            if (filteredEmpty) ...[
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  if (hasActiveSearch)
-                    TextButton(
-                      onPressed: onClearSearch,
-                      child: const Text('Clear search'),
-                    ),
-                  if (hasActiveFilter)
-                    TextButton(
-                      onPressed: onClearFilter,
-                      child: const Text('Clear filters'),
-                    ),
-                ],
-              ),
-            ],
-          ],
         ),
       ),
     );
@@ -1177,16 +1122,16 @@ class _SummaryCard extends ConsumerWidget {
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
           ),
           Text(
             money.format(amount),
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -1250,10 +1195,10 @@ class _LendFilterButton extends ConsumerWidget {
                     child: Text(
                       '${filter.activeCount}',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -1275,40 +1220,40 @@ class _ActiveFilterBar extends ConsumerWidget {
       if (filter.direction != null)
         (
           label: lendDirectionFilterLabel(filter.direction!),
-          onClear: () => ref.read(lendFilterProvider.notifier).state =
-              filter.copyWith(clearDirection: true),
+          onClear: () => ref.read(lendFilterProvider.notifier).state = filter
+              .copyWith(clearDirection: true),
         ),
       if (filter.kind != null)
         (
           label: filter.kind == LendRecordKind.cardPurchase
               ? 'Card'
               : lendKindLabel(filter.kind!),
-          onClear: () => ref.read(lendFilterProvider.notifier).state =
-              filter.copyWith(clearKind: true),
+          onClear: () => ref.read(lendFilterProvider.notifier).state = filter
+              .copyWith(clearKind: true),
         ),
       if (filter.status != null)
         (
           label: lendStatusLabel(filter.status!),
-          onClear: () => ref.read(lendFilterProvider.notifier).state =
-              filter.copyWith(clearStatus: true),
+          onClear: () => ref.read(lendFilterProvider.notifier).state = filter
+              .copyWith(clearStatus: true),
         ),
       if (filter.overdueOnly)
         (
           label: 'Overdue',
-          onClear: () => ref.read(lendFilterProvider.notifier).state =
-              filter.copyWith(overdueOnly: false),
+          onClear: () => ref.read(lendFilterProvider.notifier).state = filter
+              .copyWith(overdueOnly: false),
         ),
       if (filter.dueThisMonthOnly)
         (
           label: 'Due this month',
-          onClear: () => ref.read(lendFilterProvider.notifier).state =
-              filter.copyWith(dueThisMonthOnly: false),
+          onClear: () => ref.read(lendFilterProvider.notifier).state = filter
+              .copyWith(dueThisMonthOnly: false),
         ),
       if (filter.linkedToCardOnly)
         (
           label: 'Linked to card',
-          onClear: () => ref.read(lendFilterProvider.notifier).state =
-              filter.copyWith(linkedToCardOnly: false),
+          onClear: () => ref.read(lendFilterProvider.notifier).state = filter
+              .copyWith(linkedToCardOnly: false),
         ),
     ];
 
@@ -1424,8 +1369,9 @@ class _LendFilterDialogState extends ConsumerState<_LendFilterDialog> {
                             label: 'All',
                             selected: _draft.direction == null,
                             onTap: () => setState(
-                              () => _draft =
-                                  _draft.copyWith(clearDirection: true),
+                              () => _draft = _draft.copyWith(
+                                clearDirection: true,
+                              ),
                             ),
                           ),
                           _FilterChoice(
@@ -1456,8 +1402,7 @@ class _LendFilterDialogState extends ConsumerState<_LendFilterDialog> {
                             label: 'All',
                             selected: _draft.kind == null,
                             onTap: () => setState(
-                              () =>
-                                  _draft = _draft.copyWith(clearKind: true),
+                              () => _draft = _draft.copyWith(clearKind: true),
                             ),
                           ),
                           _FilterChoice(
@@ -1506,8 +1451,7 @@ class _LendFilterDialogState extends ConsumerState<_LendFilterDialog> {
                             label: 'All',
                             selected: _draft.status == null,
                             onTap: () => setState(
-                              () => _draft =
-                                  _draft.copyWith(clearStatus: true),
+                              () => _draft = _draft.copyWith(clearStatus: true),
                             ),
                           ),
                           _FilterChoice(
@@ -1627,16 +1571,12 @@ class _FilterSection extends StatelessWidget {
           Text(
             title,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: context.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: context.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: children,
-          ),
+          Wrap(spacing: 8, runSpacing: 8, children: children),
         ],
       ),
     );
@@ -1682,9 +1622,9 @@ class _FilterChoice extends StatelessWidget {
           child: Text(
             label,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: selected ? accent : context.textPrimary,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                ),
+              color: selected ? accent : context.textPrimary,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+            ),
           ),
         ),
       ),

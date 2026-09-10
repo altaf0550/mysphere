@@ -5,6 +5,19 @@ String? storedContactPhone(String? raw) {
   return digits;
 }
 
+/// Unique stored numbers from a contact, in first-seen order.
+List<String> usableContactPhones(Iterable<String?> rawNumbers) {
+  final seen = <String>{};
+  final phones = <String>[];
+  for (final raw in rawNumbers) {
+    final stored = storedContactPhone(raw);
+    if (stored != null && seen.add(stored)) {
+      phones.add(stored);
+    }
+  }
+  return phones;
+}
+
 /// Country-code digits for `https://wa.me/<digits>`.
 ///
 /// 10-digit numbers are treated as Indian mobiles (`91…`).

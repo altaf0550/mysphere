@@ -5,10 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 class PdfShareResult {
-  const PdfShareResult({
-    required this.fileName,
-    required this.savedPath,
-  });
+  const PdfShareResult({required this.fileName, required this.savedPath});
 
   final String fileName;
   final String savedPath;
@@ -39,13 +36,7 @@ class PdfFileShare {
 
     try {
       await Share.shareXFiles(
-        [
-          XFile(
-            shareFile.path,
-            mimeType: 'application/pdf',
-            name: fileName,
-          ),
-        ],
+        [XFile(shareFile.path, mimeType: 'application/pdf', name: fileName)],
         subject: subject,
         text: text,
         sharePositionOrigin: shareOrigin,

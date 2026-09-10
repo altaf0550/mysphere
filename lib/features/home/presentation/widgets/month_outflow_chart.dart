@@ -36,10 +36,7 @@ class MonthOutflowChart extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Text(
-                'Outflow',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              Text('Outflow', style: Theme.of(context).textTheme.titleMedium),
               const Spacer(),
               Icon(
                 Icons.chevron_right_rounded,
@@ -81,17 +78,13 @@ class MonthOutflowChart extends ConsumerWidget {
                           money.format(total),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style:
-                              Theme.of(context).textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         Text(
                           'Total',
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: context.textSecondary,
-                                  ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: context.textSecondary),
                         ),
                       ],
                     ),
@@ -120,9 +113,9 @@ class MonthOutflowChart extends ConsumerWidget {
             Text(
               'Spend by category',
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: context.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: context.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: 8),
             ..._spendCategoryRows(context, money, summary),
@@ -162,16 +155,16 @@ class MonthOutflowChart extends ConsumerWidget {
             ),
             Text(
               '${(pct * 100).round()}%',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
             ),
             const SizedBox(width: 10),
             Text(
               money.format(e.value),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -216,8 +209,8 @@ class MonthOutflowChart extends ConsumerWidget {
                     Text(
                       money.format(slice.amount),
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
@@ -231,8 +224,8 @@ class MonthOutflowChart extends ConsumerWidget {
                 child: Text(
                   'Spend categories',
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                    color: context.textSecondary,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
@@ -253,10 +246,8 @@ class MonthOutflowChart extends ConsumerWidget {
                         ),
                         Text(
                           money.format(e.value),
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -273,15 +264,15 @@ class MonthOutflowChart extends ConsumerWidget {
                   child: Text(
                     'Total outflow',
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 Text(
                   money.format(total),
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ],
             ),
@@ -325,13 +316,12 @@ class _LegendRow extends StatelessWidget {
           ),
           Text(
             value,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
           ),
         ],
       ),
     );
   }
 }
-

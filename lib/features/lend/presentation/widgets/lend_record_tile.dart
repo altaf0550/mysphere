@@ -30,7 +30,8 @@ class LendRecordTile extends ConsumerWidget {
     final accent = record.isLent ? context.inflowColor : context.outflowColor;
     final kindColor = _kindColor(context, record.kind);
     final money = ref.watch(currencyFormatterProvider);
-    final showPay = record.status != LendStatus.settled &&
+    final showPay =
+        record.status != LendStatus.settled &&
         onRecordPayment != null &&
         !record.hasEmiSchedule &&
         !record.hasFinanceTracking;
@@ -91,9 +92,7 @@ class LendRecordTile extends ConsumerWidget {
                                 record.personName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleSmall
+                                style: Theme.of(context).textTheme.titleSmall
                                     ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -106,10 +105,8 @@ class LendRecordTile extends ConsumerWidget {
                           subtitleParts.join(' · '),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: context.textSecondary,
-                                  ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.textSecondary),
                         ),
                         if (record.description != null) ...[
                           const SizedBox(height: 4),
@@ -117,9 +114,7 @@ class LendRecordTile extends ConsumerWidget {
                             record.description!,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: context.textSecondary),
                           ),
                         ],
@@ -140,11 +135,11 @@ class LendRecordTile extends ConsumerWidget {
                           record.status == LendStatus.settled
                               ? 'Settled'
                               : 'Remaining',
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: context.textSecondary,
-                                    letterSpacing: 0.2,
-                                  ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: context.textSecondary,
+                                letterSpacing: 0.2,
+                              ),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -153,9 +148,7 @@ class LendRecordTile extends ConsumerWidget {
                                 ? record.totalAmount
                                 : record.remaining,
                           ),
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
+                          style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(
                                 color: accent,
                                 fontWeight: FontWeight.w700,
@@ -167,8 +160,8 @@ class LendRecordTile extends ConsumerWidget {
                   Text(
                     'Total ${money.format(record.totalAmount)}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
+                      color: context.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -188,16 +181,18 @@ class LendRecordTile extends ConsumerWidget {
                   'Paid ${money.format(record.paidAmount)}'
                   '${_progressSuffix(record, money)}',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                    color: context.textSecondary,
+                  ),
                 ),
               ],
               if (_scheduleLine(context, money) case final line?) ...[
                 const SizedBox(height: 10),
                 Container(
                   width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: context.backgroundColor,
                     borderRadius: BorderRadius.circular(10),
@@ -205,9 +200,9 @@ class LendRecordTile extends ConsumerWidget {
                   child: Text(
                     line.$1,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: line.$2,
-                          height: 1.35,
-                        ),
+                      color: line.$2,
+                      height: 1.35,
+                    ),
                   ),
                 ),
               ],
@@ -366,9 +361,7 @@ class LendRecordTile extends ConsumerWidget {
     if (due != null) {
       return (
         'Due ${AppDateUtils.dayMonth(due)}',
-        record.isScheduleOverdue
-            ? context.outflowColor
-            : context.textSecondary,
+        record.isScheduleOverdue ? context.outflowColor : context.textSecondary,
       );
     }
 
@@ -420,11 +413,7 @@ class _ActionLink extends StatelessWidget {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15),
-          const SizedBox(width: 4),
-          Text(label),
-        ],
+        children: [Icon(icon, size: 15), const SizedBox(width: 4), Text(label)],
       ),
     );
   }
@@ -451,9 +440,9 @@ class _StatusChip extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
-            ),
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

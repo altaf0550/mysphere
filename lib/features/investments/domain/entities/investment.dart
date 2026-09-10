@@ -167,10 +167,12 @@ class Investment {
       investedAmount: investedAmount ?? this.investedAmount,
       currentValue: currentValue ?? this.currentValue,
       lastUpdated: lastUpdated ?? this.lastUpdated,
-      investedDate:
-          clearInvestedDate ? null : (investedDate ?? this.investedDate),
-      sipStartDate:
-          clearSipStartDate ? null : (sipStartDate ?? this.sipStartDate),
+      investedDate: clearInvestedDate
+          ? null
+          : (investedDate ?? this.investedDate),
+      sipStartDate: clearSipStartDate
+          ? null
+          : (sipStartDate ?? this.sipStartDate),
       sipPayDay: clearSipPayDay ? null : (sipPayDay ?? this.sipPayDay),
       currentSipAmount: clearCurrentSipAmount
           ? null

@@ -34,23 +34,25 @@ class ProfileSummaryCard extends StatelessWidget {
                 Text(
                   name,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (profile.isSetup) ...[
                   const SizedBox(height: 8),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: context.portfolioColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
@@ -58,20 +60,16 @@ class ProfileSummaryCard extends StatelessWidget {
                     child: Text(
                       AppConstants.tagline,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: context.portfolioColor,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        color: context.portfolioColor,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
               ],
             ),
           ),
-          Icon(
-            AppIcons.chevronRight,
-            color: context.textSecondary,
-            size: 22,
-          ),
+          Icon(AppIcons.chevronRight, color: context.textSecondary, size: 22),
         ],
       ),
     ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.05);

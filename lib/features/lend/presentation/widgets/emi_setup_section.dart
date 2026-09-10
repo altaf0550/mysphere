@@ -28,15 +28,17 @@ class EmiSetupInitial {
   factory EmiSetupInitial.fromRecord(LendRecord record) {
     final count = record.totalInstallments ?? 0;
     final monthly = record.monthlyEmiAmount ?? 0;
-    final firstAmount =
-        record.installments.isNotEmpty ? record.installments.first.baseEmi : monthly;
+    final firstAmount = record.installments.isNotEmpty
+        ? record.installments.first.baseEmi
+        : monthly;
     final adjustment = firstAmount - monthly;
 
     EmiAdjustmentKind kind = EmiAdjustmentKind.none;
     var adjustmentAmount = 0.0;
     if (adjustment.abs() >= 0.01) {
-      kind =
-          adjustment > 0 ? EmiAdjustmentKind.charge : EmiAdjustmentKind.discount;
+      kind = adjustment > 0
+          ? EmiAdjustmentKind.charge
+          : EmiAdjustmentKind.discount;
       adjustmentAmount = adjustment.abs();
     }
 
@@ -122,8 +124,7 @@ class EmiSetupSectionState extends State<EmiSetupSection> {
   void _recalculate() {
     final primary = double.tryParse(_primaryController.text.trim()) ?? 0;
     final count = int.tryParse(_installmentsController.text.trim()) ?? 0;
-    final adjustment =
-        double.tryParse(_adjustmentController.text.trim()) ?? 0;
+    final adjustment = double.tryParse(_adjustmentController.text.trim()) ?? 0;
 
     final next = calculateEmiSetup(
       EmiSetupInput(
@@ -145,9 +146,9 @@ class EmiSetupSectionState extends State<EmiSetupSection> {
       children: [
         Text(
           'EMI Calculator',
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
         SegmentedButton<EmiCalcMode>(
@@ -169,11 +170,9 @@ class EmiSetupSectionState extends State<EmiSetupSection> {
             final current = _result;
             if (current != null) {
               if (newMode == EmiCalcMode.fromTotal) {
-                _primaryController.text =
-                    formatEmiAmount(current.baseSubtotal);
+                _primaryController.text = formatEmiAmount(current.baseSubtotal);
               } else {
-                _primaryController.text =
-                    formatEmiAmount(current.monthlyEmi);
+                _primaryController.text = formatEmiAmount(current.monthlyEmi);
               }
             }
 
@@ -221,9 +220,9 @@ class EmiSetupSectionState extends State<EmiSetupSection> {
         Text(
           'Optional Adjustment',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: context.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
+            color: context.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 8),
         SegmentedButton<EmiAdjustmentKind>(
@@ -262,10 +261,7 @@ class EmiSetupSectionState extends State<EmiSetupSection> {
         ],
         if (_result != null) ...[
           const SizedBox(height: 14),
-          _SummaryCard(
-            result: _result!,
-            currencySymbol: widget.currencySymbol,
-          ),
+          _SummaryCard(result: _result!, currencySymbol: widget.currencySymbol),
         ],
       ],
     );
@@ -321,16 +317,15 @@ class _DatePickerTile extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: context.textSecondary),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.textSecondary,
+                    ),
                   ),
                   Text(
                     AppDateUtils.full(date),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -344,10 +339,7 @@ class _DatePickerTile extends StatelessWidget {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.result,
-    required this.currencySymbol,
-  });
+  const _SummaryCard({required this.result, required this.currencySymbol});
 
   final EmiSetupResult result;
   final String currencySymbol;
@@ -361,7 +353,8 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final firstDiffers = result.installmentAmounts.isNotEmpty &&
+    final firstDiffers =
+        result.installmentAmounts.isNotEmpty &&
         result.installmentAmounts.first != result.monthlyEmi;
 
     return Container(
@@ -378,9 +371,9 @@ class _SummaryCard extends StatelessWidget {
           Text(
             'Calculated Summary',
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: context.emiColor,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: context.emiColor,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 10),
           _SummaryRow(
@@ -414,9 +407,9 @@ class _SummaryCard extends StatelessWidget {
           if (firstDiffers)
             Text(
               'First EMI: ${_fmt(result.installmentAmounts.first)} (includes charge/discount)',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
         ],
       ),
@@ -448,16 +441,16 @@ class _SummaryRow extends StatelessWidget {
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
           ),
           Text(
             '${prefix ?? ''}$value',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
-                  color: valueColor,
-                ),
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+              color: valueColor,
+            ),
           ),
         ],
       ),

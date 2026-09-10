@@ -10,10 +10,7 @@ class CategoryBudget {
   final double monthlyLimit;
   final DateTime updatedAt;
 
-  CategoryBudget copyWith({
-    double? monthlyLimit,
-    DateTime? updatedAt,
-  }) {
+  CategoryBudget copyWith({double? monthlyLimit, DateTime? updatedAt}) {
     return CategoryBudget(
       categoryId: categoryId,
       monthlyLimit: monthlyLimit ?? this.monthlyLimit,
@@ -22,10 +19,10 @@ class CategoryBudget {
   }
 
   Map<String, dynamic> toMap() => {
-        'categoryId': categoryId,
-        'monthlyLimit': monthlyLimit,
-        'updatedAt': updatedAt.toIso8601String(),
-      };
+    'categoryId': categoryId,
+    'monthlyLimit': monthlyLimit,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
 
   factory CategoryBudget.fromMap(Map<String, dynamic> map) {
     return CategoryBudget(
@@ -74,18 +71,15 @@ class CategoryDiscipline {
 
 /// Global buffer fed by unused envelopes; covers category overspend.
 class BudgetSavings {
-  const BudgetSavings({
-    required this.balance,
-    required this.updatedAt,
-  });
+  const BudgetSavings({required this.balance, required this.updatedAt});
 
   final double balance;
   final DateTime updatedAt;
 
   static BudgetSavings empty() => BudgetSavings(
-        balance: 0,
-        updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
-      );
+    balance: 0,
+    updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+  );
 
   BudgetSavings copyWith({double? balance, DateTime? updatedAt}) {
     return BudgetSavings(
@@ -95,9 +89,9 @@ class BudgetSavings {
   }
 
   Map<String, dynamic> toMap() => {
-        'balance': balance,
-        'updatedAt': updatedAt.toIso8601String(),
-      };
+    'balance': balance,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
 
   factory BudgetSavings.fromMap(Map<String, dynamic>? map) {
     if (map == null) return BudgetSavings.empty();
@@ -162,24 +156,22 @@ class BudgetMonth {
       updatedAt: updatedAt ?? this.updatedAt,
       closedAt: clearClosedAt ? null : (closedAt ?? this.closedAt),
       spareToSavings: spareToSavings ?? this.spareToSavings,
-      overspendFromSavings:
-          overspendFromSavings ?? this.overspendFromSavings,
-      unallocatedToSavings:
-          unallocatedToSavings ?? this.unallocatedToSavings,
+      overspendFromSavings: overspendFromSavings ?? this.overspendFromSavings,
+      unallocatedToSavings: unallocatedToSavings ?? this.unallocatedToSavings,
     );
   }
 
   Map<String, dynamic> toMap() => {
-        'monthKey': monthKey,
-        'salaryAmount': salaryAmount,
-        'allocations': allocations,
-        'closed': closed,
-        'updatedAt': updatedAt.toIso8601String(),
-        if (closedAt != null) 'closedAt': closedAt!.toIso8601String(),
-        'spareToSavings': spareToSavings,
-        'overspendFromSavings': overspendFromSavings,
-        'unallocatedToSavings': unallocatedToSavings,
-      };
+    'monthKey': monthKey,
+    'salaryAmount': salaryAmount,
+    'allocations': allocations,
+    'closed': closed,
+    'updatedAt': updatedAt.toIso8601String(),
+    if (closedAt != null) 'closedAt': closedAt!.toIso8601String(),
+    'spareToSavings': spareToSavings,
+    'overspendFromSavings': overspendFromSavings,
+    'unallocatedToSavings': unallocatedToSavings,
+  };
 
   factory BudgetMonth.fromMap(Map<String, dynamic> map) {
     final raw = map['allocations'];
@@ -248,7 +240,8 @@ class MonthBudgetView {
   final double savingsIfSettledNow;
 
   bool get hasAllocation =>
-      period != null && (period!.salaryAmount > 0 || period!.allocations.isNotEmpty);
+      period != null &&
+      (period!.salaryAmount > 0 || period!.allocations.isNotEmpty);
 
   bool get isClosed => period?.closed ?? false;
 
@@ -281,9 +274,8 @@ class MonthBudgetView {
   int get overCount =>
       categories.where((c) => c.status == BudgetDisciplineStatus.over).length;
 
-  int get trackedCount => categories
-      .where((c) => c.status != BudgetDisciplineStatus.unset)
-      .length;
+  int get trackedCount =>
+      categories.where((c) => c.status != BudgetDisciplineStatus.unset).length;
 }
 
 String budgetMonthKey(DateTime month) {

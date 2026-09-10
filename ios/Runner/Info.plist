@@ -79,6 +79,8 @@
 		</array>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>MySphere needs access to your photo library so you can set a profile picture.</string>
+		<key>NSContactsUsageDescription</key>
+		<string>MySphere lets you pick a phone number from Contacts for WhatsApp reminders.</string>
 		<key>GIDClientID</key>
 		<string>1044243759758-e2vpl8va1krndbs3kpi45lvi5n0rq1ml.apps.googleusercontent.com</string>
 		<key>GIDServerClientID</key>

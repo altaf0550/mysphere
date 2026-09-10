@@ -8,6 +8,7 @@ import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
@@ -27,18 +28,20 @@ class FinanceScheduleScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final records = ref.watch(lendRecordsProvider);
     return records.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () => const Scaffold(body: AppListSkeleton()),
       error: (e, _) => Scaffold(
         appBar: AppBar(),
-        body: Center(child: Text('Error: $e')),
+        body: AppErrorState(
+          title: 'Could not load this schedule',
+          message: describeError(e),
+          onRetry: () => ref.invalidate(lendRecordsProvider),
+        ),
       ),
       data: (list) {
         final record = list.cast<LendRecord?>().firstWhere(
-              (r) => r?.uuid == recordUuid,
-              orElse: () => null,
-            );
+          (r) => r?.uuid == recordUuid,
+          orElse: () => null,
+        );
         if (record == null || !record.hasFinanceTracking) {
           return Scaffold(
             appBar: AppBar(),
@@ -79,8 +82,11 @@ class _FinanceScheduleBody extends ConsumerWidget {
           IconButton(
             tooltip: 'Edit Finance',
             onPressed: () async {
-              final deleted =
-                  await showLendRecordSheet(context, ref, record: record);
+              final deleted = await showLendRecordSheet(
+                context,
+                ref,
+                record: record,
+              );
               if (deleted && context.mounted) context.pop();
             },
             icon: const Icon(Icons.edit_outlined),
@@ -107,10 +113,7 @@ class _FinanceScheduleBody extends ConsumerWidget {
                   title: 'Finance Deleted',
                 );
               } else {
-                await AppDialogManager.error(
-                  context,
-                  title: 'Delete Failed',
-                );
+                await AppDialogManager.error(context, title: 'Delete Failed');
               }
             },
             icon: Icon(AppIcons.trash, color: context.outflowColor),
@@ -130,22 +133,26 @@ class _FinanceScheduleBody extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(record.personName,
-                    style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  record.personName,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 if (record.itemName != null) ...[
                   const SizedBox(height: 4),
-                  Text(record.itemName!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          )),
+                  Text(
+                    record.itemName!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.textSecondary,
+                    ),
+                  ),
                 ],
                 if (record.description != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     record.description!,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
+                      color: context.textSecondary,
+                    ),
                   ),
                 ],
                 const SizedBox(height: 10),
@@ -155,9 +162,9 @@ class _FinanceScheduleBody extends ConsumerWidget {
                         FinanceRepaymentStyle.reducingBalance,
                   ),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.warningColor,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: context.warningColor,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 _moneyRow(
@@ -181,8 +188,8 @@ class _FinanceScheduleBody extends ConsumerWidget {
                   record.isOpenEndedFinance
                       ? 'Open-ended until settled'
                       : record.financeTenureMonths == null
-                          ? '—'
-                          : '${record.financeTenureMonths} months',
+                      ? '—'
+                      : '${record.financeTenureMonths} months',
                 ),
                 if (!record.isOpenEndedFinance &&
                     record.financeTenureMonths != null)
@@ -208,7 +215,9 @@ class _FinanceScheduleBody extends ConsumerWidget {
                     ledger.accrualDays == 0
                         ? 'Interest accrued'
                         : 'Interest accrued (${ledger.accrualDays} days)',
-                    money.format(ledger.accruedInterest + ledger.unpaidInterest),
+                    money.format(
+                      ledger.accruedInterest + ledger.unpaidInterest,
+                    ),
                   ),
                   _moneyRow(
                     context,
@@ -238,7 +247,11 @@ class _FinanceScheduleBody extends ConsumerWidget {
                       AppDateUtils.full(ledger.nextInterestDueDate!),
                     ),
                 ] else ...[
-                  _moneyRow(context, 'Remaining', money.format(record.remaining)),
+                  _moneyRow(
+                    context,
+                    'Remaining',
+                    money.format(record.remaining),
+                  ),
                 ],
                 if (record.dueDate != null)
                   _moneyRow(
@@ -266,33 +279,30 @@ class _FinanceScheduleBody extends ConsumerWidget {
             Text(
               'Enter any amount on any date. Interest till that date is taken first; the rest reduces principal.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                    height: 1.35,
-                  ),
+                color: context.textSecondary,
+                height: 1.35,
+              ),
             ),
           ],
           const SizedBox(height: 16),
           Text(
             reducing ? 'Payment history' : 'Payment Schedule',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           if (reducing) ...[
             if (ledger == null || ledger.payments.isEmpty)
               Text(
                 'No payments yet.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
               )
             else
               ...ledger.payments.map(
-                (payment) => _FinancePaymentRow(
-                  payment: payment,
-                  money: money,
-                ),
+                (payment) => _FinancePaymentRow(payment: payment, money: money),
               ),
           ] else
             ...record.financeInstallments.map(
@@ -344,9 +354,21 @@ class _FinanceScheduleBody extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _moneyRow(context, 'Interest Due', ref.read(currencyFormatterProvider).format(entry.interestDue)),
-            _moneyRow(context, 'Principal Due', ref.read(currencyFormatterProvider).format(entry.principalDue)),
-            _moneyRow(context, 'Need to Pay', ref.read(currencyFormatterProvider).format(entry.needToPay)),
+            _moneyRow(
+              context,
+              'Interest Due',
+              ref.read(currencyFormatterProvider).format(entry.interestDue),
+            ),
+            _moneyRow(
+              context,
+              'Principal Due',
+              ref.read(currencyFormatterProvider).format(entry.principalDue),
+            ),
+            _moneyRow(
+              context,
+              'Need to Pay',
+              ref.read(currencyFormatterProvider).format(entry.needToPay),
+            ),
             const SizedBox(height: 12),
             AppTextField(
               controller: amountController,
@@ -438,14 +460,18 @@ class _FinanceScheduleBody extends ConsumerWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  )),
-          Text(value,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: emphasize ? FontWeight.w700 : FontWeight.w600,
-                  )),
+          Text(
+            label,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
+          ),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
@@ -500,11 +526,7 @@ class _ReducingPaymentFormState extends ConsumerState<_ReducingPaymentForm> {
       startDate: widget.record.date,
       payments: [
         ...widget.record.financePayments,
-        FinancePayment(
-          uuid: 'preview',
-          date: _paidDate,
-          amount: amount,
-        ),
+        FinancePayment(uuid: 'preview', date: _paidDate, amount: amount),
       ],
     );
     return replayed.isEmpty ? null : replayed.last;
@@ -628,10 +650,7 @@ class _ReducingPaymentFormState extends ConsumerState<_ReducingPaymentForm> {
             onPressed: () async {
               final amount = double.tryParse(_amountController.text.trim());
               if (amount == null || amount <= 0) {
-                await AppDialogManager.error(
-                  context,
-                  title: 'Invalid Amount',
-                );
+                await AppDialogManager.error(context, title: 'Invalid Amount');
                 return;
               }
               final ok = await ref
@@ -650,10 +669,7 @@ class _ReducingPaymentFormState extends ConsumerState<_ReducingPaymentForm> {
                   title: 'Payment Recorded',
                 );
               } else {
-                await AppDialogManager.error(
-                  context,
-                  title: 'Payment Failed',
-                );
+                await AppDialogManager.error(context, title: 'Payment Failed');
               }
             },
           ),
@@ -671,16 +687,16 @@ class _ReducingPaymentFormState extends ConsumerState<_ReducingPaymentForm> {
           Expanded(
             child: Text(
               label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
           ),
           Text(
             value,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -689,10 +705,7 @@ class _ReducingPaymentFormState extends ConsumerState<_ReducingPaymentForm> {
 }
 
 class _FinancePaymentRow extends StatelessWidget {
-  const _FinancePaymentRow({
-    required this.payment,
-    required this.money,
-  });
+  const _FinancePaymentRow({required this.payment, required this.money});
 
   final FinancePayment payment;
   final CurrencyFormatter money;
@@ -719,9 +732,9 @@ class _FinancePaymentRow extends StatelessWidget {
               const Spacer(),
               Text(
                 money.format(payment.amount),
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -734,17 +747,17 @@ class _FinancePaymentRow extends StatelessWidget {
           Text(
             'Principal left ${money.format(payment.principalAfter)}'
             '${payment.unpaidInterestAfter > 0 ? ' · Unpaid interest ${money.format(payment.unpaidInterestAfter)}' : ''}',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
           ),
           if (payment.note != null && payment.note!.trim().isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
               payment.note!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
           ],
         ],
@@ -789,24 +802,26 @@ class _FinanceRow extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text('Entry ${entry.number}',
-                      style: Theme.of(context).textTheme.titleSmall),
+                  Text(
+                    'Entry ${entry.number}',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   const Spacer(),
                   Text(
                     entry.status.name,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: color,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      color: color,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
                 'Due ${AppDateUtils.full(entry.dueDate)}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
               ),
               const SizedBox(height: 6),
               Text(
@@ -816,9 +831,9 @@ class _FinanceRow extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 'Need ${money.format(entry.needToPay)} · Paid ${money.format(entry.paidAmount)}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: color,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: color),
               ),
             ],
           ),

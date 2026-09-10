@@ -20,9 +20,9 @@ class QuickAccessSection extends ConsumerWidget {
       children: [
         Text(
           'QUICK ACCESS',
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: context.textSecondary,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelMedium?.copyWith(color: context.textSecondary),
         ),
         const SizedBox(height: 12),
         Row(
@@ -34,8 +34,8 @@ class QuickAccessSection extends ConsumerWidget {
                 subtitle: summary.totalBorrowedOwed > 0
                     ? 'You owe ${money.format(summary.totalBorrowedOwed)}'
                     : summary.totalLentOwed > 0
-                        ? '${money.format(summary.totalLentOwed)} owed to you'
-                        : 'Cash · EMI · Card',
+                    ? '${money.format(summary.totalLentOwed)} owed to you'
+                    : 'Cash · EMI · Card',
                 color: context.inflowColor,
                 onTap: () => context.push('/lend'),
               ),
@@ -120,9 +120,9 @@ class _QuickCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
           ),
         ],
       ),

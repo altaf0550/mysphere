@@ -10,9 +10,13 @@ final transactionsProvider = StreamProvider<List<Transaction>>((ref) {
   return repo.watchAll();
 });
 
-final transactionFilterProvider = StateProvider<TransactionType?>((ref) => null);
+final transactionFilterProvider = StateProvider<TransactionType?>(
+  (ref) => null,
+);
 
-final filteredTransactionsProvider = Provider<AsyncValue<List<Transaction>>>((ref) {
+final filteredTransactionsProvider = Provider<AsyncValue<List<Transaction>>>((
+  ref,
+) {
   final filter = ref.watch(transactionFilterProvider);
   final txns = ref.watch(transactionsProvider);
   return txns.whenData((list) {
@@ -52,8 +56,7 @@ class TransactionController extends AsyncNotifier<void> {
       date: date,
       note: note?.trim().isEmpty == true ? null : note?.trim(),
       paymentMethod: paymentMethod,
-      creditCardId:
-          paymentMethod == PaymentMethod.card ? creditCardId : null,
+      creditCardId: paymentMethod == PaymentMethod.card ? creditCardId : null,
       lendRecordId: lendRecordId,
     );
     final result = await ref.read(transactionRepositoryProvider).add(txn);
@@ -62,7 +65,9 @@ class TransactionController extends AsyncNotifier<void> {
     if (type == TransactionType.expense &&
         paymentMethod == PaymentMethod.card &&
         creditCardId != null) {
-      final err = await ref.read(creditCardControllerProvider).recordActivity(
+      final err = await ref
+          .read(creditCardControllerProvider)
+          .recordActivity(
             cardId: creditCardId,
             type: CreditCardActivityType.purchase,
             amount: amount,
@@ -90,8 +95,9 @@ class TransactionController extends AsyncNotifier<void> {
             transaction.creditCardId!.isEmpty)) {
       return false;
     }
-    final result =
-        await ref.read(transactionRepositoryProvider).update(transaction);
+    final result = await ref
+        .read(transactionRepositoryProvider)
+        .update(transaction);
     return result.isRight();
   }
 
@@ -112,5 +118,5 @@ class TransactionController extends AsyncNotifier<void> {
 
 final transactionControllerProvider =
     AsyncNotifierProvider<TransactionController, void>(
-  TransactionController.new,
-);
+      TransactionController.new,
+    );

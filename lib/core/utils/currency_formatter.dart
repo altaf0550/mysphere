@@ -20,11 +20,27 @@ class CurrencyFormatter {
     decimalDigits: 0,
   );
 
+  late final NumberFormat _wholeFormatter = NumberFormat.currency(
+    locale: currency.locale,
+    symbol: currency.symbol,
+    decimalDigits: 0,
+  );
+
   String format(double amount, {bool compact = false}) {
     if (compact && amount.abs() >= 100000) {
       return _compactFormatter.format(amount);
     }
     return _formatter.format(amount);
+  }
+
+  /// Drops the minor units when there are none, so summaries are not littered
+  /// with `.00`. Amounts that do have paise still show them in full — this
+  /// trims a meaningless suffix, it never rounds.
+  String formatTrim(double amount) {
+    final hasMinorUnits = (amount * 100).round() % 100 != 0;
+    return hasMinorUnits
+        ? _formatter.format(amount)
+        : _wholeFormatter.format(amount);
   }
 
   String formatSigned(double amount, {bool isIncome = false}) {

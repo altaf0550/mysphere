@@ -6,10 +6,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 class MonthStatementPdf {
-  MonthStatementPdf({
-    required this.statement,
-    required this.formatMoney,
-  });
+  MonthStatementPdf({required this.statement, required this.formatMoney});
 
   final MonthStatement statement;
   final String Function(double amount) formatMoney;
@@ -97,7 +94,10 @@ class MonthStatementPdf {
             _ledgerTable(fonts, date),
             pw.SizedBox(height: 8),
             pw.Container(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 8,
+              ),
               decoration: const pw.BoxDecoration(
                 color: AppPdfTheme.wash,
                 border: pw.Border(
@@ -119,7 +119,11 @@ class MonthStatementPdf {
                     child: pw.Text(
                       formatMoney(statement.totalCredit),
                       textAlign: pw.TextAlign.right,
-                      style: fonts.text(size: 8, heavy: true, color: AppPdfTheme.credit),
+                      style: fonts.text(
+                        size: 8,
+                        heavy: true,
+                        color: AppPdfTheme.credit,
+                      ),
                     ),
                   ),
                   pw.Expanded(
@@ -127,7 +131,11 @@ class MonthStatementPdf {
                     child: pw.Text(
                       formatMoney(statement.totalDebit),
                       textAlign: pw.TextAlign.right,
-                      style: fonts.text(size: 8, heavy: true, color: AppPdfTheme.debit),
+                      style: fonts.text(
+                        size: 8,
+                        heavy: true,
+                        color: AppPdfTheme.debit,
+                      ),
                     ),
                   ),
                   pw.Expanded(
@@ -145,7 +153,11 @@ class MonthStatementPdf {
           pw.SizedBox(height: 12),
           pw.Text(
             'Balance is a running total of this month’s credits and debits. It is not your bank account balance.',
-            style: fonts.text(size: 8, color: AppPdfTheme.muted, lineSpacing: 1.3),
+            style: fonts.text(
+              size: 8,
+              color: AppPdfTheme.muted,
+              lineSpacing: 1.3,
+            ),
           ),
         ],
       ),
@@ -159,13 +171,21 @@ class MonthStatementPdf {
       margin: const pw.EdgeInsets.only(bottom: 14),
       padding: const pw.EdgeInsets.only(bottom: 8),
       decoration: const pw.BoxDecoration(
-        border: pw.Border(bottom: pw.BorderSide(color: AppPdfTheme.line, width: 0.6)),
+        border: pw.Border(
+          bottom: pw.BorderSide(color: AppPdfTheme.line, width: 0.6),
+        ),
       ),
       child: pw.Row(
         children: [
-          pw.Text('My Sphere', style: fonts.text(size: 11, heavy: true, color: AppPdfTheme.teal)),
+          pw.Text(
+            'My Sphere',
+            style: fonts.text(size: 11, heavy: true, color: AppPdfTheme.teal),
+          ),
           pw.Spacer(),
-          pw.Text('Account statement', style: fonts.text(size: 10, color: AppPdfTheme.muted)),
+          pw.Text(
+            'Account statement',
+            style: fonts.text(size: 10, color: AppPdfTheme.muted),
+          ),
         ],
       ),
     );
@@ -176,7 +196,9 @@ class MonthStatementPdf {
       margin: const pw.EdgeInsets.only(top: 12),
       padding: const pw.EdgeInsets.only(top: 8),
       decoration: const pw.BoxDecoration(
-        border: pw.Border(top: pw.BorderSide(color: AppPdfTheme.line, width: 0.6)),
+        border: pw.Border(
+          top: pw.BorderSide(color: AppPdfTheme.line, width: 0.6),
+        ),
       ),
       child: pw.Row(
         children: [
@@ -194,7 +216,12 @@ class MonthStatementPdf {
     );
   }
 
-  pw.Widget _stat(AppPdfTheme fonts, String label, String value, PdfColor valueColor) {
+  pw.Widget _stat(
+    AppPdfTheme fonts,
+    String label,
+    String value,
+    PdfColor valueColor,
+  ) {
     return pw.Container(
       padding: const pw.EdgeInsets.all(10),
       decoration: pw.BoxDecoration(
@@ -207,7 +234,10 @@ class MonthStatementPdf {
         children: [
           pw.Text(label, style: fonts.text(size: 8, color: AppPdfTheme.muted)),
           pw.SizedBox(height: 4),
-          pw.Text(value, style: fonts.text(size: 11, heavy: true, color: valueColor)),
+          pw.Text(
+            value,
+            style: fonts.text(size: 11, heavy: true, color: valueColor),
+          ),
         ],
       ),
     );
@@ -284,7 +314,11 @@ class MonthStatementPdf {
   }) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      child: pw.Text(text, textAlign: align, style: fonts.text(size: 8, heavy: true)),
+      child: pw.Text(
+        text,
+        textAlign: align,
+        style: fonts.text(size: 8, heavy: true),
+      ),
     );
   }
 

@@ -21,10 +21,7 @@ class StorageService {
     if (!await file.exists()) return null;
 
     final ref = _storage.ref().child('users/$uid/avatar.jpg');
-    await ref.putFile(
-      file,
-      SettableMetadata(contentType: 'image/jpeg'),
-    );
+    await ref.putFile(file, SettableMetadata(contentType: 'image/jpeg'));
     final url = await ref.getDownloadURL();
     await _firestore.collection('users').doc(uid).set({
       'avatarUrl': url,
@@ -43,6 +40,11 @@ class StorageService {
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
     await FirebaseAuth.instance.currentUser?.updatePhotoURL(null);
+  }
+
+  Future<Map<String, dynamic>?> fetchUserDoc(String uid) async {
+    final snap = await _firestore.collection('users').doc(uid).get();
+    return snap.data();
   }
 
   Future<void> syncProfile({

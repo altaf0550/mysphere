@@ -1,65 +1,53 @@
 import 'package:flutter/material.dart';
-import 'package:mysphere/app/theme/app_colors.dart';
+import 'package:mysphere/app/theme/app_tokens.dart';
 
+/// Semantic colour accessors used throughout the app.
+///
+/// These now resolve through `Theme.of(context).extension<AppTokens>()`, so a
+/// theme switch animates the colours instead of snapping. If the extension is
+/// somehow absent the brightness-matched defaults are used, which keeps
+/// widgets rendered outside a full `MaterialApp` (tests, previews) working.
 extension AppThemeX on BuildContext {
+  AppTokens get tokens {
+    final theme = Theme.of(this);
+    return theme.extension<AppTokens>() ?? AppTokens.of(theme.brightness);
+  }
+
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
 
-  Color get inflowColor =>
-      isDark ? AppColors.darkInflow : AppColors.lightInflow;
+  Color get inflowColor => tokens.inflow;
 
-  Color get outflowColor =>
-      isDark ? AppColors.darkOutflow : AppColors.lightOutflow;
+  Color get outflowColor => tokens.outflow;
 
-  Color get surfaceColor =>
-      isDark ? AppColors.darkSurface : AppColors.lightSurface;
+  Color get surfaceColor => tokens.surface;
 
-  Color get backgroundColor =>
-      isDark ? AppColors.darkBackground : AppColors.lightBackground;
+  Color get backgroundColor => tokens.background;
 
-  Color get textPrimary =>
-      isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+  Color get textPrimary => tokens.textPrimary;
 
-  Color get textSecondary =>
-      isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+  Color get textSecondary => tokens.textSecondary;
 
-  Color get borderColor =>
-      isDark ? AppColors.darkBorder : AppColors.lightBorder;
+  Color get borderColor => tokens.border;
 
-  Color get emiColor =>
-      isDark ? AppColors.darkEmi : AppColors.lightEmi;
+  Color get controlBorderColor => tokens.controlBorder;
 
-  Color get cardPurchaseColor =>
-      isDark ? AppColors.darkCardPurchase : AppColors.lightCardPurchase;
+  Color get emiColor => tokens.emi;
 
-  Color get warningColor =>
-      isDark ? AppColors.darkWarning : AppColors.lightWarning;
+  Color get cardPurchaseColor => tokens.cardPurchase;
 
-  Color get portfolioColor =>
-      isDark ? AppColors.darkPortfolio : AppColors.lightPortfolio;
+  Color get warningColor => tokens.warning;
 
-  Color get surfaceElevatedColor =>
-      isDark ? const Color(0xFF243244) : const Color(0xFFFDFEFF);
+  Color get portfolioColor => tokens.portfolio;
 
-  Color get accentTint =>
-      isDark ? const Color(0xFF112A2B) : const Color(0xFFE8F7F5);
+  Color get surfaceElevatedColor => tokens.surfaceElevated;
 
-  LinearGradient get brandGradient => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: isDark
-            ? const [Color(0xFF10B981), Color(0xFF8B5CF6)]
-            : const [Color(0xFF0D9488), Color(0xFF4F46E5)],
-      );
+  Color get fieldFillColor => tokens.fieldFill;
 
-  BoxShadow get cardShadow => BoxShadow(
-        color: const Color(0xFF0F172A).withValues(alpha: isDark ? 0.2 : 0.04),
-        blurRadius: 4,
-        offset: const Offset(0, 2),
-      );
+  Color get accentTint => tokens.accentTint;
 
-  BoxShadow get softShadow => BoxShadow(
-        color: const Color(0xFF020617).withValues(alpha: isDark ? 0.22 : 0.08),
-        blurRadius: isDark ? 18 : 14,
-        offset: const Offset(0, 8),
-      );
+  LinearGradient get brandGradient => tokens.brandGradient;
+
+  BoxShadow get cardShadow => tokens.cardShadow;
+
+  BoxShadow get softShadow => tokens.softShadow;
 }

@@ -25,8 +25,8 @@ class CreditCardRepositoryImpl implements CreditCardRepository {
   CreditCardRepositoryImpl({
     required FirebaseAuth auth,
     required FirebaseFirestore firestore,
-  })  : _auth = auth,
-        _firestore = firestore;
+  }) : _auth = auth,
+       _firestore = firestore;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -59,11 +59,13 @@ class CreditCardRepositoryImpl implements CreditCardRepository {
       yield const [];
       return;
     }
-    yield* user.collection('credit_cards').snapshots().map(
-          (snap) => snap.docs
-              .map((d) => CreditCard.fromMap(d.data()))
-              .toList()
-            ..sort((a, b) => a.bankName.compareTo(b.bankName)),
+    yield* user
+        .collection('credit_cards')
+        .snapshots()
+        .map(
+          (snap) =>
+              snap.docs.map((d) => CreditCard.fromMap(d.data())).toList()
+                ..sort((a, b) => a.bankName.compareTo(b.bankName)),
         );
   }
 
@@ -74,10 +76,12 @@ class CreditCardRepositoryImpl implements CreditCardRepository {
       yield const [];
       return;
     }
-    yield* user.collection('credit_limit_groups').snapshots().map(
-          (snap) => snap.docs
-              .map((d) => CreditLimitGroup.fromMap(d.data()))
-              .toList(),
+    yield* user
+        .collection('credit_limit_groups')
+        .snapshots()
+        .map(
+          (snap) =>
+              snap.docs.map((d) => CreditLimitGroup.fromMap(d.data())).toList(),
         );
   }
 
@@ -93,10 +97,9 @@ class CreditCardRepositoryImpl implements CreditCardRepository {
         ? col.snapshots()
         : col.where('cardId', isEqualTo: cardId).snapshots();
     yield* stream.map((snap) {
-      final list = snap.docs
-          .map((d) => CreditCardActivity.fromMap(d.data()))
-          .toList()
-        ..sort((a, b) => b.date.compareTo(a.date));
+      final list =
+          snap.docs.map((d) => CreditCardActivity.fromMap(d.data())).toList()
+            ..sort((a, b) => b.date.compareTo(a.date));
       return list;
     });
   }
@@ -105,9 +108,7 @@ class CreditCardRepositoryImpl implements CreditCardRepository {
   Future<Result<List<CreditCard>>> getCards() async {
     try {
       final snap = await _cards.get();
-      return Right(
-        snap.docs.map((d) => CreditCard.fromMap(d.data())).toList(),
-      );
+      return Right(snap.docs.map((d) => CreditCard.fromMap(d.data())).toList());
     } catch (e) {
       return Left(failureFrom(e));
     }
@@ -182,8 +183,10 @@ class CreditCardRepositoryImpl implements CreditCardRepository {
         }
         final card = CreditCard.fromMap(cardSnap.data()!);
         final nextOutstanding =
-            (card.outstandingBalance + activity.outstandingDelta)
-                .clamp(0.0, double.infinity);
+            (card.outstandingBalance + activity.outstandingDelta).clamp(
+              0.0,
+              double.infinity,
+            );
 
         var nextDue = card.statementDueAmount;
         if (activity.type == CreditCardActivityType.payment &&
@@ -224,8 +227,10 @@ class CreditCardRepositoryImpl implements CreditCardRepository {
         if (cardSnap.exists && cardSnap.data() != null) {
           final card = CreditCard.fromMap(cardSnap.data()!);
           final nextOutstanding =
-              (card.outstandingBalance - activity.outstandingDelta)
-                  .clamp(0.0, double.infinity);
+              (card.outstandingBalance - activity.outstandingDelta).clamp(
+                0.0,
+                double.infinity,
+              );
           var nextDue = card.statementDueAmount;
           if (activity.type == CreditCardActivityType.payment &&
               activity.affectsStatementDue) {

@@ -21,21 +21,26 @@ class MonthAuditBuilder {
   }) {
     final start = AppDateUtils.startOfMonth(month);
     final end = DateTime(month.year, month.month + 1);
-    bool inMonth(DateTime date) =>
-        !date.isBefore(start) && date.isBefore(end);
+    bool inMonth(DateTime date) => !date.isBefore(start) && date.isBefore(end);
 
     final monthTxns = transactions.where((t) => inMonth(t.date)).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
 
     final incomeLines = <MonthAuditLine>[
       MonthAuditLine(label: 'Salary', amount: summary.salaryIncome),
-      MonthAuditLine(label: 'Received (paid off to me)', amount: summary.lentReceivedThisMonth),
+      MonthAuditLine(
+        label: 'Received (paid off to me)',
+        amount: summary.lentReceivedThisMonth,
+      ),
       if (summary.otherIncome > 0)
         MonthAuditLine(label: 'Other income', amount: summary.otherIncome),
     ];
     final outflowLines = <MonthAuditLine>[
       MonthAuditLine(label: 'Spend', amount: summary.totalExpense),
-      MonthAuditLine(label: 'Card bills', amount: summary.cardBillsPaidThisMonth),
+      MonthAuditLine(
+        label: 'Card bills',
+        amount: summary.cardBillsPaidThisMonth,
+      ),
       MonthAuditLine(label: 'Given', amount: summary.lentOutThisMonth),
       MonthAuditLine(label: 'Debt I paid', amount: summary.debtPaidThisMonth),
       MonthAuditLine(label: 'Invested', amount: summary.investmentOutflow),
@@ -46,8 +51,10 @@ class MonthAuditBuilder {
     final iOweLines = <MonthAuditLine>[];
     final settledLines = <MonthAuditLine>[];
     for (final l in lends) {
-      final remaining =
-          (l.totalAmount - l.paidAmount).clamp(0.0, double.infinity);
+      final remaining = (l.totalAmount - l.paidAmount).clamp(
+        0.0,
+        double.infinity,
+      );
       final title = _lendTitle(l);
       final detail =
           '${lendKindLabel(l.kind)} · ${l.isLent ? 'Owes you' : 'You owe'}';
@@ -69,7 +76,8 @@ class MonthAuditBuilder {
           MonthAuditLine(
             label: title,
             amount: remaining,
-            detail: '$detail · paid ${_n(l.paidAmount)} of ${_n(l.totalAmount)}',
+            detail:
+                '$detail · paid ${_n(l.paidAmount)} of ${_n(l.totalAmount)}',
           ),
         );
       } else {
@@ -77,7 +85,8 @@ class MonthAuditBuilder {
           MonthAuditLine(
             label: title,
             amount: remaining,
-            detail: '$detail · paid ${_n(l.paidAmount)} of ${_n(l.totalAmount)}',
+            detail:
+                '$detail · paid ${_n(l.paidAmount)} of ${_n(l.totalAmount)}',
           ),
         );
       }

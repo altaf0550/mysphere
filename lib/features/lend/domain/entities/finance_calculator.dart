@@ -88,8 +88,7 @@ DateTime financeDateOnly(DateTime date) =>
     DateTime(date.year, date.month, date.day);
 
 int financeAccrualDays(DateTime from, DateTime to) {
-  final days =
-      financeDateOnly(to).difference(financeDateOnly(from)).inDays;
+  final days = financeDateOnly(to).difference(financeDateOnly(from)).inDays;
   return days < 0 ? 0 : days;
 }
 
@@ -99,9 +98,7 @@ double financeAccruedInterest({
   required double ratePerHundredPerMonth,
   required int days,
 }) {
-  if (outstandingPrincipal <= 0 ||
-      ratePerHundredPerMonth <= 0 ||
-      days <= 0) {
+  if (outstandingPrincipal <= 0 || ratePerHundredPerMonth <= 0 || days <= 0) {
     return 0;
   }
   return roundFinanceMoney(
@@ -117,10 +114,10 @@ FinancePaymentAllocation allocateReducingBalancePayment({
   required double newlyAccruedInterest,
   required double paymentAmount,
 }) {
-  final interestDue =
-      roundFinanceMoney(unpaidInterest + newlyAccruedInterest);
-  final interestPortion =
-      paymentAmount < interestDue ? paymentAmount : interestDue;
+  final interestDue = roundFinanceMoney(unpaidInterest + newlyAccruedInterest);
+  final interestPortion = paymentAmount < interestDue
+      ? paymentAmount
+      : interestDue;
   final leftover = roundFinanceMoney(paymentAmount - interestPortion);
   final principalPortion = leftover < outstandingPrincipal
       ? leftover
@@ -128,10 +125,8 @@ FinancePaymentAllocation allocateReducingBalancePayment({
   return FinancePaymentAllocation(
     interestPortion: roundFinanceMoney(interestPortion),
     principalPortion: roundFinanceMoney(principalPortion),
-    principalAfter:
-        roundFinanceMoney(outstandingPrincipal - principalPortion),
-    unpaidInterestAfter:
-        roundFinanceMoney(interestDue - interestPortion),
+    principalAfter: roundFinanceMoney(outstandingPrincipal - principalPortion),
+    unpaidInterestAfter: roundFinanceMoney(interestDue - interestPortion),
   );
 }
 
@@ -141,9 +136,9 @@ List<FinancePayment> replayFinancePayments({
   required DateTime startDate,
   required List<FinancePayment> payments,
 }) {
-  final sorted = [...payments]..sort((a, b) {
-      final byDate =
-          financeDateOnly(a.date).compareTo(financeDateOnly(b.date));
+  final sorted = [...payments]
+    ..sort((a, b) {
+      final byDate = financeDateOnly(a.date).compareTo(financeDateOnly(b.date));
       if (byDate != 0) return byDate;
       return a.uuid.compareTo(b.uuid);
     });
@@ -220,8 +215,7 @@ FinanceLedgerSnapshot snapshotFinanceLedger({
     ratePerHundredPerMonth: ratePerHundredPerMonth,
     days: days,
   );
-  final settled =
-      principal <= 0.005 && unpaid <= 0.005 && accrued <= 0.005;
+  final settled = principal <= 0.005 && unpaid <= 0.005 && accrued <= 0.005;
 
   return FinanceLedgerSnapshot(
     originalPrincipal: originalPrincipal,
@@ -237,8 +231,7 @@ FinanceLedgerSnapshot snapshotFinanceLedger({
     amountDue: roundFinanceMoney(principal + unpaid + accrued),
     isSettled: settled,
     payments: replayed,
-    nextInterestDueDate:
-        settled ? null : financeAddMonths(cursor, 1),
+    nextInterestDueDate: settled ? null : financeAddMonths(cursor, 1),
   );
 }
 
@@ -253,8 +246,9 @@ FinanceSetupResult? calculateFinanceSetup({
     return null;
   }
 
-  final tenure =
-      (tenureMonths != null && tenureMonths > 0) ? tenureMonths : null;
+  final tenure = (tenureMonths != null && tenureMonths > 0)
+      ? tenureMonths
+      : null;
   final reducing = style == FinanceRepaymentStyle.reducingBalance;
   if (!reducing && tenure == null) return null;
 

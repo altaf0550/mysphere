@@ -14,14 +14,14 @@ class MonthStatementBuilder {
   }) {
     final start = AppDateUtils.startOfMonth(month);
     final monthEnd = DateTime(month.year, month.month + 1);
-    final inMonth = transactions.where((t) {
-      return !t.date.isBefore(start) && t.date.isBefore(monthEnd);
-    }).toList()
-      ..sort((a, b) {
-        final byDate = a.date.compareTo(b.date);
-        if (byDate != 0) return byDate;
-        return a.uuid.compareTo(b.uuid);
-      });
+    final inMonth =
+        transactions.where((t) {
+          return !t.date.isBefore(start) && t.date.isBefore(monthEnd);
+        }).toList()..sort((a, b) {
+          final byDate = a.date.compareTo(b.date);
+          if (byDate != 0) return byDate;
+          return a.uuid.compareTo(b.uuid);
+        });
 
     final lines = <MonthStatementLine>[];
     var balance = 0.0;

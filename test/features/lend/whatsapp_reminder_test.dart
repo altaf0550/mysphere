@@ -25,6 +25,18 @@ void main() {
     expect(storedContactPhone('  '), isNull);
   });
 
+  test('usableContactPhones de-duplicates and skips empty', () {
+    expect(
+      usableContactPhones([
+        '+91 98765 43210',
+        '919876543210',
+        '  ',
+        '080 1234 5678',
+      ]),
+      ['919876543210', '08012345678'],
+    );
+  });
+
   test('reminder message includes remaining and next EMI', () {
     final record = LendRecord(
       uuid: 'r1',

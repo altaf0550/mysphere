@@ -43,10 +43,6 @@ List<OutflowSlice> buildOutflowSlices({
   return [
     for (final row in raw)
       if (row.$2 > 0.009)
-        OutflowSlice(
-          label: row.$1,
-          amount: row.$2,
-          color: colors[row.$1]!,
-        ),
+        OutflowSlice(label: row.$1, amount: row.$2, color: colors[row.$1]!),
   ];
 }

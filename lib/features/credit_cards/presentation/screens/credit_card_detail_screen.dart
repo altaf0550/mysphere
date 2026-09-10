@@ -9,6 +9,8 @@ import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
+import 'package:mysphere/core/widgets/app_shimmer.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
@@ -34,10 +36,14 @@ class CreditCardDetailScreen extends ConsumerWidget {
     final symbol = ref.watch(currencySymbolProvider);
 
     return overview.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      loading: () => const Scaffold(body: AppListSkeleton()),
+      error: (e, _) => Scaffold(
+        body: AppErrorState(
+          title: 'Could not load this card',
+          message: describeError(e),
+          onRetry: () => ref.invalidate(creditCardsOverviewProvider),
+        ),
       ),
-      error: (e, _) => Scaffold(body: Center(child: Text('Error: $e'))),
       data: (data) {
         CreditCardView? view;
         for (final v in data.views) {
@@ -88,7 +94,15 @@ class CreditCardDetailScreen extends ConsumerWidget {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
             children: [
-              CreditCardPlastic(view: view, money: money),
+              CreditCardPlastic(
+                view: view,
+                money: money,
+                // Same tag as the list, so tapping a card flies it here
+                // instead of cutting to a new screen.
+                heroTag: creditCardHeroTag(card.uuid),
+                // The figures are spelled out below, so the face stays clean.
+                showStats: false,
+              ),
               const SizedBox(height: 8),
               CustomCard(
                 padding: const EdgeInsets.all(14),
@@ -119,8 +133,8 @@ class CreditCardDetailScreen extends ConsumerWidget {
                       view.isShared
                           ? '${money.format(view.effectiveLimit)} shared'
                           : view.isShareablePending
-                              ? '${money.format(card.creditLimit)} · shareable'
-                              : money.format(card.creditLimit),
+                          ? '${money.format(card.creditLimit)} · shareable'
+                          : money.format(card.creditLimit),
                     ),
                     const Divider(height: 20),
                     Text(
@@ -167,10 +181,7 @@ class CreditCardDetailScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              Text(
-                'Activity',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              Text('Activity', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -248,25 +259,28 @@ class CreditCardDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 20),
               ],
-              Text(
-                'Activity',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              Text('Activity', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 10),
               activities.when(
                 loading: () => const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: ShimmerListTile(),
                 ),
-                error: (e, _) => Text('Error: $e'),
+                error: (e, _) => AppErrorState(
+                  title: 'Could not load activity',
+                  message: describeError(e),
+                  compact: true,
+                  onRetry: () =>
+                      ref.invalidate(creditCardActivitiesProvider(cardId)),
+                ),
                 data: (list) {
                   if (list.isEmpty) {
                     return CustomCard(
                       child: Text(
                         'No activity yet. Log purchases, payments, and cash-draws to see the salary ↔ card cycle.',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: context.textSecondary,
-                            ),
+                          color: context.textSecondary,
+                        ),
                       ),
                     );
                   }
@@ -308,12 +322,7 @@ class CreditCardDetailScreen extends ConsumerWidget {
     );
   }
 
-  Widget _kv(
-    BuildContext context,
-    String label,
-    String value, {
-    Color? color,
-  }) {
+  Widget _kv(BuildContext context, String label, String value, {Color? color}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
@@ -321,17 +330,17 @@ class CreditCardDetailScreen extends ConsumerWidget {
           Expanded(
             child: Text(
               label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
           ),
           Text(
             value,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -350,8 +359,9 @@ class CreditCardDetailScreen extends ConsumerWidget {
       confirmLabel: 'Delete',
     );
     if (ok != true) return;
-    final err =
-        await ref.read(creditCardControllerProvider).deleteCard(card.uuid);
+    final err = await ref
+        .read(creditCardControllerProvider)
+        .deleteCard(card.uuid);
     if (!context.mounted) return;
     if (err != null) {
       await AppDialogManager.error(context, title: err);
@@ -379,9 +389,9 @@ class CreditCardDetailScreen extends ConsumerWidget {
           children: [
             Text(
               'Amount billed on your latest statement.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
             const SizedBox(height: 16),
             AppTextField(
@@ -390,8 +400,9 @@ class CreditCardDetailScreen extends ConsumerWidget {
               prefixText: '$symbol ',
               variant: AppTextFieldVariant.amount,
               autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
               ],
@@ -438,9 +449,9 @@ class CreditCardDetailScreen extends ConsumerWidget {
           children: [
             Text(
               'Total owed on this card (Limit − Available).',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
             const SizedBox(height: 16),
             AppTextField(
@@ -449,8 +460,9 @@ class CreditCardDetailScreen extends ConsumerWidget {
               prefixText: '$symbol ',
               variant: AppTextFieldVariant.amount,
               autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
               ],
@@ -488,11 +500,7 @@ class CreditCardDetailScreen extends ConsumerWidget {
     await AppDialogManager.showBottomSheet(
       context,
       title: creditCardActivityLabel(type),
-      child: _ActivityForm(
-        card: card,
-        type: type,
-        currencySymbol: symbol,
-      ),
+      child: _ActivityForm(card: card, type: type, currencySymbol: symbol),
     );
   }
 }
@@ -528,9 +536,9 @@ class _ActionChip extends StatelessWidget {
               Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
@@ -573,11 +581,7 @@ class _LinkedLendTile extends StatelessWidget {
         : record.personName;
     final kind = record.isEmi ? 'EMI' : 'Card purchase';
     final progress = record.emiProgressLabel;
-    final subtitle = [
-      kind,
-      record.personName,
-      ?progress,
-    ].join(' · ');
+    final subtitle = [kind, record.personName, ?progress].join(' · ');
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -610,8 +614,8 @@ class _LinkedLendTile extends StatelessWidget {
                   Text(
                     subtitle,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
+                      color: context.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -619,9 +623,9 @@ class _LinkedLendTile extends StatelessWidget {
             Text(
               money.format(record.remaining),
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: context.outflowColor,
-                    fontWeight: FontWeight.w700,
-                  ),
+                color: context.outflowColor,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),
@@ -651,9 +655,9 @@ class _ActivityTile extends StatelessWidget {
 
     final kindLabel =
         activity.linkedLendRecordId != null &&
-                activity.type == CreditCardActivityType.purchase
-            ? (activity.title.startsWith('EMI') ? 'EMI' : 'Card purchase')
-            : creditCardActivityLabel(activity.type);
+            activity.type == CreditCardActivityType.purchase
+        ? (activity.title.startsWith('EMI') ? 'EMI' : 'Card purchase')
+        : creditCardActivityLabel(activity.type);
     final subtitle =
         '$kindLabel · ${AppDateUtils.dayMonth(activity.date)}'
         '${activity.feeAmount > 0 ? ' · fee ${money.format(activity.feeAmount)}' : ''}';
@@ -671,7 +675,11 @@ class _ActivityTile extends StatelessWidget {
                 color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(creditActivityIcon(activity.type), color: color, size: 20),
+              child: Icon(
+                creditActivityIcon(activity.type),
+                color: color,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -685,8 +693,8 @@ class _ActivityTile extends StatelessWidget {
                   Text(
                     subtitle,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
+                      color: context.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -694,13 +702,17 @@ class _ActivityTile extends StatelessWidget {
             Text(
               signed,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w700,
-                  ),
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             IconButton(
               onPressed: onDelete,
-              icon: Icon(AppIcons.trash, size: 18, color: context.textSecondary),
+              icon: Icon(
+                AppIcons.trash,
+                size: 18,
+                color: context.textSecondary,
+              ),
             ),
           ],
         ),
@@ -747,7 +759,8 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
       },
     );
     _amount = TextEditingController(
-      text: widget.type == CreditCardActivityType.payment &&
+      text:
+          widget.type == CreditCardActivityType.payment &&
               widget.card.statementDueAmount > 0
           ? widget.card.statementDueAmount.toStringAsFixed(0)
           : '',
@@ -771,7 +784,9 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
-    final err = await ref.read(creditCardControllerProvider).recordActivity(
+    final err = await ref
+        .read(creditCardControllerProvider)
+        .recordActivity(
           cardId: widget.card.uuid,
           type: widget.type,
           amount: double.tryParse(_amount.text.trim()) ?? 0,
@@ -795,9 +810,10 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
       context,
       title: 'Logged',
       message: switch (widget.type) {
-        CreditCardActivityType.payment => _logAgainstSalary
-            ? 'Outstanding updated · Bills expense logged'
-            : 'Outstanding updated',
+        CreditCardActivityType.payment =>
+          _logAgainstSalary
+              ? 'Outstanding updated · Bills expense logged'
+              : 'Outstanding updated',
         CreditCardActivityType.cashDraw => 'Cash draw logged',
         _ => 'Saved',
       },
@@ -806,14 +822,18 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
 
   @override
   Widget build(BuildContext context) {
-    final showFee = widget.type == CreditCardActivityType.cashDraw ||
+    final showFee =
+        widget.type == CreditCardActivityType.cashDraw ||
         widget.type == CreditCardActivityType.charge;
     final money = ref.watch(currencyFormatterProvider);
     final payAmount = double.tryParse(_amount.text.trim()) ?? 0;
     final feeAmount = double.tryParse(_fee.text.trim()) ?? 0;
     final afterOutstanding = switch (widget.type) {
       CreditCardActivityType.payment =>
-        (widget.card.outstandingBalance - payAmount).clamp(0.0, double.infinity),
+        (widget.card.outstandingBalance - payAmount).clamp(
+          0.0,
+          double.infinity,
+        ),
       CreditCardActivityType.purchase ||
       CreditCardActivityType.charge ||
       CreditCardActivityType.cashDraw ||
@@ -833,7 +853,8 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
         break;
       }
     }
-    final groupUsed = (view?.groupOutstanding ?? widget.card.outstandingBalance) -
+    final groupUsed =
+        (view?.groupOutstanding ?? widget.card.outstandingBalance) -
         widget.card.outstandingBalance +
         afterOutstanding;
     final limit = view?.effectiveLimit ?? widget.card.creditLimit;
@@ -850,9 +871,9 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
               title: const Text('Log against salary'),
               subtitle: Text(
                 'Creates a Bills expense',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
               ),
               value: _logAgainstSalary,
               onChanged: (v) => setState(() => _logAgainstSalary = v),
@@ -869,27 +890,24 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
-                children: [
-                  PaymentMethod.cash,
-                  PaymentMethod.upi,
-                  PaymentMethod.bankTransfer,
-                ].map((m) {
-                  return ChoiceChip(
-                    label: Text(paymentMethodLabel(m)),
-                    selected: _salaryPaymentMethod == m,
-                    onSelected: (_) =>
-                        setState(() => _salaryPaymentMethod = m),
-                  );
-                }).toList(),
+                children:
+                    [
+                      PaymentMethod.cash,
+                      PaymentMethod.upi,
+                      PaymentMethod.bankTransfer,
+                    ].map((m) {
+                      return ChoiceChip(
+                        label: Text(paymentMethodLabel(m)),
+                        selected: _salaryPaymentMethod == m,
+                        onSelected: (_) =>
+                            setState(() => _salaryPaymentMethod = m),
+                      );
+                    }).toList(),
               ),
               const SizedBox(height: 10),
             ],
           ],
-          AppTextField(
-            controller: _title,
-            labelText: 'Title',
-            dense: true,
-          ),
+          AppTextField(controller: _title, labelText: 'Title', dense: true),
           const SizedBox(height: 10),
           AppTextField(
             controller: _amount,
@@ -914,8 +932,9 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
               prefixText: '${widget.currencySymbol} ',
               variant: AppTextFieldVariant.amount,
               dense: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
               ],
@@ -933,9 +952,9 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
             ),
             child: Text(
               'After this → Outstanding ${money.format(afterOutstanding)} · Available ${money.format(afterAvailable)}',
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
           const SizedBox(height: 10),

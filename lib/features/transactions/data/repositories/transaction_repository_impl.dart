@@ -13,8 +13,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
   TransactionRepositoryImpl({
     required FirebaseAuth auth,
     required FirebaseFirestore firestore,
-  })  : _auth = auth,
-        _firestore = firestore;
+  }) : _auth = auth,
+       _firestore = firestore;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -137,25 +137,23 @@ class TransactionRepositoryImpl implements TransactionRepository {
   List<Transaction> _sortedFromDocs(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
   ) {
-    return docs
-        .map((doc) => _fromMap(doc.data()))
-        .toList()
+    return docs.map((doc) => _fromMap(doc.data())).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
   Transaction _fromMap(Map<String, dynamic> m) => Transaction(
-        uuid: m['uuid'] as String,
-        title: m['title'] as String,
-        amount: (m['amount'] as num).toDouble(),
-        type: parseTransactionType(m['type'] as String),
-        categoryId: m['categoryId'] as String,
-        date: DateTime.parse(m['date'] as String),
-        note: m['note'] as String?,
-        paymentMethod: parsePaymentMethod(
-          m['paymentMethod'] as String? ?? PaymentMethod.cash.name,
-        ),
-        creditCardId: m['creditCardId'] as String?,
-        lendRecordId: m['lendRecordId'] as String?,
-        investmentId: m['investmentId'] as String?,
-      );
+    uuid: m['uuid'] as String,
+    title: m['title'] as String,
+    amount: (m['amount'] as num).toDouble(),
+    type: parseTransactionType(m['type'] as String),
+    categoryId: m['categoryId'] as String,
+    date: DateTime.parse(m['date'] as String),
+    note: m['note'] as String?,
+    paymentMethod: parsePaymentMethod(
+      m['paymentMethod'] as String? ?? PaymentMethod.cash.name,
+    ),
+    creditCardId: m['creditCardId'] as String?,
+    lendRecordId: m['lendRecordId'] as String?,
+    investmentId: m['investmentId'] as String?,
+  );
 }

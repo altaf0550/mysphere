@@ -1,8 +1,8 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
-import 'package:mysphere/core/constants/app_constants.dart';
 
 class GlassContainer extends StatelessWidget {
   const GlassContainer({
@@ -22,9 +22,7 @@ class GlassContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderRadius = BorderRadius.circular(
-      radius ?? AppConstants.cardRadius,
-    );
+    final borderRadius = BorderRadius.circular(radius ?? AppRadius.lg);
     return ClipRRect(
       borderRadius: borderRadius,
       child: BackdropFilter(

@@ -12,15 +12,18 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError('SharedPreferences must be overridden in main()');
 });
 
-final themeModeProvider =
-    NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
+  ThemeModeNotifier.new,
+);
 
-final fontFamilyProvider =
-    NotifierProvider<FontFamilyNotifier, String>(FontFamilyNotifier.new);
+final fontFamilyProvider = NotifierProvider<FontFamilyNotifier, String>(
+  FontFamilyNotifier.new,
+);
 
 final selectedCurrencyProvider =
     NotifierProvider<SelectedCurrencyNotifier, AppCurrency>(
-        SelectedCurrencyNotifier.new);
+      SelectedCurrencyNotifier.new,
+    );
 
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   @override

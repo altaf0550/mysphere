@@ -43,9 +43,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           children: [
             Text(
               'Statement and month-end audit for the month selected across the app.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),
             ),
             const SizedBox(height: 16),
             MonthScopeBar(
@@ -123,9 +123,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             Text(
               'Statement is the ledger. Audit is the month-end summary. Both use ₹ and names as you typed them.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                    height: 1.4,
-                  ),
+                color: context.textSecondary,
+                height: 1.4,
+              ),
             ),
           ],
         ),
@@ -142,10 +142,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   Future<void> _downloadStatement() async {
     setState(() => _statementBusy = true);
     final month = ref.read(selectedMonthProvider);
-    final result = await ref.read(monthStatementControllerProvider).download(
-          month,
-          shareOrigin: _origin(),
-        );
+    final result = await ref
+        .read(monthStatementControllerProvider)
+        .download(month, shareOrigin: _origin());
     if (!mounted) return;
     setState(() => _statementBusy = false);
     result.fold(
@@ -165,10 +164,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   Future<void> _downloadAudit() async {
     setState(() => _auditBusy = true);
     final month = ref.read(selectedMonthProvider);
-    final result = await ref.read(monthAuditControllerProvider).download(
-          month,
-          shareOrigin: _origin(),
-        );
+    final result = await ref
+        .read(monthAuditControllerProvider)
+        .download(month, shareOrigin: _origin());
     if (!mounted) return;
     setState(() => _auditBusy = false);
     result.fold(
@@ -230,15 +228,12 @@ class _ReportProductCard extends StatelessWidget {
                     Text(
                       kicker.toUpperCase(),
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: accent,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.6,
-                          ),
+                        color: accent,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                      ),
                     ),
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
                   ],
                 ),
               ),
@@ -248,9 +243,9 @@ class _ReportProductCard extends StatelessWidget {
           Text(
             body,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                  height: 1.45,
-                ),
+              color: context.textSecondary,
+              height: 1.45,
+            ),
           ),
           const SizedBox(height: 16),
           child,

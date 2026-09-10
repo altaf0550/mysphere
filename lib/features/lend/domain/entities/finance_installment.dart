@@ -56,14 +56,14 @@ class FinanceInstallment {
   }
 
   Map<String, dynamic> toMap() => {
-        'number': number,
-        'dueDate': dueDate.toIso8601String(),
-        'interestDue': interestDue,
-        'principalDue': principalDue,
-        'paidAmount': paidAmount,
-        'paidDate': paidDate?.toIso8601String(),
-        'note': note,
-      };
+    'number': number,
+    'dueDate': dueDate.toIso8601String(),
+    'interestDue': interestDue,
+    'principalDue': principalDue,
+    'paidAmount': paidAmount,
+    'paidDate': paidDate?.toIso8601String(),
+    'note': note,
+  };
 
   factory FinanceInstallment.fromMap(Map<String, dynamic> map) {
     return FinanceInstallment(

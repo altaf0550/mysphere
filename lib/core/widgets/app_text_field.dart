@@ -1,9 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mysphere/app/theme/app_motion.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 
-enum AppTextFieldVariant { standard, amount, minimal }
+enum AppTextFieldVariant {
+  /// Bordered and filled. The default.
+  standard,
 
+  /// Larger type for money entry.
+  amount,
+
+  /// No border or fill, for fields embedded in a card or app bar.
+  minimal,
+}
+
+/// The app's text input.
+///
+/// Adds the states the previous version had no way to express — error, helper
+/// text and disabled — while keeping the same constructor surface so existing
+/// call sites are unaffected.
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
@@ -30,6 +46,13 @@ class AppTextField extends StatefulWidget {
     this.onChanged,
     this.onTap,
     this.dense = false,
+    this.errorText,
+    this.helperText,
+    this.enabled = true,
+    this.focusNode,
+    this.textInputAction,
+    this.onSubmitted,
+    this.semanticLabel,
   });
 
   final TextEditingController? controller;
@@ -56,58 +79,116 @@ class AppTextField extends StatefulWidget {
   final VoidCallback? onTap;
   final bool dense;
 
+  /// Non-null puts the field in its error state and shows the message below.
+  final String? errorText;
+
+  /// Guidance under the field. Hidden while [errorText] is showing, since
+  /// stacking both is noise when the user needs to fix something.
+  final String? helperText;
+
+  /// False greys the field out and blocks input. Different from [readOnly],
+  /// which stays focusable for fields that open a picker on tap.
+  final bool enabled;
+
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final String? semanticLabel;
+
   @override
   State<AppTextField> createState() => _AppTextFieldState();
 }
 
 class _AppTextFieldState extends State<AppTextField> {
-  final _focusNode = FocusNode();
+  FocusNode? _ownedNode;
   bool _focused = false;
+
+  FocusNode get _node => widget.focusNode ?? (_ownedNode ??= FocusNode());
 
   @override
   void initState() {
     super.initState();
-    _focusNode.addListener(_onFocus);
+    _node.addListener(_onFocus);
   }
 
-  void _onFocus() => setState(() => _focused = _focusNode.hasFocus);
+  @override
+  void didUpdateWidget(AppTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      oldWidget.focusNode?.removeListener(_onFocus);
+      _ownedNode?.removeListener(_onFocus);
+      _node.addListener(_onFocus);
+    }
+  }
+
+  void _onFocus() {
+    if (!mounted) return;
+    final focused = _node.hasFocus;
+    if (focused != _focused) setState(() => _focused = focused);
+  }
 
   @override
   void dispose() {
-    _focusNode.removeListener(_onFocus);
-    _focusNode.dispose();
+    widget.focusNode?.removeListener(_onFocus);
+    _ownedNode?.removeListener(_onFocus);
+    _ownedNode?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
     final accent = widget.iconColor ?? context.inflowColor;
     final isMinimal = widget.variant == AppTextFieldVariant.minimal;
     final isAmount = widget.variant == AppTextFieldVariant.amount;
     final isMultiline = widget.maxLines > 1;
+    final hasError = widget.errorText != null;
+    final enabled = widget.enabled;
 
-    final borderRadius = BorderRadius.circular(isMinimal ? 14 : 18);
-    final borderColor = _focused
-        ? accent
-        : context.borderColor.withValues(alpha: context.isDark ? 0.9 : 1);
+    final borderRadius = BorderRadius.circular(
+      isMinimal ? AppRadius.md : AppRadius.xl,
+    );
+
+    // Error outranks focus: if the value is wrong, that is what the border
+    // should be saying regardless of where the caret is.
+    final Color borderColor;
+    if (!enabled) {
+      borderColor = context.borderColor.withValues(alpha: 0.5);
+    } else if (hasError) {
+      borderColor = context.outflowColor;
+    } else if (_focused) {
+      borderColor = accent;
+    } else {
+      borderColor = context.controlBorderColor;
+    }
 
     final fillColor = isMinimal
         ? Colors.transparent
-        : (context.isDark
-            ? const Color(0xFF182536)
-            : const Color(0xFFFDFEFF));
+        : enabled
+        ? context.fieldFillColor
+        : context.fieldFillColor.withValues(alpha: 0.5);
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOut,
+    final iconColor = !enabled
+        ? context.textSecondary.withValues(alpha: 0.5)
+        : hasError
+        ? context.outflowColor
+        : _focused
+        ? accent
+        : context.textSecondary;
+
+    final glowColor = hasError ? context.outflowColor : accent;
+
+    final field = AnimatedContainer(
+      duration: AppMotion.fast,
+      curve: AppMotion.standard,
       decoration: isMinimal
           ? null
           : BoxDecoration(
               borderRadius: borderRadius,
-              boxShadow: _focused
+              boxShadow: _focused && enabled
                   ? [
                       BoxShadow(
-                        color: accent.withValues(alpha: 0.12),
+                        color: glowColor.withValues(alpha: 0.12),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -116,13 +197,15 @@ class _AppTextFieldState extends State<AppTextField> {
             ),
       child: TextField(
         controller: widget.controller,
-        focusNode: _focusNode,
+        focusNode: _node,
+        enabled: enabled,
         obscureText: widget.obscureText,
-        keyboardType: widget.keyboardType ??
+        keyboardType:
+            widget.keyboardType ??
             (isAmount
                 ? const TextInputType.numberWithOptions(decimal: true)
                 : null),
-        autofillHints: widget.autofillHints,
+        autofillHints: enabled ? widget.autofillHints : null,
         textCapitalization: widget.textCapitalization,
         maxLength: widget.maxLength,
         maxLines: widget.maxLines,
@@ -131,13 +214,19 @@ class _AppTextFieldState extends State<AppTextField> {
         readOnly: widget.readOnly,
         inputFormatters: widget.inputFormatters,
         textAlign: widget.textAlign,
-        style: widget.style ??
-            Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight:
-                      widget.dense || isMultiline ? FontWeight.w400 : FontWeight.w500,
-                  height: isMultiline ? 1.45 : null,
-                  color: context.textPrimary,
-                ),
+        textInputAction: widget.textInputAction,
+        onSubmitted: widget.onSubmitted,
+        style:
+            widget.style ??
+            (isAmount ? theme.titleMedium : theme.bodyMedium)?.copyWith(
+              fontWeight: widget.dense || isMultiline
+                  ? FontWeight.w400
+                  : FontWeight.w500,
+              height: isMultiline ? 1.45 : null,
+              color: enabled
+                  ? context.textPrimary
+                  : context.textSecondary.withValues(alpha: 0.7),
+            ),
         onChanged: widget.onChanged,
         onTap: widget.onTap,
         decoration: InputDecoration(
@@ -146,18 +235,23 @@ class _AppTextFieldState extends State<AppTextField> {
           counterText: '',
           filled: true,
           fillColor: fillColor,
+          // The message is rendered below the container instead, so the field
+          // height does not jump when an error appears.
+          errorText: null,
           prefixText: widget.prefixText,
-          prefixStyle: widget.style ??
-              Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: context.textPrimary,
-                  ),
+          prefixStyle:
+              widget.style ??
+              theme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: enabled ? context.textPrimary : context.textSecondary,
+              ),
           alignLabelWithHint: isMultiline,
           prefixIcon: widget.icon == null
               ? null
               : Align(
-                  alignment:
-                      isMultiline ? Alignment.topCenter : Alignment.center,
+                  alignment: isMultiline
+                      ? Alignment.topCenter
+                      : Alignment.center,
                   widthFactor: 1,
                   heightFactor: 1,
                   child: Padding(
@@ -165,54 +259,112 @@ class _AppTextFieldState extends State<AppTextField> {
                     child: Icon(
                       widget.icon,
                       size: isMultiline ? 18 : 20,
-                      color: _focused ? accent : context.textSecondary,
+                      color: iconColor,
                     ),
                   ),
                 ),
           suffixIcon: widget.suffixIcon,
-          labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: _focused ? accent : context.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
-          hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: context.textSecondary.withValues(alpha: 0.65),
-                fontWeight: FontWeight.w400,
-                height: isMultiline ? 1.45 : null,
-              ),
+          labelStyle: theme.bodySmall?.copyWith(
+            color: iconColor,
+            fontWeight: FontWeight.w500,
+          ),
+          hintStyle: theme.bodyMedium?.copyWith(
+            color: context.textSecondary.withValues(alpha: 0.65),
+            fontWeight: FontWeight.w400,
+            height: isMultiline ? 1.45 : null,
+          ),
           contentPadding: EdgeInsets.symmetric(
-            horizontal: widget.icon == null ? 16 : 12,
+            horizontal: widget.icon == null ? AppSpacing.md : AppSpacing.sm,
             vertical: widget.dense
                 ? 10
                 : isMultiline
-                    ? 14
-                    : isAmount
-                        ? 18
-                        : 16,
+                ? 14
+                : isAmount
+                ? 18
+                : AppSpacing.md,
           ),
-          border: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide(
-              color: isMinimal ? Colors.transparent : borderColor,
-            ),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide(
-              color: isMinimal ? Colors.transparent : borderColor,
-            ),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide(
-              color: isMinimal ? Colors.transparent : accent,
-              width: isMinimal ? 0 : 2,
-            ),
+          border: _outline(borderRadius, borderColor, isMinimal),
+          enabledBorder: _outline(borderRadius, borderColor, isMinimal),
+          disabledBorder: _outline(borderRadius, borderColor, isMinimal),
+          focusedBorder: _outline(
+            borderRadius,
+            borderColor,
+            isMinimal,
+            width: isMinimal ? 0 : 2,
           ),
           prefixIconConstraints: const BoxConstraints(
             minWidth: 44,
             minHeight: 44,
           ),
         ),
+      ),
+    );
+
+    final message = widget.errorText ?? widget.helperText;
+    if (message == null) {
+      return widget.semanticLabel == null
+          ? field
+          : Semantics(
+              label: widget.semanticLabel,
+              textField: true,
+              child: field,
+            );
+    }
+
+    final annotated = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        field,
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.sm,
+            top: AppSpacing.xxs,
+          ),
+          child: Row(
+            children: [
+              if (hasError) ...[
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 13,
+                  color: context.outflowColor,
+                ),
+                const SizedBox(width: 4),
+              ],
+              Expanded(
+                child: Text(
+                  message,
+                  style: theme.bodySmall?.copyWith(
+                    color: hasError
+                        ? context.outflowColor
+                        : context.textSecondary,
+                    fontWeight: hasError ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return Semantics(
+      label: widget.semanticLabel,
+      textField: true,
+      child: annotated,
+    );
+  }
+
+  OutlineInputBorder _outline(
+    BorderRadius radius,
+    Color color,
+    bool isMinimal, {
+    double width = 1,
+  }) {
+    return OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(
+        color: isMinimal ? Colors.transparent : color,
+        width: width,
       ),
     );
   }

@@ -60,117 +60,118 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           icon: const Icon(AppIcons.back),
         ),
       ),
-      body: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _ProfileHero(
-              profile: profile,
-              onAvatarTap: () => _showAvatarOptions(context, profile),
-            ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.05),
-            const SizedBox(height: 24),
-            _SectionLabel(title: 'Personal Details'),
-            CustomCard(
-              radius: 24,
-              child: Column(
-                children: [
-                  _ProfileField(
-                    controller: _nameController,
-                    label: 'Full Name',
-                    icon: AppIcons.user,
-                    textCapitalization: TextCapitalization.words,
-                  ),
-                  const Divider(height: 24),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: AppIconBadge(
-                      icon: AppIcons.mail,
-                      accentColor: context.portfolioColor,
-                      isActive: true,
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _ProfileHero(
+                profile: profile,
+                onAvatarTap: () => _showAvatarOptions(context, profile),
+              ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.05),
+              const SizedBox(height: 24),
+              _SectionLabel(title: 'Personal Details'),
+              CustomCard(
+                radius: 24,
+                child: Column(
+                  children: [
+                    _ProfileField(
+                      controller: _nameController,
+                      label: 'Full Name',
+                      icon: AppIcons.user,
+                      textCapitalization: TextCapitalization.words,
                     ),
-                    title: const Text('Email'),
-                    subtitle: Text(
-                      ref.watch(authControllerProvider).linkedEmail ??
-                          'Add & verify from Profile → Login methods',
+                    const Divider(height: 24),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: AppIconBadge(
+                        icon: AppIcons.mail,
+                        accentColor: context.portfolioColor,
+                        isActive: true,
+                      ),
+                      title: const Text('Email'),
+                      subtitle: Text(
+                        ref.watch(authControllerProvider).linkedEmail ??
+                            'Add & verify from Profile → Login methods',
+                      ),
                     ),
-                  ),
-                  const Divider(height: 24),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: AppIconBadge(
-                      icon: AppIcons.phone,
-                      accentColor: context.inflowColor,
-                      isActive: true,
+                    const Divider(height: 24),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: AppIconBadge(
+                        icon: AppIcons.phone,
+                        accentColor: context.inflowColor,
+                        isActive: true,
+                      ),
+                      title: const Text('Phone'),
+                      subtitle: Text(
+                        ref.watch(authControllerProvider).linkedPhone ??
+                            'Add & verify from Profile → Login methods',
+                      ),
                     ),
-                    title: const Text('Phone'),
-                    subtitle: Text(
-                      ref.watch(authControllerProvider).linkedPhone ??
-                          'Add & verify from Profile → Login methods',
+                  ],
+                ),
+              ).animate(delay: 80.ms).fadeIn(duration: 300.ms),
+              const SizedBox(height: 24),
+              _SectionLabel(title: 'About'),
+              CustomCard(
+                radius: 24,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: AppTextField(
+                  controller: _bioController,
+                  labelText: 'Bio',
+                  hintText: 'A short note about your financial goals…',
+                  maxLines: 4,
+                  minLines: 3,
+                  dense: true,
+                  variant: AppTextFieldVariant.minimal,
+                ),
+              ).animate(delay: 120.ms).fadeIn(duration: 300.ms),
+              const SizedBox(height: 24),
+              _SectionLabel(title: 'Account'),
+              CustomCard(
+                radius: 24,
+                child: Column(
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: AppIconBadge(
+                        icon: AppIcons.calendar,
+                        accentColor: context.portfolioColor,
+                        isActive: true,
+                      ),
+                      title: const Text('Member Since'),
+                      subtitle: Text(
+                        profile.isSetup
+                            ? AppDateUtils.full(profile.createdAt)
+                            : 'Complete your profile to activate',
+                      ),
                     ),
-                  ),
-                ],
+                    const Divider(),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: AppIconBadge(
+                        icon: AppIcons.wallet,
+                        accentColor: context.inflowColor,
+                        isActive: true,
+                      ),
+                      title: const Text('Currency'),
+                      subtitle: Text('${currency.code} (${currency.symbol})'),
+                    ),
+                  ],
+                ),
+              ).animate(delay: 160.ms).fadeIn(duration: 300.ms),
+              const SizedBox(height: 28),
+              AnimatedButton(
+                label: 'Save Profile',
+                isLoading: _isSaving,
+                onPressed: _save,
               ),
-            ).animate(delay: 80.ms).fadeIn(duration: 300.ms),
-            const SizedBox(height: 24),
-            _SectionLabel(title: 'About'),
-            CustomCard(
-              radius: 24,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: AppTextField(
-                controller: _bioController,
-                labelText: 'Bio',
-                hintText: 'A short note about your financial goals…',
-                maxLines: 4,
-                minLines: 3,
-                dense: true,
-                variant: AppTextFieldVariant.minimal,
-              ),
-            ).animate(delay: 120.ms).fadeIn(duration: 300.ms),
-            const SizedBox(height: 24),
-            _SectionLabel(title: 'Account'),
-            CustomCard(
-              radius: 24,
-              child: Column(
-                children: [
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: AppIconBadge(
-                      icon: AppIcons.calendar,
-                      accentColor: context.portfolioColor,
-                      isActive: true,
-                    ),
-                    title: const Text('Member Since'),
-                    subtitle: Text(
-                      profile.isSetup
-                          ? AppDateUtils.full(profile.createdAt)
-                          : 'Complete your profile to activate',
-                    ),
-                  ),
-                  const Divider(),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: AppIconBadge(
-                      icon: AppIcons.wallet,
-                      accentColor: context.inflowColor,
-                      isActive: true,
-                    ),
-                    title: const Text('Currency'),
-                    subtitle: Text(
-                      '${currency.code} (${currency.symbol})',
-                    ),
-                  ),
-                ],
-              ),
-            ).animate(delay: 160.ms).fadeIn(duration: 300.ms),
-            const SizedBox(height: 28),
-            AnimatedButton(
-              label: 'Save Profile',
-              isLoading: _isSaving,
-              onPressed: _save,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -191,7 +192,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final auth = ref.read(authControllerProvider);
     final profile = ref.read(profileProvider);
     setState(() => _isSaving = true);
-    final ok = await ref.read(profileProvider.notifier).save(
+    final ok = await ref
+        .read(profileProvider.notifier)
+        .save(
           displayName: name,
           email: auth.linkedEmail ?? profile.email,
           phone: auth.linkedPhone ?? profile.phone,
@@ -220,7 +223,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
   }
 
-  Future<void> _showAvatarOptions(BuildContext context, UserProfile profile) async {
+  Future<void> _showAvatarOptions(
+    BuildContext context,
+    UserProfile profile,
+  ) async {
     await AppDialogManager.showBottomSheet(
       context,
       title: 'Profile Photo',
@@ -257,8 +263,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 ),
                 onTap: () async {
                   Navigator.pop(context);
-                  final ok =
-                      await ref.read(profileProvider.notifier).removeAvatar();
+                  final ok = await ref
+                      .read(profileProvider.notifier)
+                      .removeAvatar();
                   if (!context.mounted) return;
                   if (ok) {
                     await AppDialogManager.success(
@@ -287,14 +294,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       );
       if (image == null || !hostContext.mounted) return;
 
-      final ok =
-          await ref.read(profileProvider.notifier).setAvatar(image.path);
+      final ok = await ref.read(profileProvider.notifier).setAvatar(image.path);
       if (!hostContext.mounted) return;
       if (ok) {
-        await AppDialogManager.success(
-          hostContext,
-          title: 'Photo Updated',
-        );
+        await AppDialogManager.success(hostContext, title: 'Photo Updated');
       } else {
         await AppDialogManager.error(
           hostContext,
@@ -315,10 +318,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 }
 
 class _ProfileHero extends StatelessWidget {
-  const _ProfileHero({
-    required this.profile,
-    required this.onAvatarTap,
-  });
+  const _ProfileHero({required this.profile, required this.onAvatarTap});
 
   final UserProfile profile;
   final VoidCallback onAvatarTap;
@@ -334,7 +334,9 @@ class _ProfileHero extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            context.portfolioColor.withValues(alpha: context.isDark ? 0.35 : 0.2),
+            context.portfolioColor.withValues(
+              alpha: context.isDark ? 0.35 : 0.2,
+            ),
             context.inflowColor.withValues(alpha: context.isDark ? 0.25 : 0.12),
           ],
         ),
@@ -353,17 +355,17 @@ class _ProfileHero extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             profile.isSetup ? profile.displayName : 'Your Profile',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
           Text(
             profile.isSetup ? profile.subtitle : AppConstants.tagline,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),
             textAlign: TextAlign.center,
           ),
         ],
@@ -383,9 +385,9 @@ class _SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         title,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: context.textSecondary,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.labelMedium?.copyWith(color: context.textSecondary),
       ),
     );
   }

@@ -20,9 +20,7 @@ abstract class BudgetRepository {
   Future<Result<List<BudgetMonth>>> getAllMonths();
 
   /// Persist this month's salary split. Does NOT touch savings.
-  Future<Result<BudgetMonth>> allocateMonth({
-    required BudgetMonth month,
-  });
+  Future<Result<BudgetMonth>> allocateMonth({required BudgetMonth month});
 
   /// Reverse a closed month so allocations can be edited again.
   Future<Result<BudgetMonth>> reopenMonth(BudgetMonth month);
@@ -43,8 +41,8 @@ class BudgetRepositoryImpl implements BudgetRepository {
   BudgetRepositoryImpl({
     required FirebaseAuth auth,
     required FirebaseFirestore firestore,
-  })  : _auth = auth,
-        _firestore = firestore;
+  }) : _auth = auth,
+       _firestore = firestore;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -119,10 +117,8 @@ class BudgetRepositoryImpl implements BudgetRepository {
       return;
     }
     yield* col.snapshots().map(
-          (snap) => snap.docs
-              .map((d) => CategoryBudget.fromMap(d.data()))
-              .toList(),
-        );
+      (snap) => snap.docs.map((d) => CategoryBudget.fromMap(d.data())).toList(),
+    );
   }
 
   @override
@@ -156,7 +152,9 @@ class BudgetRepositoryImpl implements BudgetRepository {
       yield null;
       return;
     }
-    yield* user.collection('budget_months').doc(monthKey).snapshots().map((snap) {
+    yield* user.collection('budget_months').doc(monthKey).snapshots().map((
+      snap,
+    ) {
       if (!snap.exists || snap.data() == null) return null;
       return BudgetMonth.fromMap(snap.data()!);
     });
@@ -188,9 +186,7 @@ class BudgetRepositoryImpl implements BudgetRepository {
   Future<Result<List<BudgetMonth>>> getAllMonths() async {
     try {
       final snap = await _months.get();
-      final list = snap.docs
-          .map((d) => BudgetMonth.fromMap(d.data()))
-          .toList()
+      final list = snap.docs.map((d) => BudgetMonth.fromMap(d.data())).toList()
         ..sort((a, b) => a.monthKey.compareTo(b.monthKey));
       return Right(list);
     } catch (e) {
@@ -254,7 +250,9 @@ class BudgetRepositoryImpl implements BudgetRepository {
         final current = BudgetSavings.fromMap(savingsSnap.data());
         // Undo close settlement: remove spare that was added, restore overspend that was taken.
         final restored =
-            current.balance - existing.spareToSavings + existing.overspendFromSavings;
+            current.balance -
+            existing.spareToSavings +
+            existing.overspendFromSavings;
         final safe = restored < 0 ? 0.0 : restored;
 
         reopened = existing.copyWith(
@@ -337,10 +335,9 @@ class BudgetRepositoryImpl implements BudgetRepository {
       final now = DateTime.now();
       final currentStart = DateTime(now.year, now.month);
       final monthsSnap = await _months.get();
-      final months = monthsSnap.docs
-          .map((d) => BudgetMonth.fromMap(d.data()))
-          .toList()
-        ..sort((a, b) => a.monthKey.compareTo(b.monthKey));
+      final months =
+          monthsSnap.docs.map((d) => BudgetMonth.fromMap(d.data())).toList()
+            ..sort((a, b) => a.monthKey.compareTo(b.monthKey));
 
       // Reopen current/future months that were settled too early.
       for (final month in months) {
@@ -360,10 +357,9 @@ class BudgetRepositoryImpl implements BudgetRepository {
       }
 
       final refreshedSnap = await _months.get();
-      final refreshed = refreshedSnap.docs
-          .map((d) => BudgetMonth.fromMap(d.data()))
-          .toList()
-        ..sort((a, b) => a.monthKey.compareTo(b.monthKey));
+      final refreshed =
+          refreshedSnap.docs.map((d) => BudgetMonth.fromMap(d.data())).toList()
+            ..sort((a, b) => a.monthKey.compareTo(b.monthKey));
 
       // Rebuild savings only from months that truly settled in the past.
       var balance = 0.0;

@@ -1,6 +1,7 @@
 class UserProfile {
   const UserProfile({
     required this.displayName,
+    this.uid,
     this.email,
     this.phone,
     this.bio,
@@ -9,6 +10,7 @@ class UserProfile {
     required this.createdAt,
   });
 
+  final String? uid;
   final String displayName;
   final String? email;
   final String? phone;
@@ -45,6 +47,7 @@ class UserProfile {
   }
 
   UserProfile copyWith({
+    String? uid,
     String? displayName,
     String? email,
     String? phone,
@@ -58,6 +61,7 @@ class UserProfile {
     bool clearAvatar = false,
   }) {
     return UserProfile(
+      uid: uid ?? this.uid,
       displayName: displayName ?? this.displayName,
       email: clearEmail ? null : (email ?? this.email),
       phone: clearPhone ? null : (phone ?? this.phone),
@@ -69,30 +73,31 @@ class UserProfile {
   }
 
   Map<String, dynamic> toJson() => {
-        'displayName': displayName,
-        'email': email,
-        'phone': phone,
-        'bio': bio,
-        'avatarPath': avatarPath,
-        'avatarUrl': avatarUrl,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    if (uid != null) 'uid': uid,
+    'displayName': displayName,
+    'email': email,
+    'phone': phone,
+    'bio': bio,
+    'avatarPath': avatarPath,
+    'avatarUrl': avatarUrl,
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     return UserProfile(
+      uid: json['uid'] as String?,
       displayName: json['displayName'] as String? ?? '',
       email: json['email'] as String?,
       phone: json['phone'] as String?,
       bio: json['bio'] as String?,
       avatarPath: json['avatarPath'] as String?,
       avatarUrl: json['avatarUrl'] as String?,
-      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
     );
   }
 
-  factory UserProfile.empty() => UserProfile(
-        displayName: '',
-        createdAt: DateTime.now(),
-      );
+  factory UserProfile.empty() =>
+      UserProfile(displayName: '', createdAt: DateTime.now());
 }

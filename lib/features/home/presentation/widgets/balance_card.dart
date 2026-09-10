@@ -56,9 +56,9 @@ class BalanceCard extends ConsumerWidget {
                   Text(
                     'Available',
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          fontWeight: FontWeight.w600,
-                        ),
+                      color: Colors.white.withValues(alpha: 0.9),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const Spacer(),
                   IconButton(
@@ -68,9 +68,9 @@ class BalanceCard extends ConsumerWidget {
                       minWidth: 36,
                       minHeight: 36,
                     ),
-                    onPressed: () => ref
-                        .read(balanceVisibleProvider.notifier)
-                        .state = !visible,
+                    onPressed: () =>
+                        ref.read(balanceVisibleProvider.notifier).state =
+                            !visible,
                     icon: Icon(
                       visible ? AppIcons.eye : AppIcons.eyeOff,
                       color: Colors.white.withValues(alpha: 0.9),
@@ -87,10 +87,10 @@ class BalanceCard extends ConsumerWidget {
               Text(
                 visible ? money.format(available) : '••••••',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.5,
-                    ),
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                ),
               ),
               const SizedBox(height: 18),
               Row(
@@ -201,10 +201,7 @@ class BalanceCard extends ConsumerWidget {
 }
 
 class _Metric extends StatelessWidget {
-  const _Metric({
-    required this.label,
-    required this.value,
-  });
+  const _Metric({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -217,8 +214,8 @@ class _Metric extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Colors.white.withValues(alpha: 0.75),
-              ),
+            color: Colors.white.withValues(alpha: 0.75),
+          ),
         ),
         const SizedBox(height: 4),
         Text(
@@ -226,9 +223,9 @@ class _Metric extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ],
     );
@@ -256,22 +253,17 @@ class _BreakdownLine extends StatelessWidget {
             child: Text(
               label,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    fontWeight:
-                        emphasize ? FontWeight.w700 : FontWeight.w500,
-                    color: emphasize
-                        ? context.textPrimary
-                        : context.textSecondary,
-                  ),
+                fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
+                color: emphasize ? context.textPrimary : context.textSecondary,
+              ),
             ),
           ),
           Text(
             value,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: emphasize
-                      ? context.textPrimary
-                      : context.textPrimary,
-                ),
+              fontWeight: FontWeight.w700,
+              color: emphasize ? context.textPrimary : context.textPrimary,
+            ),
           ),
         ],
       ),

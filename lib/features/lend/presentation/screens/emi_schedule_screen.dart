@@ -8,6 +8,7 @@ import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
@@ -25,18 +26,20 @@ class EmiScheduleScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final records = ref.watch(lendRecordsProvider);
     return records.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () => const Scaffold(body: AppListSkeleton()),
       error: (e, _) => Scaffold(
         appBar: AppBar(),
-        body: Center(child: Text('Error: $e')),
+        body: AppErrorState(
+          title: 'Could not load this schedule',
+          message: describeError(e),
+          onRetry: () => ref.invalidate(lendRecordsProvider),
+        ),
       ),
       data: (list) {
         final record = list.cast<LendRecord?>().firstWhere(
-              (r) => r?.uuid == recordUuid,
-              orElse: () => null,
-            );
+          (r) => r?.uuid == recordUuid,
+          orElse: () => null,
+        );
         if (record == null || !record.hasEmiSchedule) {
           return Scaffold(
             appBar: AppBar(),
@@ -77,8 +80,11 @@ class _EmiScheduleBody extends ConsumerWidget {
           IconButton(
             tooltip: 'Edit EMI',
             onPressed: () async {
-              final deleted =
-                  await showLendRecordSheet(context, ref, record: record);
+              final deleted = await showLendRecordSheet(
+                context,
+                ref,
+                record: record,
+              );
               if (deleted && context.mounted) context.pop();
             },
             icon: const Icon(Icons.edit_outlined),
@@ -109,9 +115,9 @@ class _EmiScheduleBody extends ConsumerWidget {
                 ],
                 Text(
                   'EMI Schedule',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 _ScheduleTableHeader(money: money),
@@ -138,26 +144,20 @@ class _EmiScheduleBody extends ConsumerWidget {
     final confirmed = await AppDialogManager.confirm(
       context,
       title: 'Delete EMI?',
-      message:
-          'This EMI record and its schedule will be removed permanently.',
+      message: 'This EMI record and its schedule will be removed permanently.',
       confirmLabel: 'Delete',
     );
     if (confirmed != true || !context.mounted) return;
 
-    final ok =
-        await ref.read(lendControllerProvider.notifier).delete(record.uuid);
+    final ok = await ref
+        .read(lendControllerProvider.notifier)
+        .delete(record.uuid);
     if (!context.mounted) return;
     if (ok) {
       context.pop();
-      await AppDialogManager.success(
-        context,
-        title: 'EMI Deleted',
-      );
+      await AppDialogManager.success(context, title: 'EMI Deleted');
     } else {
-      await AppDialogManager.error(
-        context,
-        title: 'Delete Failed',
-      );
+      await AppDialogManager.error(context, title: 'Delete Failed');
     }
   }
 
@@ -169,13 +169,16 @@ class _EmiScheduleBody extends ConsumerWidget {
   ) async {
     final money = ref.read(currencyFormatterProvider);
     final currencySymbol = ref.read(currencySymbolProvider);
-    final addonController =
-        TextEditingController(text: _formatAmount(emi.addonAmount));
-    final paidController =
-        TextEditingController(text: _formatAmount(emi.paidAmount));
+    final addonController = TextEditingController(
+      text: _formatAmount(emi.addonAmount),
+    );
+    final paidController = TextEditingController(
+      text: _formatAmount(emi.paidAmount),
+    );
     var paidDate = emi.paidDate ?? DateTime.now();
     final noteController = TextEditingController(text: emi.note ?? '');
-    var passThrough = emi.isPassThrough ||
+    var passThrough =
+        emi.isPassThrough ||
         (record.isLent && record.linkedBorrowedRecordId != null);
 
     double needToPay() {
@@ -184,8 +187,8 @@ class _EmiScheduleBody extends ConsumerWidget {
     }
 
     final initialDue = emi.baseEmi + emi.addonAmount;
-    var payMode = emi.paidAmount > 0 &&
-            (emi.paidAmount - initialDue).abs() > 0.001
+    var payMode =
+        emi.paidAmount > 0 && (emi.paidAmount - initialDue).abs() > 0.001
         ? _EmiPayMode.custom
         : _EmiPayMode.full;
 
@@ -210,10 +213,7 @@ class _EmiScheduleBody extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _InfoRow(
-                  label: 'Base EMI',
-                  value: money.format(emi.baseEmi),
-                ),
+                _InfoRow(label: 'Base EMI', value: money.format(emi.baseEmi)),
                 _InfoRow(
                   label: 'Due Date',
                   value: AppDateUtils.full(emi.dueDate),
@@ -235,9 +235,9 @@ class _EmiScheduleBody extends ConsumerWidget {
                 const SizedBox(height: 16),
                 Text(
                   'Amount Paid',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -287,8 +287,8 @@ class _EmiScheduleBody extends ConsumerWidget {
                   hintText: due.toStringAsFixed(0),
                   icon: AppIcons.checkCircle,
                   readOnly: payMode == _EmiPayMode.full,
-                  autofocus: payMode == _EmiPayMode.custom &&
-                      emi.paidAmount == 0,
+                  autofocus:
+                      payMode == _EmiPayMode.custom && emi.paidAmount == 0,
                   onTap: payMode == _EmiPayMode.full
                       ? () {
                           setState(() {
@@ -323,8 +323,11 @@ class _EmiScheduleBody extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(AppIcons.calendar,
-                            size: 18, color: context.textSecondary),
+                        Icon(
+                          AppIcons.calendar,
+                          size: 18,
+                          color: context.textSecondary,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -332,16 +335,12 @@ class _EmiScheduleBody extends ConsumerWidget {
                             children: [
                               Text(
                                 'Paid Date',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(color: context.textSecondary),
                               ),
                               Text(
                                 AppDateUtils.full(paidDate),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleSmall
+                                style: Theme.of(context).textTheme.titleSmall
                                     ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                             ],
@@ -369,8 +368,8 @@ class _EmiScheduleBody extends ConsumerWidget {
                           ? 'Goes to linked vendor · won’t change Available'
                           : 'Not my money · won’t change Available',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
+                        color: context.textSecondary,
+                      ),
                     ),
                     value: passThrough,
                     activeThumbColor: context.emiColor,
@@ -473,7 +472,9 @@ class _PayModeChip extends StatelessWidget {
                 : context.surfaceColor,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? accent.withValues(alpha: 0.45) : context.borderColor,
+              color: selected
+                  ? accent.withValues(alpha: 0.45)
+                  : context.borderColor,
               width: selected ? 1.4 : 1,
             ),
           ),
@@ -496,9 +497,9 @@ class _PayModeChip extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: selected ? accent : context.textPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        color: selected ? accent : context.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -509,9 +510,9 @@ class _PayModeChip extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: selected ? accent : context.textSecondary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  color: selected ? accent : context.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
@@ -546,28 +547,26 @@ class _HeaderCard extends StatelessWidget {
         children: [
           Text(
             record.personName,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           if (record.itemName != null) ...[
             const SizedBox(height: 4),
             Text(
               record.itemName!,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: context.textSecondary),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
           ],
           if (record.description != null) ...[
             const SizedBox(height: 4),
             Text(
               record.description!,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: context.textSecondary),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
           ],
           const SizedBox(height: 12),
@@ -625,10 +624,9 @@ class _HeaderCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             record.emiProgressLabel ?? '',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: context.textSecondary),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
           ),
         ],
       ),
@@ -637,11 +635,7 @@ class _HeaderCard extends StatelessWidget {
 }
 
 class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
+  const _StatTile({required this.label, required this.value, this.valueColor});
 
   final String label;
   final String value;
@@ -654,17 +648,16 @@ class _StatTile extends StatelessWidget {
       children: [
         Text(
           label,
-          style: Theme.of(context)
-              .textTheme
-              .bodySmall
-              ?.copyWith(color: context.textSecondary),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
         ),
         Text(
           value,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: valueColor,
-              ),
+            fontWeight: FontWeight.w600,
+            color: valueColor,
+          ),
         ),
       ],
     );
@@ -712,16 +705,15 @@ class _NextDueBanner extends StatelessWidget {
                       ? 'EMI #${installment.number} Overdue'
                       : 'Next Due: EMI #${installment.number}',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 Text(
                   '${AppDateUtils.full(installment.dueDate)} · ${money.format(installment.needToPay)} due from $personName',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: context.textSecondary),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
                 ),
               ],
             ),
@@ -772,9 +764,9 @@ class _HeaderCell extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: context.textSecondary,
-              fontWeight: FontWeight.w700,
-            ),
+          color: context.textSecondary,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -821,23 +813,15 @@ class _InstallmentRow extends StatelessWidget {
                   _DataCell('${emi.number}', flex: 1, bold: true),
                   _DataCell(money.format(emi.baseEmi), flex: 2),
                   _DataCell(
-                    emi.addonAmount == 0
-                        ? '—'
-                        : money.format(emi.addonAmount),
+                    emi.addonAmount == 0 ? '—' : money.format(emi.addonAmount),
                     flex: 2,
                     color: emi.addonAmount > 0
                         ? context.outflowColor
                         : context.inflowColor,
                   ),
+                  _DataCell(money.format(emi.needToPay), flex: 2, bold: true),
                   _DataCell(
-                    money.format(emi.needToPay),
-                    flex: 2,
-                    bold: true,
-                  ),
-                  _DataCell(
-                    emi.paidAmount == 0
-                        ? '—'
-                        : money.format(emi.paidAmount),
+                    emi.paidAmount == 0 ? '—' : money.format(emi.paidAmount),
                     flex: 2,
                     color: statusColor,
                     bold: emi.paidAmount > 0,
@@ -851,30 +835,25 @@ class _InstallmentRow extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     'Due ${AppDateUtils.dayMonth(emi.dueDate)}',
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelSmall
-                        ?.copyWith(color: context.textSecondary),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: context.textSecondary,
+                    ),
                   ),
                   if (emi.paidDate != null) ...[
                     Text(
                       ' · Paid ${AppDateUtils.dayMonth(emi.paidDate!)}',
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelSmall
-                          ?.copyWith(color: context.textSecondary),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: context.textSecondary,
+                      ),
                     ),
                   ],
                   if (emi.isPassThrough && emi.paidAmount > 0) ...[
                     Text(
                       ' · Pass-through',
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelSmall
-                          ?.copyWith(
-                            color: context.emiColor,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: context.emiColor,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ],
@@ -909,9 +888,9 @@ class _DataCell extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: color,
-              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-            ),
+          color: color,
+          fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+        ),
       ),
     );
   }
@@ -940,9 +919,9 @@ class _StatusPill extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
-            ),
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -963,16 +942,15 @@ class _InfoRow extends StatelessWidget {
         children: [
           Text(
             label,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: context.textSecondary),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
           ),
           Text(
             value,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
         ],
       ),

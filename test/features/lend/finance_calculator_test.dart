@@ -12,13 +12,7 @@ void main() {
         originalPrincipal: 200000,
         ratePerHundredPerMonth: 3,
         startDate: start,
-        payments: [
-          FinancePayment(
-            uuid: 'p1',
-            date: paidOn,
-            amount: 20000,
-          ),
-        ],
+        payments: [FinancePayment(uuid: 'p1', date: paidOn, amount: 20000)],
       );
 
       expect(payments, hasLength(1));
@@ -40,11 +34,7 @@ void main() {
             date: DateTime(2026, 1, 21),
             amount: 20000,
           ),
-          FinancePayment(
-            uuid: 'p2',
-            date: DateTime(2026, 2, 5),
-            amount: 15000,
-          ),
+          FinancePayment(uuid: 'p2', date: DateTime(2026, 2, 5), amount: 15000),
         ],
       );
 
@@ -60,11 +50,7 @@ void main() {
         ratePerHundredPerMonth: 3,
         startDate: DateTime(2026, 1, 1),
         payments: [
-          FinancePayment(
-            uuid: 'p1',
-            date: DateTime(2026, 1, 21),
-            amount: 2000,
-          ),
+          FinancePayment(uuid: 'p1', date: DateTime(2026, 1, 21), amount: 2000),
         ],
       );
 
@@ -83,7 +69,10 @@ void main() {
         ),
         4000,
       );
-      expect(financeAccrualDays(DateTime(2026, 1, 1), DateTime(2026, 1, 21)), 20);
+      expect(
+        financeAccrualDays(DateTime(2026, 1, 1), DateTime(2026, 1, 21)),
+        20,
+      );
     });
   });
 
@@ -104,20 +93,22 @@ void main() {
       expect(result.monthlyInterestAmount, 3000);
     });
 
-    test('reducing balance with tenure keeps projection but no installment grid',
-        () {
-      final result = calculateFinanceSetup(
-        principalAmount: 200000,
-        ratePerHundredPerMonth: 3,
-        tenureMonths: 12,
-        style: FinanceRepaymentStyle.reducingBalance,
-        startDate: start,
-      );
-      expect(result, isNotNull);
-      expect(result!.isOpenEnded, isFalse);
-      expect(result.schedule, isEmpty);
-      expect(result.totalInterestAmount, 72000);
-    });
+    test(
+      'reducing balance with tenure keeps projection but no installment grid',
+      () {
+        final result = calculateFinanceSetup(
+          principalAmount: 200000,
+          ratePerHundredPerMonth: 3,
+          tenureMonths: 12,
+          style: FinanceRepaymentStyle.reducingBalance,
+          startDate: start,
+        );
+        expect(result, isNotNull);
+        expect(result!.isOpenEnded, isFalse);
+        expect(result.schedule, isEmpty);
+        expect(result.totalInterestAmount, 72000);
+      },
+    );
 
     test('legacy styles still require tenure', () {
       expect(

@@ -25,11 +25,11 @@ class AppPdfTheme {
   }
 
   pw.ThemeData get data => pw.ThemeData.withFont(
-        base: base,
-        bold: bold,
-        italic: base,
-        boldItalic: bold,
-      );
+    base: base,
+    bold: bold,
+    italic: base,
+    boldItalic: bold,
+  );
 
   pw.TextStyle text({
     double size = 10,

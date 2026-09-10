@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mysphere/app/router/app_page_transitions.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/core/widgets/app_bottom_nav_bar.dart';
 import 'package:mysphere/features/analytics/presentation/screens/analytics_screen.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
@@ -29,15 +31,19 @@ import 'package:mysphere/features/transactions/presentation/screens/transactions
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorHomeKey = GlobalKey<NavigatorState>(debugLabel: 'home');
-final _shellNavigatorTransactionsKey =
-    GlobalKey<NavigatorState>(debugLabel: 'transactions');
-final _shellNavigatorAnalyticsKey =
-    GlobalKey<NavigatorState>(debugLabel: 'analytics');
-final _shellNavigatorProfileKey =
-    GlobalKey<NavigatorState>(debugLabel: 'profile');
+final _shellNavigatorTransactionsKey = GlobalKey<NavigatorState>(
+  debugLabel: 'transactions',
+);
+final _shellNavigatorAnalyticsKey = GlobalKey<NavigatorState>(
+  debugLabel: 'analytics',
+);
+final _shellNavigatorProfileKey = GlobalKey<NavigatorState>(
+  debugLabel: 'profile',
+);
 
 bool _isAuthCallback(Uri uri) {
-  final blob = '${uri.scheme}|${uri.host}|${uri.path}|${uri.query}'.toLowerCase();
+  final blob = '${uri.scheme}|${uri.host}|${uri.path}|${uri.query}'
+      .toLowerCase();
   return blob.contains('firebaseauth') ||
       blob.contains('/__/auth') ||
       blob.contains('recaptcha') ||
@@ -92,9 +98,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/home',
-                pageBuilder: (context, state) => const NoTransitionPage(
-                  child: HomeScreen(),
-                ),
+                pageBuilder: (context, state) =>
+                    appTabPage(child: const HomeScreen()),
               ),
             ],
           ),
@@ -103,9 +108,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/transactions',
-                pageBuilder: (context, state) => const NoTransitionPage(
-                  child: TransactionsScreen(),
-                ),
+                pageBuilder: (context, state) =>
+                    appTabPage(child: const TransactionsScreen()),
               ),
             ],
           ),
@@ -114,9 +118,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/analytics',
-                pageBuilder: (context, state) => const NoTransitionPage(
-                  child: AnalyticsScreen(),
-                ),
+                pageBuilder: (context, state) =>
+                    appTabPage(child: const AnalyticsScreen()),
               ),
             ],
           ),
@@ -125,9 +128,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/profile',
-                pageBuilder: (context, state) => const NoTransitionPage(
-                  child: ProfileScreen(),
-                ),
+                pageBuilder: (context, state) =>
+                    appTabPage(child: const ProfileScreen()),
               ),
             ],
           ),
@@ -136,142 +138,51 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile/edit',
         parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) => CustomTransitionPage(
-          child: const EditProfileScreen(),
-          transitionsBuilder: (context, animation, secondary, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(1, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            );
-          },
-        ),
+        pageBuilder: (context, state) =>
+            appPushPage(child: const EditProfileScreen()),
       ),
       GoRoute(
         path: '/settings',
         parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) => CustomTransitionPage(
-          child: const SettingsScreen(),
-          transitionsBuilder: (context, animation, secondary, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(1, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            );
-          },
-        ),
+        pageBuilder: (context, state) =>
+            appPushPage(child: const SettingsScreen()),
       ),
       GoRoute(
         path: '/reports',
         parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) => CustomTransitionPage(
-          child: const ReportsScreen(),
-          transitionsBuilder: (context, animation, secondary, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(1, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            );
-          },
-        ),
+        pageBuilder: (context, state) =>
+            appPushPage(child: const ReportsScreen()),
         routes: [
           GoRoute(
             path: 'statement',
             parentNavigatorKey: _rootNavigatorKey,
-            pageBuilder: (context, state) => CustomTransitionPage(
-              child: const MonthStatementScreen(),
-              transitionsBuilder: (context, animation, secondary, child) {
-                return SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(1, 0),
-                    end: Offset.zero,
-                  ).animate(CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeOutCubic,
-                  )),
-                  child: child,
-                );
-              },
-            ),
+            pageBuilder: (context, state) =>
+                appPushPage(child: const MonthStatementScreen()),
           ),
           GoRoute(
             path: 'audit',
             parentNavigatorKey: _rootNavigatorKey,
-            pageBuilder: (context, state) => CustomTransitionPage(
-              child: const MonthAuditScreen(),
-              transitionsBuilder: (context, animation, secondary, child) {
-                return SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(1, 0),
-                    end: Offset.zero,
-                  ).animate(CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeOutCubic,
-                  )),
-                  child: child,
-                );
-              },
-            ),
+            pageBuilder: (context, state) =>
+                appPushPage(child: const MonthAuditScreen()),
           ),
         ],
       ),
       GoRoute(
         path: '/faq',
         parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) => CustomTransitionPage(
-          child: const FaqScreen(),
-          transitionsBuilder: (context, animation, secondary, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(1, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            );
-          },
-        ),
+        pageBuilder: (context, state) => appPushPage(child: const FaqScreen()),
       ),
       GoRoute(
         path: '/transactions/add',
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) {
           final type = state.uri.queryParameters['type'];
-          return CustomTransitionPage(
+          return appModalPage(
             child: AddTransactionScreen(
               initialType: type == 'income'
                   ? TransactionTypeRoute.income
                   : TransactionTypeRoute.expense,
             ),
-            transitionsBuilder: (context, animation, secondary, child) {
-              return SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 1),
-                  end: Offset.zero,
-                ).animate(CurvedAnimation(
-                  parent: animation,
-                  curve: Curves.easeOutCubic,
-                )),
-                child: child,
-              );
-            },
           );
         },
       ),
@@ -280,64 +191,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) {
           final existing = state.extra;
-          return CustomTransitionPage(
+          return appModalPage(
             child: AddTransactionScreen(
               existing: existing is Transaction ? existing : null,
             ),
-            transitionsBuilder: (context, animation, secondary, child) {
-              return SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 1),
-                  end: Offset.zero,
-                ).animate(CurvedAnimation(
-                  parent: animation,
-                  curve: Curves.easeOutCubic,
-                )),
-                child: child,
-              );
-            },
           );
         },
       ),
       GoRoute(
         path: '/lend',
         parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) => CustomTransitionPage(
-          child: const LendBorrowScreen(),
-          transitionsBuilder: (context, animation, secondary, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(1, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            );
-          },
-        ),
+        pageBuilder: (context, state) =>
+            appPushPage(child: const LendBorrowScreen()),
         routes: [
           GoRoute(
             path: 'emi/:uuid',
             parentNavigatorKey: _rootNavigatorKey,
             pageBuilder: (context, state) {
               final uuid = state.pathParameters['uuid']!;
-              return CustomTransitionPage(
-                child: EmiScheduleScreen(recordUuid: uuid),
-                transitionsBuilder: (context, animation, secondary, child) {
-                  return SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(1, 0),
-                      end: Offset.zero,
-                    ).animate(CurvedAnimation(
-                      parent: animation,
-                      curve: Curves.easeOutCubic,
-                    )),
-                    child: child,
-                  );
-                },
-              );
+              return appPushPage(child: EmiScheduleScreen(recordUuid: uuid));
             },
           ),
           GoRoute(
@@ -345,20 +217,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             parentNavigatorKey: _rootNavigatorKey,
             pageBuilder: (context, state) {
               final uuid = state.pathParameters['uuid']!;
-              return CustomTransitionPage(
+              return appPushPage(
                 child: FinanceScheduleScreen(recordUuid: uuid),
-                transitionsBuilder: (context, animation, secondary, child) {
-                  return SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(1, 0),
-                      end: Offset.zero,
-                    ).animate(CurvedAnimation(
-                      parent: animation,
-                      curve: Curves.easeOutCubic,
-                    )),
-                    child: child,
-                  );
-                },
               );
             },
           ),
@@ -367,61 +227,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/investments',
         parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) => CustomTransitionPage(
-          child: const InvestmentsScreen(),
-          transitionsBuilder: (context, animation, secondary, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(1, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            );
-          },
-        ),
+        pageBuilder: (context, state) =>
+            appPushPage(child: const InvestmentsScreen()),
       ),
       GoRoute(
         path: '/credit-cards',
         parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) => CustomTransitionPage(
-          child: const CreditCardsScreen(),
-          transitionsBuilder: (context, animation, secondary, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(1, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            );
-          },
-        ),
+        pageBuilder: (context, state) =>
+            appPushPage(child: const CreditCardsScreen()),
         routes: [
           GoRoute(
             path: ':cardId',
             parentNavigatorKey: _rootNavigatorKey,
             pageBuilder: (context, state) {
               final cardId = state.pathParameters['cardId']!;
-              return CustomTransitionPage(
-                child: CreditCardDetailScreen(cardId: cardId),
-                transitionsBuilder: (context, animation, secondary, child) {
-                  return SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(1, 0),
-                      end: Offset.zero,
-                    ).animate(CurvedAnimation(
-                      parent: animation,
-                      curve: Curves.easeOutCubic,
-                    )),
-                    child: child,
-                  );
-                },
-              );
+              return appPushPage(child: CreditCardDetailScreen(cardId: cardId));
             },
           ),
         ],
@@ -429,40 +249,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/budgets',
         parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) => CustomTransitionPage(
-          child: const BudgetsScreen(),
-          transitionsBuilder: (context, animation, secondary, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(1, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            );
-          },
-        ),
+        pageBuilder: (context, state) =>
+            appPushPage(child: const BudgetsScreen()),
       ),
       GoRoute(
         path: '/sinking-funds',
         parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) => CustomTransitionPage(
-          child: const SinkingFundsScreen(),
-          transitionsBuilder: (context, animation, secondary, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(1, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            );
-          },
-        ),
+        pageBuilder: (context, state) =>
+            appPushPage(child: const SinkingFundsScreen()),
       ),
     ],
   );
@@ -495,7 +289,12 @@ class _AppShell extends StatelessWidget {
       ),
       floatingActionButtonLocation: const FabAboveBottomNavLocation(),
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        minimum: const EdgeInsets.fromLTRB(
+          AppSize.bottomNavInset,
+          0,
+          AppSize.bottomNavInset,
+          AppSize.bottomNavBottomPadding,
+        ),
         child: AppBottomNavBar(
           currentIndex: navigationShell.currentIndex,
           onDestinationSelected: navigationShell.goBranch,

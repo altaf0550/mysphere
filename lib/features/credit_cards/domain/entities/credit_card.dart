@@ -27,11 +27,11 @@ class CreditLimitGroup {
   }
 
   Map<String, dynamic> toMap() => {
-        'uuid': uuid,
-        'name': name,
-        'sharedLimit': sharedLimit,
-        'updatedAt': updatedAt.toIso8601String(),
-      };
+    'uuid': uuid,
+    'name': name,
+    'sharedLimit': sharedLimit,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
 
   factory CreditLimitGroup.fromMap(Map<String, dynamic> map) {
     return CreditLimitGroup(
@@ -105,22 +105,29 @@ class CreditCard {
   final DateTime updatedAt;
   final DateTime createdAt;
 
-  String get displayName =>
-      (nickname != null && nickname!.trim().isNotEmpty)
-          ? nickname!.trim()
-          : '$bankName •••${lastSixDigits.length >= 4 ? lastSixDigits.substring(lastSixDigits.length - 4) : lastSixDigits}';
+  String get displayName => (nickname != null && nickname!.trim().isNotEmpty)
+      ? nickname!.trim()
+      : '$bankName •••${lastSixDigits.length >= 4 ? lastSixDigits.substring(lastSixDigits.length - 4) : lastSixDigits}';
 
+  /// Name for the card face, where the number is already on show and the
+  /// trailing digits in [displayName] would only repeat it.
+  String get faceName {
+    final nick = nickname?.trim();
+    return (nick != null && nick.isNotEmpty) ? nick : bankName;
+  }
+
+  /// The number as it reads on the plastic: four groups of four, with only the
+  /// stored digits revealed.
   String get maskedNumber {
     final six = lastSixDigits.padLeft(6, '0');
-    return '•••• ••${six.substring(0, 2)} ${six.substring(2)}';
+    return '•••• •••• ••${six.substring(0, 2)} ${six.substring(2)}';
   }
 
   bool get hasSharedLimit =>
       limitGroupId != null && limitGroupId!.trim().isNotEmpty;
 
   /// Shareable but not yet mapped to another card.
-  bool get isAwaitingSharedPartner =>
-      isShareable && !hasSharedLimit;
+  bool get isAwaitingSharedPartner => isShareable && !hasSharedLimit;
 
   DateTime nextDueDate({DateTime? from}) {
     final now = from ?? DateTime.now();
@@ -136,9 +143,11 @@ class CreditCard {
   int get daysUntilDue {
     final due = nextDueDate();
     final today = DateTime.now();
-    return DateTime(due.year, due.month, due.day)
-        .difference(DateTime(today.year, today.month, today.day))
-        .inDays;
+    return DateTime(
+      due.year,
+      due.month,
+      due.day,
+    ).difference(DateTime(today.year, today.month, today.day)).inDays;
   }
 
   bool get isDueSoon => statementDueAmount > 0 && daysUntilDue <= 5;
@@ -146,8 +155,7 @@ class CreditCard {
   bool get isOverdue {
     if (statementDueAmount <= 0) return false;
     final now = DateTime.now();
-    final dueThisMonth =
-        DateTime(now.year, now.month, dueDay.clamp(1, 28));
+    final dueThisMonth = DateTime(now.year, now.month, dueDay.clamp(1, 28));
     final today = DateTime(now.year, now.month, now.day);
     return today.isAfter(dueThisMonth);
   }
@@ -184,8 +192,9 @@ class CreditCard {
       lastSixDigits: lastSixDigits ?? this.lastSixDigits,
       nickname: clearNickname ? null : (nickname ?? this.nickname),
       creditLimit: creditLimit ?? this.creditLimit,
-      limitGroupId:
-          clearLimitGroup ? null : (limitGroupId ?? this.limitGroupId),
+      limitGroupId: clearLimitGroup
+          ? null
+          : (limitGroupId ?? this.limitGroupId),
       isShareable: isShareable ?? this.isShareable,
       statementDay: statementDay ?? this.statementDay,
       dueDay: dueDay ?? this.dueDay,
@@ -200,24 +209,24 @@ class CreditCard {
   }
 
   Map<String, dynamic> toMap() => {
-        'uuid': uuid,
-        'bankName': bankName,
-        'network': network.name,
-        'lastSixDigits': lastSixDigits,
-        if (nickname != null) 'nickname': nickname,
-        'creditLimit': creditLimit,
-        if (limitGroupId != null) 'limitGroupId': limitGroupId,
-        'isShareable': isShareable,
-        'statementDay': statementDay,
-        'dueDay': dueDay,
-        'outstandingBalance': outstandingBalance,
-        'statementDueAmount': statementDueAmount,
-        'lastStatementTotal': lastStatementTotal,
-        if (note != null) 'note': note,
-        if (colorHex != null) 'colorHex': colorHex,
-        'updatedAt': updatedAt.toIso8601String(),
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'uuid': uuid,
+    'bankName': bankName,
+    'network': network.name,
+    'lastSixDigits': lastSixDigits,
+    if (nickname != null) 'nickname': nickname,
+    'creditLimit': creditLimit,
+    if (limitGroupId != null) 'limitGroupId': limitGroupId,
+    'isShareable': isShareable,
+    'statementDay': statementDay,
+    'dueDay': dueDay,
+    'outstandingBalance': outstandingBalance,
+    'statementDueAmount': statementDueAmount,
+    'lastStatementTotal': lastStatementTotal,
+    if (note != null) 'note': note,
+    if (colorHex != null) 'colorHex': colorHex,
+    'updatedAt': updatedAt.toIso8601String(),
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory CreditCard.fromMap(Map<String, dynamic> map) {
     final due = (map['statementDueAmount'] as num?)?.toDouble() ?? 0;
@@ -230,7 +239,8 @@ class CreditCard {
       nickname: map['nickname'] as String?,
       creditLimit: (map['creditLimit'] as num?)?.toDouble() ?? 0,
       limitGroupId: map['limitGroupId'] as String?,
-      isShareable: map['isShareable'] as bool? ??
+      isShareable:
+          map['isShareable'] as bool? ??
           ((map['limitGroupId'] as String?)?.isNotEmpty ?? false),
       statementDay: (map['statementDay'] as num?)?.toInt() ?? 1,
       dueDay: (map['dueDay'] as num?)?.toInt() ?? 15,
@@ -298,21 +308,20 @@ class CreditCardActivity {
   }
 
   Map<String, dynamic> toMap() => {
-        'uuid': uuid,
-        'cardId': cardId,
-        'type': type.name,
-        'amount': amount,
-        'feeAmount': feeAmount,
-        'title': title,
-        'date': date.toIso8601String(),
-        if (note != null) 'note': note,
-        if (linkedTransactionUuid != null)
-          'linkedTransactionUuid': linkedTransactionUuid,
-        if (linkedLendRecordId != null)
-          'linkedLendRecordId': linkedLendRecordId,
-        'affectsStatementDue': affectsStatementDue,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'uuid': uuid,
+    'cardId': cardId,
+    'type': type.name,
+    'amount': amount,
+    'feeAmount': feeAmount,
+    'title': title,
+    'date': date.toIso8601String(),
+    if (note != null) 'note': note,
+    if (linkedTransactionUuid != null)
+      'linkedTransactionUuid': linkedTransactionUuid,
+    if (linkedLendRecordId != null) 'linkedLendRecordId': linkedLendRecordId,
+    'affectsStatementDue': affectsStatementDue,
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory CreditCardActivity.fromMap(Map<String, dynamic> map) {
     final type = CreditCardActivityType.values.firstWhere(
@@ -332,7 +341,8 @@ class CreditCardActivity {
       note: map['note'] as String?,
       linkedTransactionUuid: map['linkedTransactionUuid'] as String?,
       linkedLendRecordId: map['linkedLendRecordId'] as String?,
-      affectsStatementDue: map['affectsStatementDue'] as bool? ??
+      affectsStatementDue:
+          map['affectsStatementDue'] as bool? ??
           (type == CreditCardActivityType.payment),
       createdAt: map['createdAt'] is String
           ? DateTime.parse(map['createdAt'] as String)
@@ -425,8 +435,7 @@ class CreditCardsOverview {
   double get totalOutstanding =>
       cards.fold(0.0, (s, c) => s + c.outstandingBalance);
 
-  double get totalDue =>
-      cards.fold(0.0, (s, c) => s + c.statementDueAmount);
+  double get totalDue => cards.fold(0.0, (s, c) => s + c.statementDueAmount);
 
   /// Unique limit pools available credit (shared pools counted once).
   double get totalAvailableCredit {

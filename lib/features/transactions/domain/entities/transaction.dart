@@ -69,12 +69,15 @@ class Transaction {
       date: date ?? this.date,
       note: clearNote ? null : (note ?? this.note),
       paymentMethod: paymentMethod ?? this.paymentMethod,
-      creditCardId:
-          clearCreditCardId ? null : (creditCardId ?? this.creditCardId),
-      lendRecordId:
-          clearLendRecordId ? null : (lendRecordId ?? this.lendRecordId),
-      investmentId:
-          clearInvestmentId ? null : (investmentId ?? this.investmentId),
+      creditCardId: clearCreditCardId
+          ? null
+          : (creditCardId ?? this.creditCardId),
+      lendRecordId: clearLendRecordId
+          ? null
+          : (lendRecordId ?? this.lendRecordId),
+      investmentId: clearInvestmentId
+          ? null
+          : (investmentId ?? this.investmentId),
     );
   }
 }

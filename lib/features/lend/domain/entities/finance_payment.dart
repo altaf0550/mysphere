@@ -42,15 +42,15 @@ class FinancePayment {
   }
 
   Map<String, dynamic> toMap() => {
-        'uuid': uuid,
-        'date': date.toIso8601String(),
-        'amount': amount,
-        'interestPortion': interestPortion,
-        'principalPortion': principalPortion,
-        'principalAfter': principalAfter,
-        'unpaidInterestAfter': unpaidInterestAfter,
-        'note': note,
-      };
+    'uuid': uuid,
+    'date': date.toIso8601String(),
+    'amount': amount,
+    'interestPortion': interestPortion,
+    'principalPortion': principalPortion,
+    'principalAfter': principalAfter,
+    'unpaidInterestAfter': unpaidInterestAfter,
+    'note': note,
+  };
 
   factory FinancePayment.fromMap(Map<String, dynamic> map) {
     return FinancePayment(

@@ -12,15 +12,15 @@ final creditCardsProvider = StreamProvider<List<CreditCard>>((ref) {
   return ref.watch(creditCardRepositoryProvider).watchCards();
 });
 
-final creditLimitGroupsProvider =
-    StreamProvider<List<CreditLimitGroup>>((ref) {
+final creditLimitGroupsProvider = StreamProvider<List<CreditLimitGroup>>((ref) {
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user == null) return Stream.value(const []);
   return ref.watch(creditCardRepositoryProvider).watchGroups();
 });
 
-final creditCardsOverviewProvider =
-    Provider<AsyncValue<CreditCardsOverview>>((ref) {
+final creditCardsOverviewProvider = Provider<AsyncValue<CreditCardsOverview>>((
+  ref,
+) {
   final cards = ref.watch(creditCardsProvider);
   final groups = ref.watch(creditLimitGroupsProvider);
   if (cards.isLoading || groups.isLoading) {
@@ -45,12 +45,12 @@ final creditCardsOverviewProvider =
 
 final creditCardActivitiesProvider =
     StreamProvider.family<List<CreditCardActivity>, String?>((ref, cardId) {
-  final user = ref.watch(authStateProvider).valueOrNull;
-  if (user == null) return Stream.value(const []);
-  return ref
-      .watch(creditCardRepositoryProvider)
-      .watchActivities(cardId: cardId);
-});
+      final user = ref.watch(authStateProvider).valueOrNull;
+      if (user == null) return Stream.value(const []);
+      return ref
+          .watch(creditCardRepositoryProvider)
+          .watchActivities(cardId: cardId);
+    });
 
 class CreditCardController {
   CreditCardController(this._ref);
@@ -75,8 +75,10 @@ class CreditCardController {
     String? note,
     int? colorHex,
     bool enableSharedLimit = false,
+
     /// Other card to map into the same shared pool (null = wait for partner).
     String? linkToCardId,
+
     /// Pool cap when creating a new shared group.
     double? sharedPoolLimit,
   }) async {
@@ -93,8 +95,7 @@ class CreditCardController {
 
     final repo = _ref.read(creditCardRepositoryProvider);
     final cardsResult = await repo.getCards();
-    final allCards =
-        cardsResult.fold<List<CreditCard>?>((_) => null, (r) => r);
+    final allCards = cardsResult.fold<List<CreditCard>?>((_) => null, (r) => r);
     if (allCards == null) {
       return cardsResult.fold((l) => l.message, (_) => null);
     }
@@ -102,8 +103,7 @@ class CreditCardController {
     final now = DateTime.now();
     final cardId = existing?.uuid ?? _uuid.v4();
     final due = statementDueAmount ?? existing?.statementDueAmount ?? 0;
-    final outstanding =
-        outstandingBalance ?? existing?.outstandingBalance ?? 0;
+    final outstanding = outstandingBalance ?? existing?.outstandingBalance ?? 0;
 
     String? groupId;
     var isShareable = false;
@@ -158,8 +158,8 @@ class CreditCardController {
           final poolLimit = sharedPoolLimit != null && sharedPoolLimit > 0
               ? sharedPoolLimit
               : (creditLimit > partner.creditLimit
-                  ? creditLimit
-                  : partner.creditLimit);
+                    ? creditLimit
+                    : partner.creditLimit);
           if (poolLimit <= 0) {
             return 'Shared pool limit must be greater than zero.';
           }
@@ -193,8 +193,9 @@ class CreditCardController {
       uuid: cardId,
       bankName: bankName.trim(),
       network: network,
-      lastSixDigits:
-          digits.length > 6 ? digits.substring(digits.length - 6) : digits,
+      lastSixDigits: digits.length > 6
+          ? digits.substring(digits.length - 6)
+          : digits,
       nickname: nickname?.trim().isEmpty == true ? null : nickname?.trim(),
       creditLimit: creditLimit,
       limitGroupId: groupId,
@@ -206,8 +207,8 @@ class CreditCardController {
       lastStatementTotal: existing == null
           ? due
           : (due > existing.lastStatementTotal
-              ? due
-              : existing.lastStatementTotal),
+                ? due
+                : existing.lastStatementTotal),
       note: note?.trim().isEmpty == true ? null : note?.trim(),
       colorHex: colorHex ?? existing?.colorHex ?? _bankColor(bankName),
       updatedAt: now,
@@ -278,8 +279,9 @@ class CreditCardController {
         break;
       }
     }
-    final result =
-        await _ref.read(creditCardRepositoryProvider).deleteCard(uuid);
+    final result = await _ref
+        .read(creditCardRepositoryProvider)
+        .deleteCard(uuid);
     if (result.isLeft()) {
       return result.fold((l) => l.message, (_) => null);
     }
@@ -301,7 +303,9 @@ class CreditCardController {
       }
     }
     if (card == null) return 'Card not found.';
-    final result = await _ref.read(creditCardRepositoryProvider).upsertCard(
+    final result = await _ref
+        .read(creditCardRepositoryProvider)
+        .upsertCard(
           card.copyWith(
             statementDueAmount: amount,
             lastStatementTotal: amount > 0 ? amount : card.lastStatementTotal,
@@ -324,11 +328,10 @@ class CreditCardController {
       }
     }
     if (card == null) return 'Card not found.';
-    final result = await _ref.read(creditCardRepositoryProvider).upsertCard(
-          card.copyWith(
-            outstandingBalance: amount,
-            updatedAt: DateTime.now(),
-          ),
+    final result = await _ref
+        .read(creditCardRepositoryProvider)
+        .upsertCard(
+          card.copyWith(outstandingBalance: amount, updatedAt: DateTime.now()),
         );
     return result.fold((l) => l.message, (_) => null);
   }
@@ -374,8 +377,7 @@ class CreditCardController {
         note: note?.trim().isEmpty == true ? null : note?.trim(),
         paymentMethod: method,
       );
-      final txnResult =
-          await _ref.read(transactionRepositoryProvider).add(txn);
+      final txnResult = await _ref.read(transactionRepositoryProvider).add(txn);
       if (txnResult.isLeft()) {
         return txnResult.fold((l) => l.message, (_) => null);
       }
@@ -410,8 +412,9 @@ class CreditCardController {
       }
     }
 
-    final result =
-        await _ref.read(creditCardRepositoryProvider).addActivity(activity);
+    final result = await _ref
+        .read(creditCardRepositoryProvider)
+        .addActivity(activity);
     if (result.isLeft() &&
         linkedTxnId != null &&
         existingTransactionUuid == null) {
@@ -457,8 +460,9 @@ class CreditCardController {
         break;
       }
     }
-    final result =
-        await _ref.read(creditCardRepositoryProvider).deleteActivity(uuid);
+    final result = await _ref
+        .read(creditCardRepositoryProvider)
+        .deleteActivity(uuid);
     if (result.isLeft()) {
       return result.fold((l) => l.message, (_) => null);
     }

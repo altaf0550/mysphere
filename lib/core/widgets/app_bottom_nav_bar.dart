@@ -4,24 +4,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mysphere/app/theme/app_motion.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 
 class FabAboveBottomNavLocation extends FloatingActionButtonLocation {
   const FabAboveBottomNavLocation();
 
-  static const _navBarHeight = 62.0;
-  static const _gap = 12.0;
   static const _horizontalMargin = 22.0;
-  static const _bottomPadding = 22.0;
 
   @override
   Offset getOffset(ScaffoldPrelayoutGeometry geometry) {
     final fabSize = geometry.floatingActionButtonSize;
-    final bottomInset = geometry.minInsets.bottom +
-        _bottomPadding +
-        _navBarHeight +
-        _gap;
+    final bottomInset =
+        geometry.minInsets.bottom +
+        AppSize.bottomNavBottomPadding +
+        AppSpacing.sm +
+        AppSize.bottomNavHeight +
+        AppSize.bottomNavGap;
 
     return Offset(
       geometry.scaffoldSize.width - fabSize.width - _horizontalMargin,
@@ -49,38 +50,43 @@ class AppBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          height: 62,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            color: context.surfaceColor.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(
-              color: context.borderColor.withValues(alpha: 0.7),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0F172A)
-                    .withValues(alpha: context.isDark ? 0.35 : 0.08),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: ClipRRect(
+        borderRadius: AppRadius.brXxxl,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            height: AppSize.bottomNavHeight,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+            decoration: BoxDecoration(
+              color: context.surfaceColor.withValues(alpha: 0.92),
+              borderRadius: AppRadius.brXxxl,
+              border: Border.all(
+                color: context.borderColor.withValues(alpha: 0.7),
               ),
-            ],
-          ),
-          child: Row(
-            children: List.generate(_destinations.length, (index) {
-              return Expanded(
-                child: _NavItem(
-                  destination: _destinations[index],
-                  selected: currentIndex == index,
-                  onTap: () => onDestinationSelected(index),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(
+                    0xFF0F172A,
+                  ).withValues(alpha: context.isDark ? 0.35 : 0.08),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
                 ),
-              );
-            }),
+              ],
+            ),
+            child: Row(
+              children: List.generate(_destinations.length, (index) {
+                return Expanded(
+                  child: _NavItem(
+                    destination: _destinations[index],
+                    selected: currentIndex == index,
+                    onTap: () => onDestinationSelected(index),
+                  ),
+                );
+              }),
+            ),
           ),
         ),
       ),
@@ -112,7 +118,7 @@ class _AppAddButtonState extends State<AppAddButton> {
       },
       child: AnimatedScale(
         scale: _pressed ? 0.94 : 1,
-        duration: const Duration(milliseconds: 120),
+        duration: AppMotion.instant,
         child: Container(
           width: 58,
           height: 58,
@@ -134,7 +140,9 @@ class _AppAddButtonState extends State<AppAddButton> {
               ),
             ],
             border: Border.all(
-              color: Colors.white.withValues(alpha: context.isDark ? 0.12 : 0.25),
+              color: Colors.white.withValues(
+                alpha: context.isDark ? 0.12 : 0.25,
+              ),
               width: 2,
             ),
           ),
@@ -168,45 +176,69 @@ class _NavItem extends StatelessWidget {
     final accent = context.inflowColor;
     final color = selected ? accent : context.textSecondary;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        borderRadius: BorderRadius.circular(18),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-          decoration: BoxDecoration(
-            color: selected ? accent.withValues(alpha: 0.12) : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: MediaQuery.withNoTextScaling(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(destination.icon, size: 20, color: color),
-                  const SizedBox(height: 2),
-                  Text(
-                    destination.label,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 10,
-                      height: 1,
-                      fontWeight:
-                          selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
+    return Semantics(
+      label: destination.label,
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          borderRadius: AppRadius.brXl,
+          child: AnimatedContainer(
+            duration: AppMotion.normal,
+            curve: AppMotion.standard,
+            margin: const EdgeInsets.symmetric(
+              horizontal: 2,
+              vertical: AppSpacing.xxs,
+            ),
+            decoration: BoxDecoration(
+              color: selected
+                  ? accent.withValues(alpha: 0.12)
+                  : Colors.transparent,
+              borderRadius: AppRadius.brXl,
+            ),
+            // The bar is a fixed 62px with a 10px label, so unbounded scaling
+            // clips it. Clamped rather than switched off: large-text users
+            // still get a size bump, just one that fits.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.2,
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // A hair of lift on the selected icon, so the change
+                      // registers as movement and not only as colour.
+                      AnimatedScale(
+                        scale: selected ? 1.08 : 1.0,
+                        duration: AppMotion.normal,
+                        curve: AppMotion.spring,
+                        child: Icon(destination.icon, size: 20, color: color),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        destination.label,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 10,
+                          height: 1,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -238,7 +270,7 @@ class _QuickActionSheetContent extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       decoration: BoxDecoration(
         color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: AppRadius.brXxl,
         border: Border.all(color: context.borderColor),
         boxShadow: [context.cardShadow],
       ),
@@ -261,16 +293,13 @@ class _QuickActionSheetContent extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              Text(
-                'Quick Add',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              Text('Quick Add', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 4),
               Text(
                 'Choose what you want to record',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
               ),
               const SizedBox(height: 20),
               Row(
@@ -337,10 +366,10 @@ class _QuickActionSheetContent extends StatelessWidget {
         ),
       ),
     ).animate().slideY(
-          begin: 0.12,
-          duration: 280.ms,
-          curve: Curves.easeOutCubic,
-        );
+      begin: 0.12,
+      duration: 280.ms,
+      curve: Curves.easeOutCubic,
+    );
   }
 }
 
@@ -368,12 +397,12 @@ class _QuickActionTile extends StatelessWidget {
           HapticFeedback.lightImpact();
           onTap();
         },
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadius.brXl,
         child: Ink(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: AppRadius.brXl,
             border: Border.all(color: color.withValues(alpha: 0.18)),
           ),
           child: Column(
@@ -384,23 +413,23 @@ class _QuickActionTile extends StatelessWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadius.brMd,
                 ),
                 child: Icon(icon, color: color, size: 18),
               ),
               const SizedBox(height: 12),
               Text(
                 label,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
               ),
             ],
           ),

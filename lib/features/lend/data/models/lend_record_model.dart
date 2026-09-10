@@ -86,7 +86,9 @@ FinanceRepaymentStyle? parseFinanceRepaymentStyle(String? value) {
 List<FinanceInstallment> parseFinanceInstallments(dynamic raw) {
   if (raw is! List) return [];
   return raw
-      .map((e) => FinanceInstallment.fromMap(Map<String, dynamic>.from(e as Map)))
+      .map(
+        (e) => FinanceInstallment.fromMap(Map<String, dynamic>.from(e as Map)),
+      )
       .toList();
 }
 

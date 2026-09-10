@@ -20,8 +20,8 @@ class LendRepositoryImpl implements LendRepository {
   LendRepositoryImpl({
     required FirebaseAuth auth,
     required FirebaseFirestore firestore,
-  })  : _auth = auth,
-        _firestore = firestore;
+  }) : _auth = auth,
+       _firestore = firestore;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -111,15 +111,15 @@ class LendRepositoryImpl implements LendRepository {
   List<LendRecord> _fromDocs(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
   ) {
-    return docs
-        .map((doc) => _fromMap(doc.data()))
-        .toList()
+    return docs.map((doc) => _fromMap(doc.data())).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
   LendRecord _fromMap(Map<String, dynamic> m) {
     final installments = parseInstallments(m['installments']);
-    final financeInstallments = parseFinanceInstallments(m['financeInstallments']);
+    final financeInstallments = parseFinanceInstallments(
+      m['financeInstallments'],
+    );
     final financePayments = parseFinancePayments(m['financePayments']);
     final record = LendRecord(
       uuid: m['uuid'] as String,
@@ -135,16 +135,18 @@ class LendRepositoryImpl implements LendRepository {
       paidInstallments: m['paidInstallments'] as int? ?? 0,
       installments: installments,
       principalAmount: (m['principalAmount'] as num?)?.toDouble(),
-      interestRatePerHundred:
-          (m['interestRatePerHundred'] as num?)?.toDouble(),
+      interestRatePerHundred: (m['interestRatePerHundred'] as num?)?.toDouble(),
       financeTenureMonths: m['financeTenureMonths'] as int?,
-      financeRepaymentStyle:
-          parseFinanceRepaymentStyle(m['financeRepaymentStyle'] as String?),
+      financeRepaymentStyle: parseFinanceRepaymentStyle(
+        m['financeRepaymentStyle'] as String?,
+      ),
       financeInstallments: financeInstallments,
       financePayments: financePayments,
       date: DateTime.parse(m['date'] as String),
       note: m['note'] as String?,
-      dueDate: m['dueDate'] != null ? DateTime.parse(m['dueDate'] as String) : null,
+      dueDate: m['dueDate'] != null
+          ? DateTime.parse(m['dueDate'] as String)
+          : null,
       contactPhone: m['contactPhone'] as String?,
       creditCardId: m['creditCardId'] as String?,
       linkedBorrowedRecordId: m['linkedBorrowedRecordId'] as String?,
@@ -197,29 +199,29 @@ class LendRepositoryImpl implements LendRepository {
   }
 
   Map<String, dynamic> _toMap(LendRecord record) => lendRecordToMap(
-        uuid: record.uuid,
-        personName: record.personName,
-        totalAmount: record.totalAmount,
-        paidAmount: record.paidAmount,
-        direction: record.direction,
-        status: record.status,
-        date: record.date,
-        kind: record.kind,
-        itemName: record.itemName,
-        monthlyEmiAmount: record.monthlyEmiAmount,
-        totalInstallments: record.totalInstallments,
-        paidInstallments: record.paidInstallments,
-        installments: record.installments,
-        principalAmount: record.principalAmount,
-        interestRatePerHundred: record.interestRatePerHundred,
-        financeTenureMonths: record.financeTenureMonths,
-        financeRepaymentStyle: record.financeRepaymentStyle,
-        financeInstallments: record.financeInstallments,
-        financePayments: record.financePayments,
-        note: record.note,
-        dueDate: record.dueDate,
-        contactPhone: record.contactPhone,
-        creditCardId: record.creditCardId,
-        linkedBorrowedRecordId: record.linkedBorrowedRecordId,
-      );
+    uuid: record.uuid,
+    personName: record.personName,
+    totalAmount: record.totalAmount,
+    paidAmount: record.paidAmount,
+    direction: record.direction,
+    status: record.status,
+    date: record.date,
+    kind: record.kind,
+    itemName: record.itemName,
+    monthlyEmiAmount: record.monthlyEmiAmount,
+    totalInstallments: record.totalInstallments,
+    paidInstallments: record.paidInstallments,
+    installments: record.installments,
+    principalAmount: record.principalAmount,
+    interestRatePerHundred: record.interestRatePerHundred,
+    financeTenureMonths: record.financeTenureMonths,
+    financeRepaymentStyle: record.financeRepaymentStyle,
+    financeInstallments: record.financeInstallments,
+    financePayments: record.financePayments,
+    note: record.note,
+    dueDate: record.dueDate,
+    contactPhone: record.contactPhone,
+    creditCardId: record.creditCardId,
+    linkedBorrowedRecordId: record.linkedBorrowedRecordId,
+  );
 }

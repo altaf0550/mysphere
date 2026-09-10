@@ -31,6 +31,7 @@ abstract final class AppIcons {
   static const chevronRight = Icons.chevron_right;
   static const mail = Icons.mail_outline;
   static const phone = Icons.phone_outlined;
+  static const contacts = Icons.contacts_outlined;
   static const piggyBank = Icons.savings_outlined;
   static const target = Icons.flag_outlined;
   static const coins = Icons.monetization_on_outlined;

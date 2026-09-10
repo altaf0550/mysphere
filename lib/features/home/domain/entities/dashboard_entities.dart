@@ -147,9 +147,8 @@ class DashboardSummary {
   final List<SinkingFund> sinkingFunds;
   final List<Investment> investments;
 
-  double get otherIncome =>
-      (totalIncome - salaryIncome - lentReceivedThisMonth)
-          .clamp(0.0, double.infinity);
+  double get otherIncome => (totalIncome - salaryIncome - lentReceivedThisMonth)
+      .clamp(0.0, double.infinity);
 
   double get totalOutflow =>
       totalExpense +

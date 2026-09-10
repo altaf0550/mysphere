@@ -90,9 +90,9 @@ class _MonthYearPickerSheetState extends State<_MonthYearPickerSheet> {
                 child: Text(
                   '$_year',
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
               IconButton(
@@ -127,7 +127,8 @@ class _MonthYearPickerSheetState extends State<_MonthYearPickerSheet> {
             itemBuilder: (context, index) {
               final month = index + 1;
               final enabled = _isMonthEnabled(month);
-              final selected = widget.initialMonth.year == _year &&
+              final selected =
+                  widget.initialMonth.year == _year &&
                   widget.initialMonth.month == month;
               final isCurrent = now.year == _year && now.month == month;
 
@@ -145,15 +146,15 @@ class _MonthYearPickerSheetState extends State<_MonthYearPickerSheet> {
                       color: selected
                           ? accent.withValues(alpha: 0.14)
                           : isCurrent
-                              ? context.inflowColor.withValues(alpha: 0.08)
-                              : context.surfaceColor,
+                          ? context.inflowColor.withValues(alpha: 0.08)
+                          : context.surfaceColor,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: selected
                             ? accent.withValues(alpha: 0.5)
                             : isCurrent
-                                ? context.inflowColor.withValues(alpha: 0.55)
-                                : context.borderColor,
+                            ? context.inflowColor.withValues(alpha: 0.55)
+                            : context.borderColor,
                         width: selected || isCurrent ? 1.4 : 1,
                       ),
                     ),
@@ -162,32 +163,33 @@ class _MonthYearPickerSheetState extends State<_MonthYearPickerSheet> {
                       children: [
                         Text(
                           _monthNames[index],
-                          style:
-                              Theme.of(context).textTheme.titleSmall?.copyWith(
-                                    color: !enabled
-                                        ? context.textSecondary
-                                            .withValues(alpha: 0.35)
-                                        : selected
-                                            ? accent
-                                            : isCurrent
-                                                ? context.inflowColor
-                                                : context.textPrimary,
-                                    fontWeight: selected || isCurrent
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                  ),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: !enabled
+                                    ? context.textSecondary.withValues(
+                                        alpha: 0.35,
+                                      )
+                                    : selected
+                                    ? accent
+                                    : isCurrent
+                                    ? context.inflowColor
+                                    : context.textPrimary,
+                                fontWeight: selected || isCurrent
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
                         ),
                         if (isCurrent) ...[
                           const SizedBox(height: 2),
                           Text(
                             'Now',
-                            style:
-                                Theme.of(context).textTheme.labelSmall?.copyWith(
-                                      color: selected
-                                          ? accent
-                                          : context.inflowColor,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: selected
+                                      ? accent
+                                      : context.inflowColor,
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
                         ],
                       ],
@@ -231,9 +233,9 @@ class _LegendDot extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: context.textSecondary,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
         ),
       ],
     );

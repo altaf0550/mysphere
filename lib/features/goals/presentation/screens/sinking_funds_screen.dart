@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
+import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/goals/presentation/providers/sinking_fund_provider.dart';
@@ -28,57 +30,44 @@ class SinkingFundsScreen extends ConsumerWidget {
           icon: const Icon(AppIcons.back),
         ),
       ),
-      body: funds.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
-        data: (list) {
-          if (list.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(AppIcons.piggyBank,
-                        size: 48, color: context.textSecondary),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No sinking funds yet',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Plan ahead for insurance, festivals, EMIs, or any large future payment.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: context.textSecondary),
-                    ),
-                    const SizedBox(height: 24),
-                    AnimatedButton(
-                      label: 'Create Fund',
-                      onPressed: () => _showFundSheet(context, ref),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+      body: SafeArea(
+        top: false,
+        child: AppAsyncView<List<SinkingFund>>(
+          value: funds,
+          errorTitle: 'Could not load your funds',
+          onRetry: () => ref.invalidate(sinkingFundsProvider),
+          isEmpty: (list) => list.isEmpty,
+          empty: AppEmptyState(
+            icon: AppIcons.piggyBank,
+            title: 'No sinking funds yet',
+            message:
+                'Plan ahead for insurance, festivals, EMIs, or any large future payment.',
+            actionLabel: 'Create fund',
+            actionIcon: AppIcons.add,
+            onAction: () => _showFundSheet(context, ref),
+          ),
+          data: (list) => ListView.builder(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.scrollBottom,
+            ),
             itemCount: list.length,
             itemBuilder: (context, index) {
               final fund = list[index];
-              return SinkingFundCard(
-                fund: fund,
-                onTap: () => _showFundSheet(context, ref, fund: fund),
-                onAddSavings: () => _showContributionSheet(context, ref, fund),
-              ).animate(delay: (index * 40).ms).fadeIn(duration: 250.ms);
+              return AppStagger.item(
+                index: index,
+                child: SinkingFundCard(
+                  fund: fund,
+                  onTap: () => _showFundSheet(context, ref, fund: fund),
+                  onAddSavings: () =>
+                      _showContributionSheet(context, ref, fund),
+                ),
+              );
             },
-          );
-        },
+          ),
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showFundSheet(context, ref),
@@ -95,8 +84,9 @@ class SinkingFundsScreen extends ConsumerWidget {
   }) async {
     final isEdit = fund != null;
     final nameController = TextEditingController(text: fund?.name ?? '');
-    final descriptionController =
-        TextEditingController(text: fund?.description ?? '');
+    final descriptionController = TextEditingController(
+      text: fund?.description ?? '',
+    );
     final targetController = TextEditingController(
       text: fund != null ? fund.targetAmount.toStringAsFixed(0) : '',
     );
@@ -203,8 +193,9 @@ class SinkingFundsScreen extends ConsumerWidget {
                   AnimatedButton(
                     label: isEdit ? 'Save Changes' : 'Create Fund',
                     onPressed: () async {
-                      final target =
-                          double.tryParse(targetController.text.trim());
+                      final target = double.tryParse(
+                        targetController.text.trim(),
+                      );
                       final saved = isEdit
                           ? fund.savedAmount
                           : double.tryParse(savedController.text.trim()) ?? 0;
@@ -229,14 +220,16 @@ class SinkingFundsScreen extends ConsumerWidget {
                         return;
                       }
 
-                      final controller =
-                          ref.read(sinkingFundControllerProvider.notifier);
+                      final controller = ref.read(
+                        sinkingFundControllerProvider.notifier,
+                      );
                       final ok = isEdit
                           ? await controller.saveFund(
                               fund.copyWith(
                                 name: nameController.text.trim(),
-                                description:
-                                    description.isEmpty ? null : description,
+                                description: description.isEmpty
+                                    ? null
+                                    : description,
                                 targetAmount: target,
                                 targetDate: targetDate,
                               ),
@@ -255,7 +248,9 @@ class SinkingFundsScreen extends ConsumerWidget {
                       if (ok) {
                         await AppDialogManager.success(
                           context,
-                          title: isEdit ? 'Fund Updated' : 'Sinking Fund Created',
+                          title: isEdit
+                              ? 'Fund Updated'
+                              : 'Sinking Fund Created',
                         );
                       }
                     },
@@ -267,7 +262,8 @@ class SinkingFundsScreen extends ConsumerWidget {
                         final confirmed = await AppDialogManager.confirm(
                           context,
                           title: 'Delete Fund?',
-                          message: 'This sinking fund will be removed permanently.',
+                          message:
+                              'This sinking fund will be removed permanently.',
                           confirmLabel: 'Delete',
                         );
                         if (confirmed != true || !context.mounted) return;
@@ -319,16 +315,13 @@ class SinkingFundsScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  fund.name,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+                Text(fund.name, style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 4),
                 Text(
                   'Remaining ${currencySymbol}${fund.remaining.toStringAsFixed(0)}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
@@ -359,7 +352,9 @@ class SinkingFundsScreen extends ConsumerWidget {
                 AnimatedButton(
                   label: 'Save',
                   onPressed: () async {
-                    final amount = double.tryParse(amountController.text.trim());
+                    final amount = double.tryParse(
+                      amountController.text.trim(),
+                    );
                     if (amount == null || amount <= 0) {
                       await AppDialogManager.error(
                         context,

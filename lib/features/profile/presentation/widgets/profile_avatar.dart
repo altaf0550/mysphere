@@ -41,10 +41,7 @@ class ProfileAvatar extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: context.portfolioColor,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: context.surfaceColor,
-                    width: 2,
-                  ),
+                  border: Border.all(color: context.surfaceColor, width: 2),
                 ),
                 child: Icon(
                   AppIcons.camera,
@@ -80,10 +77,7 @@ class _AvatarContent extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            context.portfolioColor,
-            context.inflowColor,
-          ],
+          colors: [context.portfolioColor, context.inflowColor],
         ),
         boxShadow: [
           BoxShadow(
@@ -110,15 +104,15 @@ class _AvatarContent extends StatelessWidget {
                     : _Initials(initials: profile.initials, size: size),
               )
             : hasLocal
-                ? Image.file(
-                    File(path),
-                    fit: BoxFit.cover,
-                    width: size,
-                    height: size,
-                    errorBuilder: (_, error, stackTrace) =>
-                        _Initials(initials: profile.initials, size: size),
-                  )
-                : _Initials(initials: profile.initials, size: size),
+            ? Image.file(
+                File(path),
+                fit: BoxFit.cover,
+                width: size,
+                height: size,
+                errorBuilder: (_, error, stackTrace) =>
+                    _Initials(initials: profile.initials, size: size),
+              )
+            : _Initials(initials: profile.initials, size: size),
       ),
     );
   }

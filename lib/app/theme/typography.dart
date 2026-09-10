@@ -24,8 +24,18 @@ TextTheme buildTextTheme(String fontFamily, Brightness brightness) {
   }
 
   return TextTheme(
-    displayLarge: style(size: 40, weight: FontWeight.w700, height: 48, letterSpacing: -0.8),
-    displayMedium: style(size: 32, weight: FontWeight.w600, height: 40, letterSpacing: -0.32),
+    displayLarge: style(
+      size: 40,
+      weight: FontWeight.w700,
+      height: 48,
+      letterSpacing: -0.8,
+    ),
+    displayMedium: style(
+      size: 32,
+      weight: FontWeight.w600,
+      height: 40,
+      letterSpacing: -0.32,
+    ),
     displaySmall: style(size: 24, weight: FontWeight.w600, height: 32),
     headlineLarge: style(size: 24, weight: FontWeight.w600, height: 32),
     headlineMedium: style(size: 20, weight: FontWeight.w600, height: 28),
@@ -37,8 +47,18 @@ TextTheme buildTextTheme(String fontFamily, Brightness brightness) {
     bodyMedium: style(size: 14, height: 20),
     bodySmall: style(size: 12, height: 16),
     labelLarge: style(size: 14, weight: FontWeight.w600, height: 20),
-    labelMedium: style(size: 12, weight: FontWeight.w700, height: 16, letterSpacing: 0.6),
-    labelSmall: style(size: 11, weight: FontWeight.w600, height: 14, letterSpacing: 0.5),
+    labelMedium: style(
+      size: 12,
+      weight: FontWeight.w700,
+      height: 16,
+      letterSpacing: 0.6,
+    ),
+    labelSmall: style(
+      size: 11,
+      weight: FontWeight.w600,
+      height: 14,
+      letterSpacing: 0.5,
+    ),
   );
 }
 
@@ -48,7 +68,8 @@ TextStyle Function({
   double? height,
   double? letterSpacing,
   Color? color,
-}) _font(String family) {
+})
+_font(String family) {
   switch (family) {
     case 'Inter':
       return GoogleFonts.inter;

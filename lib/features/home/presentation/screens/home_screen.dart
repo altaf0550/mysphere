@@ -3,9 +3,13 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
-import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/app/theme/app_breakpoints.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
+import 'package:mysphere/core/widgets/app_section_header.dart';
 import 'package:mysphere/core/widgets/app_shimmer.dart';
+import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/month_year_picker.dart';
 import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
@@ -32,87 +36,61 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: dashboard.when(
-          loading: () => _HomeLoadingSkeleton(profile: profile, month: month),
-          error: (e, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(AppIcons.alertCircle,
-                      size: 40, color: context.outflowColor),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Couldn’t load dashboard',
-                    style: Theme.of(context).textTheme.titleMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    e.toString(),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: context.textSecondary,
-                        ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => ref.invalidate(dashboardProvider),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
+        child: AppPageWidth(
+          child: dashboard.when(
+            loading: () => _HomeLoadingSkeleton(profile: profile, month: month),
+            error: (e, _) => AppErrorState(
+              title: 'Could not load your dashboard',
+              message: describeError(e),
+              onRetry: () => ref.invalidate(dashboardProvider),
             ),
-          ),
-          data: (summary) => CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _Header(month: month, ref: ref, profile: profile),
-                      const SizedBox(height: 20),
-                      BalanceCard(summary: summary),
-                      const SizedBox(height: 20),
-                      QuickAccessSection(summary: summary),
-                      if (summary.totalOutflow > 0) ...[
-                        const SizedBox(height: 20),
-                        MonthOutflowChart(summary: summary),
+            data: (summary) => CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _Header(month: month, ref: ref, profile: profile),
+                        AppGap.lg,
+                        // Staggered so the dashboard assembles itself instead of
+                        // landing as one slab of content.
+                        ...AppStagger.children([
+                          BalanceCard(summary: summary),
+                          QuickAccessSection(summary: summary),
+                          if (summary.totalOutflow > 0)
+                            MonthOutflowChart(summary: summary),
+                          GoalsPreview(
+                            funds: summary.sinkingFunds,
+                            thisMonthSaved: summary.sinkingOutflow,
+                          ),
+                          AppSectionHeader(
+                            title: 'Recent Transactions',
+                            actionLabel: 'View all',
+                            onAction: () => context.go('/transactions'),
+                          ),
+                        ], spacing: AppSpacing.lg),
+                        AppGap.xs,
                       ],
-                      const SizedBox(height: 20),
-                      GoalsPreview(
-                        funds: summary.sinkingFunds,
-                        thisMonthSaved: summary.sinkingOutflow,
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Text(
-                            'Recent Transactions',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const Spacer(),
-                          TextButton(
-                            onPressed: () => context.go('/transactions'),
-                            child: const Text('View All'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              SliverToBoxAdapter(
-                child: RecentTransactionsList(
-                  transactions: summary.recentTransactions,
+                SliverToBoxAdapter(
+                  child: RecentTransactionsList(
+                    transactions: summary.recentTransactions,
+                  ),
                 ),
-              ),
-              const SliverToBoxAdapter(child: SizedBox(height: 100)),
-            ],
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppSpacing.scrollBottom),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -164,7 +142,7 @@ class _Header extends StatelessWidget {
                       ),
                     ),
             ),
-            const SizedBox(width: 14),
+            AppGap.hMd,
             Expanded(
               child: Text(
                 title,
@@ -175,7 +153,7 @@ class _Header extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        AppGap.md,
         _MonthOverviewBar(
           month: month,
           onOpenPicker: () => _pickMonth(context),
@@ -199,8 +177,10 @@ class _Header extends StatelessWidget {
       lastDate: DateTime(DateTime.now().year + 2),
     );
     if (picked != null) {
-      ref.read(selectedMonthProvider.notifier).state =
-          DateTime(picked.year, picked.month);
+      ref.read(selectedMonthProvider.notifier).state = DateTime(
+        picked.year,
+        picked.month,
+      );
     }
   }
 }
@@ -219,15 +199,14 @@ class _MonthOverviewBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final isCurrentMonth =
-        month.year == now.year && month.month == now.month;
+    final isCurrentMonth = month.year == now.year && month.month == now.month;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      padding: const EdgeInsets.all(AppSpacing.xxs),
       decoration: BoxDecoration(
         color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.brLg,
         border: Border.all(color: context.borderColor),
       ),
       child: Row(
@@ -236,37 +215,38 @@ class _MonthOverviewBar extends StatelessWidget {
             tooltip: 'Previous month',
             onPressed: () => onShift(-1),
             visualDensity: VisualDensity.compact,
-            icon: Icon(Icons.chevron_left_rounded, color: context.textSecondary),
+            icon: Icon(
+              Icons.chevron_left_rounded,
+              color: context.textSecondary,
+            ),
           ),
           Expanded(
             child: Material(
               color: Colors.transparent,
               child: InkWell(
                 onTap: onOpenPicker,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadius.brMd,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                   child: Column(
                     children: [
                       Text(
                         'Month overview',
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: context.textSecondary,
-                            ),
+                          color: context.textSecondary,
+                        ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.hair),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             AppDateUtils.monthYear(month),
-                            style:
-                                Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: AppSpacing.hair),
                           Icon(
                             Icons.keyboard_arrow_down_rounded,
                             size: 20,
@@ -274,16 +254,16 @@ class _MonthOverviewBar extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.hair),
                       Text(
                         (isCurrentMonth ? 'Closes ' : 'Closed ') +
                             AppDateUtils.lastDayLabel(month),
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: isCurrentMonth
-                                  ? context.portfolioColor
-                                  : context.textSecondary,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          color: isCurrentMonth
+                              ? context.portfolioColor
+                              : context.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -295,7 +275,10 @@ class _MonthOverviewBar extends StatelessWidget {
             tooltip: 'Next month',
             onPressed: () => onShift(1),
             visualDensity: VisualDensity.compact,
-            icon: Icon(Icons.chevron_right_rounded, color: context.textSecondary),
+            icon: Icon(
+              Icons.chevron_right_rounded,
+              color: context.textSecondary,
+            ),
           ),
         ],
       ),
@@ -305,10 +288,7 @@ class _MonthOverviewBar extends StatelessWidget {
 
 /// Static skeleton that mirrors home layout while dashboard loads.
 class _HomeLoadingSkeleton extends StatelessWidget {
-  const _HomeLoadingSkeleton({
-    required this.profile,
-    required this.month,
-  });
+  const _HomeLoadingSkeleton({required this.profile, required this.month});
 
   final UserProfile profile;
   final DateTime month;
@@ -320,7 +300,12 @@ class _HomeLoadingSkeleton extends StatelessWidget {
 
     return SingleChildScrollView(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.scrollBottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -345,7 +330,7 @@ class _HomeLoadingSkeleton extends StatelessWidget {
                         ),
                       ),
                     ),
-              const SizedBox(width: 14),
+              AppGap.hMd,
               Expanded(
                 child: Text(
                   title,
@@ -356,54 +341,54 @@ class _HomeLoadingSkeleton extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          AppGap.md,
           Text(
             AppDateUtils.monthYear(month),
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(color: context.textSecondary),
           ),
-          const SizedBox(height: 20),
+          AppGap.lg,
           AppShimmer(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const ShimmerBox(height: 148, radius: 24),
-                const SizedBox(height: 20),
+                AppGap.lg,
                 Text(
                   'QUICK ACCESS',
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                    color: context.textSecondary,
+                  ),
                 ),
-                const SizedBox(height: 12),
+                AppGap.sm,
                 const Row(
                   children: [
                     Expanded(child: ShimmerBox(height: 108, radius: 18)),
-                    SizedBox(width: 12),
+                    SizedBox(width: AppSpacing.sm),
                     Expanded(child: ShimmerBox(height: 108, radius: 18)),
                   ],
                 ),
-                const SizedBox(height: 12),
+                AppGap.sm,
                 const Row(
                   children: [
                     Expanded(child: ShimmerBox(height: 108, radius: 18)),
-                    SizedBox(width: 12),
+                    SizedBox(width: AppSpacing.sm),
                     Expanded(child: ShimmerBox(height: 108, radius: 18)),
                   ],
                 ),
-                const SizedBox(height: 24),
+                AppGap.xl,
                 Text(
                   'Recent Transactions',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                const SizedBox(height: 12),
+                AppGap.sm,
                 const ShimmerListTile(),
-                const SizedBox(height: 10),
+                AppGap.xs,
                 const ShimmerListTile(),
-                const SizedBox(height: 10),
+                AppGap.xs,
                 const ShimmerListTile(),
-                const SizedBox(height: 10),
+                AppGap.xs,
                 const ShimmerListTile(),
               ],
             ),
@@ -413,34 +398,3 @@ class _HomeLoadingSkeleton extends StatelessWidget {
     );
   }
 }
-
-class _SkeletonBlock extends StatelessWidget {
-  const _SkeletonBlock({
-    required this.height,
-    this.radius = 16,
-  });
-
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    final base = context.isDark
-        ? const Color(0xFF243447)
-        : const Color(0xFFE8EEF5);
-
-    return Container(
-      width: double.infinity,
-      height: height,
-      decoration: BoxDecoration(
-        color: base,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: context.borderColor.withValues(alpha: 0.5),
-        ),
-      ),
-    );
-  }
-}
-
-

@@ -6,6 +6,7 @@ import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 import 'package:mysphere/features/reports/domain/month_statement.dart';
@@ -52,12 +53,11 @@ class _MonthStatementScreenState extends ConsumerState<MonthStatementScreen> {
       ),
       body: SafeArea(
         child: statement.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text('Couldn’t load statement: $e', textAlign: TextAlign.center),
-            ),
+          loading: () => const AppListSkeleton(),
+          error: (e, _) => AppErrorState(
+            title: 'Could not load this statement',
+            message: describeError(e),
+            onRetry: () => ref.invalidate(monthStatementProvider),
           ),
           data: (data) => Column(
             children: [
@@ -72,7 +72,9 @@ class _MonthStatementScreenState extends ConsumerState<MonthStatementScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              Expanded(child: _StatementBody(statement: data, money: money)),
+              Expanded(
+                child: _StatementBody(statement: data, money: money),
+              ),
             ],
           ),
         ),
@@ -83,12 +85,13 @@ class _MonthStatementScreenState extends ConsumerState<MonthStatementScreen> {
   Future<void> _download() async {
     setState(() => _busy = true);
     final box = context.findRenderObject() as RenderBox?;
-    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
     final month = ref.read(selectedMonthProvider);
-    final result = await ref.read(monthStatementControllerProvider).download(
-          month,
-          shareOrigin: origin,
-        );
+    final result = await ref
+        .read(monthStatementControllerProvider)
+        .download(month, shareOrigin: origin);
     if (!mounted) return;
     setState(() => _busy = false);
     result.fold(
@@ -125,9 +128,9 @@ class _StatementBody extends StatelessWidget {
               children: [
                 Text(
                   '${date.format(statement.periodStart)}  to  ${date.format(statement.periodEnd)}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -169,9 +172,9 @@ class _StatementBody extends StatelessWidget {
             child: Center(
               child: Text(
                 'No transactions this month',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),
               ),
             ),
           )
@@ -222,9 +225,9 @@ class _SummaryChip extends StatelessWidget {
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
           ),
           const SizedBox(height: 4),
           Text(
@@ -232,9 +235,9 @@ class _SummaryChip extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -257,9 +260,9 @@ class _PassbookHeader extends StatelessWidget {
       child: Text(
         'From the 1st to the last entry this month',
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: context.textSecondary,
-              fontWeight: FontWeight.w700,
-            ),
+          color: context.textSecondary,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -280,16 +283,16 @@ class _PassbookRow extends StatelessWidget {
         children: [
           Text(
             '${DateFormat('dd MMM yyyy').format(line.date)}  ·  ${line.method}',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
           ),
           const SizedBox(height: 2),
           Text(
             line.title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           Row(
@@ -344,14 +347,15 @@ class _Amt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment:
-          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: context.textSecondary,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
         ),
         const SizedBox(height: 2),
         Text(
@@ -359,9 +363,9 @@ class _Amt extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w700,
-              ),
+            color: color,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ],
     );
@@ -415,9 +419,9 @@ class _TotalsRow extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               '${statement.lines.length} entries this month',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
             ),
           ),
         ],

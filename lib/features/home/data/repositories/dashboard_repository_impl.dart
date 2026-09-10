@@ -25,8 +25,8 @@ class DashboardRepositoryImpl implements DashboardRepository {
   DashboardRepositoryImpl({
     required FirebaseAuth auth,
     required FirebaseFirestore firestore,
-  })  : _auth = auth,
-        _firestore = firestore;
+  }) : _auth = auth,
+       _firestore = firestore;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -95,46 +95,32 @@ class DashboardRepositoryImpl implements DashboardRepository {
     }
 
     final subscriptions = [
-      firestoreMonthDateQuery(userDoc.collection('transactions'), month)
-          .snapshots()
-          .listen(
-            (snap) {
-              txnSnap = snap;
-              emit();
-            },
-            onError: controller.addError,
-          ),
+      firestoreMonthDateQuery(
+        userDoc.collection('transactions'),
+        month,
+      ).snapshots().listen((snap) {
+        txnSnap = snap;
+        emit();
+      }, onError: controller.addError),
       firestoreMonthDateQuery(
         userDoc.collection('credit_card_activities'),
         month,
-      ).snapshots().listen(
-            (snap) {
-              actSnap = snap;
-              emit();
-            },
-            onError: controller.addError,
-          ),
-      userDoc.collection('lend_records').snapshots().listen(
-            (snap) {
-              lendSnap = snap;
-              emit();
-            },
-            onError: controller.addError,
-          ),
-      userDoc.collection('sinking_funds').snapshots().listen(
-            (snap) {
-              fundSnap = snap;
-              emit();
-            },
-            onError: controller.addError,
-          ),
-      userDoc.collection('investments').snapshots().listen(
-            (snap) {
-              invSnap = snap;
-              emit();
-            },
-            onError: controller.addError,
-          ),
+      ).snapshots().listen((snap) {
+        actSnap = snap;
+        emit();
+      }, onError: controller.addError),
+      userDoc.collection('lend_records').snapshots().listen((snap) {
+        lendSnap = snap;
+        emit();
+      }, onError: controller.addError),
+      userDoc.collection('sinking_funds').snapshots().listen((snap) {
+        fundSnap = snap;
+        emit();
+      }, onError: controller.addError),
+      userDoc.collection('investments').snapshots().listen((snap) {
+        invSnap = snap;
+        emit();
+      }, onError: controller.addError),
     ];
 
     try {
@@ -212,8 +198,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
         final lendId = t.lendRecordId;
         if (lendId != null && lendId.isNotEmpty) {
           lentReceivedFromTxns += t.amount;
-          lendLinkedIncome[lendId] =
-              (lendLinkedIncome[lendId] ?? 0) + t.amount;
+          lendLinkedIncome[lendId] = (lendLinkedIncome[lendId] ?? 0) + t.amount;
         }
         continue;
       }
@@ -221,8 +206,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
 
       final lendId = t.lendRecordId;
       if (lendId != null && lendId.isNotEmpty) {
-        lendLinkedExpense[lendId] =
-            (lendLinkedExpense[lendId] ?? 0) + t.amount;
+        lendLinkedExpense[lendId] = (lendLinkedExpense[lendId] ?? 0) + t.amount;
         continue;
       }
 
@@ -254,13 +238,17 @@ class DashboardRepositoryImpl implements DashboardRepository {
       } catch (_) {}
     }
     if (cardBillsAlreadyInExpense > 0) {
-      expense =
-          (expense - cardBillsAlreadyInExpense).clamp(0.0, double.infinity);
+      expense = (expense - cardBillsAlreadyInExpense).clamp(
+        0.0,
+        double.infinity,
+      );
       cardBills += cardBillsAlreadyInExpense;
       final billsCat = breakdown['bills'];
       if (billsCat != null) {
-        final next = (billsCat - cardBillsAlreadyInExpense)
-            .clamp(0.0, double.infinity);
+        final next = (billsCat - cardBillsAlreadyInExpense).clamp(
+          0.0,
+          double.infinity,
+        );
         if (next == 0) {
           breakdown.remove('bills');
         } else {
@@ -290,7 +278,8 @@ class DashboardRepositoryImpl implements DashboardRepository {
         final linkedExpense = lendLinkedExpense[l.uuid] ?? 0;
         final linkedIncome = lendLinkedIncome[l.uuid] ?? 0;
         if (l.isLent) {
-          final isCashOut = l.kind == LendRecordKind.cash ||
+          final isCashOut =
+              l.kind == LendRecordKind.cash ||
               l.kind == LendRecordKind.cardPurchase;
           if (isCashOut && _inMonth(l.date, start, end)) {
             lentOut += l.totalAmount;
@@ -303,12 +292,15 @@ class DashboardRepositoryImpl implements DashboardRepository {
         } else {
           // Cash you borrowed is In, not "Received" from people who owe you.
           if (linkedIncome > 0) {
-            lentReceivedFromTxns =
-                (lentReceivedFromTxns - linkedIncome).clamp(0.0, double.infinity);
+            lentReceivedFromTxns = (lentReceivedFromTxns - linkedIncome).clamp(
+              0.0,
+              double.infinity,
+            );
           }
           final paidAndDue = _borrowedMonthImpact(l, start, end);
-          debtPaid +=
-              paidAndDue.$1 > linkedExpense ? paidAndDue.$1 : linkedExpense;
+          debtPaid += paidAndDue.$1 > linkedExpense
+              ? paidAndDue.$1
+              : linkedExpense;
           debtDue += paidAndDue.$2;
         }
       } catch (_) {}
@@ -363,11 +355,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
   }
 
   /// Money received this month on lent records (people paying you back).
-  double _lentReceivedInMonth(
-    LendRecord record,
-    DateTime start,
-    DateTime end,
-  ) {
+  double _lentReceivedInMonth(LendRecord record, DateTime start, DateTime end) {
     if (!record.isLent) return 0;
     double received = 0;
     if (record.hasEmiSchedule) {
@@ -433,16 +421,14 @@ class DashboardRepositoryImpl implements DashboardRepository {
       if (record.status != LendStatus.settled &&
           next != null &&
           _inMonth(next, start, end)) {
-        final interestDue =
-            (ledger!.unpaidInterest + ledger.accruedInterest).clamp(
-          0.0,
-          double.infinity,
-        );
+        final interestDue = (ledger!.unpaidInterest + ledger.accruedInterest)
+            .clamp(0.0, double.infinity);
         if (interestDue > 0) {
           due += interestDue;
         } else if (ledger.outstandingPrincipal > 0 &&
             record.interestRatePerHundred != null) {
-          due += ledger.outstandingPrincipal *
+          due +=
+              ledger.outstandingPrincipal *
               (record.interestRatePerHundred! / 100);
         }
       }
@@ -455,7 +441,10 @@ class DashboardRepositoryImpl implements DashboardRepository {
           paid += entry.paidAmount;
         } else if (_inMonth(entry.dueDate, start, end) &&
             entry.paidAmount < entry.needToPay) {
-          due += (entry.needToPay - entry.paidAmount).clamp(0.0, double.infinity);
+          due += (entry.needToPay - entry.paidAmount).clamp(
+            0.0,
+            double.infinity,
+          );
         }
       }
       return (paid, due);
@@ -465,7 +454,10 @@ class DashboardRepositoryImpl implements DashboardRepository {
     // the borrow started this month or is still open; payments aren't dated.
     if (record.status != LendStatus.settled) {
       if (_inMonth(record.date, start, end)) {
-        due += (record.totalAmount - record.paidAmount).clamp(0.0, double.infinity);
+        due += (record.totalAmount - record.paidAmount).clamp(
+          0.0,
+          double.infinity,
+        );
       }
     }
     return (paid, due);
@@ -512,20 +504,20 @@ class DashboardRepositoryImpl implements DashboardRepository {
       !date.isBefore(start) && date.isBefore(end);
 
   Transaction _txnFromMap(Map<String, dynamic> m) => Transaction(
-        uuid: m['uuid'] as String,
-        title: m['title'] as String,
-        amount: (m['amount'] as num).toDouble(),
-        type: parseTransactionType(m['type'] as String),
-        categoryId: m['categoryId'] as String,
-        date: DateTime.parse(m['date'] as String),
-        note: m['note'] as String?,
-        paymentMethod: parsePaymentMethod(
-          m['paymentMethod'] as String? ?? PaymentMethod.cash.name,
-        ),
-        creditCardId: m['creditCardId'] as String?,
-        lendRecordId: m['lendRecordId'] as String?,
-        investmentId: m['investmentId'] as String?,
-      );
+    uuid: m['uuid'] as String,
+    title: m['title'] as String,
+    amount: (m['amount'] as num).toDouble(),
+    type: parseTransactionType(m['type'] as String),
+    categoryId: m['categoryId'] as String,
+    date: DateTime.parse(m['date'] as String),
+    note: m['note'] as String?,
+    paymentMethod: parsePaymentMethod(
+      m['paymentMethod'] as String? ?? PaymentMethod.cash.name,
+    ),
+    creditCardId: m['creditCardId'] as String?,
+    lendRecordId: m['lendRecordId'] as String?,
+    investmentId: m['investmentId'] as String?,
+  );
 
   LendRecord _lendFromMap(Map<String, dynamic> m) {
     return LendRecord(
@@ -544,13 +536,16 @@ class DashboardRepositoryImpl implements DashboardRepository {
       principalAmount: (m['principalAmount'] as num?)?.toDouble(),
       interestRatePerHundred: (m['interestRatePerHundred'] as num?)?.toDouble(),
       financeTenureMonths: m['financeTenureMonths'] as int?,
-      financeRepaymentStyle:
-          parseFinanceRepaymentStyle(m['financeRepaymentStyle'] as String?),
+      financeRepaymentStyle: parseFinanceRepaymentStyle(
+        m['financeRepaymentStyle'] as String?,
+      ),
       financeInstallments: parseFinanceInstallments(m['financeInstallments']),
       financePayments: parseFinancePayments(m['financePayments']),
       date: DateTime.parse(m['date'] as String),
       note: m['note'] as String?,
-      dueDate: m['dueDate'] != null ? DateTime.parse(m['dueDate'] as String) : null,
+      dueDate: m['dueDate'] != null
+          ? DateTime.parse(m['dueDate'] as String)
+          : null,
       contactPhone: m['contactPhone'] as String?,
       creditCardId: m['creditCardId'] as String?,
       linkedBorrowedRecordId: m['linkedBorrowedRecordId'] as String?,
@@ -587,24 +582,24 @@ class DashboardRepositoryImpl implements DashboardRepository {
   }
 
   Investment _invFromMap(Map<String, dynamic> m) => Investment(
-        uuid: m['uuid'] as String,
-        name: m['name'] as String,
-        type: parseInvestmentType(m['type'] as String),
-        plan: parseInvestmentPlan(m['plan'] as String?),
-        investedAmount: (m['investedAmount'] as num).toDouble(),
-        currentValue: (m['currentValue'] as num).toDouble(),
-        lastUpdated: DateTime.parse(m['lastUpdated'] as String),
-        investedDate: m['investedDate'] != null
-            ? DateTime.parse(m['investedDate'] as String)
-            : null,
-        sipStartDate: m['sipStartDate'] != null
-            ? DateTime.parse(m['sipStartDate'] as String)
-            : null,
-        sipPayDay: parseSipPayDay(m),
-        currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
-        sipStatus: parseSipStatus(m['sipStatus'] as String?),
-        sipPayments: parseSipPayments(m['sipPayments']),
-      );
+    uuid: m['uuid'] as String,
+    name: m['name'] as String,
+    type: parseInvestmentType(m['type'] as String),
+    plan: parseInvestmentPlan(m['plan'] as String?),
+    investedAmount: (m['investedAmount'] as num).toDouble(),
+    currentValue: (m['currentValue'] as num).toDouble(),
+    lastUpdated: DateTime.parse(m['lastUpdated'] as String),
+    investedDate: m['investedDate'] != null
+        ? DateTime.parse(m['investedDate'] as String)
+        : null,
+    sipStartDate: m['sipStartDate'] != null
+        ? DateTime.parse(m['sipStartDate'] as String)
+        : null,
+    sipPayDay: parseSipPayDay(m),
+    currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
+    sipStatus: parseSipStatus(m['sipStatus'] as String?),
+    sipPayments: parseSipPayments(m['sipPayments']),
+  );
 
   Future<void> _migrateLocalIfNeeded() async {
     if (_didAttemptMigration || _auth.currentUser == null) return;

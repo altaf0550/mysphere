@@ -41,12 +41,14 @@ class MonthAuditController {
     Rect? shareOrigin,
   }) async {
     try {
-      final summaryResult =
-          await _ref.read(dashboardRepositoryProvider).getSummary(month);
+      final summaryResult = await _ref
+          .read(dashboardRepositoryProvider)
+          .getSummary(month);
       final summary = summaryResult.fold((l) => throw l, (r) => r);
 
-      final txnResult =
-          await _ref.read(transactionRepositoryProvider).getByMonth(month);
+      final txnResult = await _ref
+          .read(transactionRepositoryProvider)
+          .getByMonth(month);
       final txns = txnResult.fold((l) => throw l, (r) => r);
 
       final lendResult = await _ref.read(lendRepositoryProvider).getAll();

@@ -30,10 +30,7 @@ class AppDialogConfig {
 class AppDialogManager {
   AppDialogManager._();
 
-  static Future<bool?> show(
-    BuildContext context,
-    AppDialogConfig config,
-  ) {
+  static Future<bool?> show(BuildContext context, AppDialogConfig config) {
     return showGeneralDialog<bool>(
       context: context,
       barrierDismissible: config.type != AppDialogType.confirm,
@@ -41,9 +38,7 @@ class AppDialogManager {
       barrierColor: Colors.black54,
       transitionDuration: const Duration(milliseconds: 280),
       pageBuilder: (ctx, animation, secondaryAnimation) {
-        return Center(
-          child: _AppDialogContent(config: config),
-        );
+        return Center(child: _AppDialogContent(config: config));
       },
       transitionBuilder: (ctx, animation, secondaryAnimation, child) {
         final curved = CurvedAnimation(
@@ -72,30 +67,24 @@ class AppDialogManager {
     required String title,
     String? message,
     VoidCallback? onConfirm,
-  }) =>
-      show(
-        context,
-        AppDialogConfig(
-          title: title,
-          message: message,
-          type: AppDialogType.success,
-          onConfirm: onConfirm,
-        ),
-      );
+  }) => show(
+    context,
+    AppDialogConfig(
+      title: title,
+      message: message,
+      type: AppDialogType.success,
+      onConfirm: onConfirm,
+    ),
+  );
 
   static Future<bool?> error(
     BuildContext context, {
     required String title,
     String? message,
-  }) =>
-      show(
-        context,
-        AppDialogConfig(
-          title: title,
-          message: message,
-          type: AppDialogType.error,
-        ),
-      );
+  }) => show(
+    context,
+    AppDialogConfig(title: title, message: message, type: AppDialogType.error),
+  );
 
   static Future<bool?> confirm(
     BuildContext context, {
@@ -103,17 +92,16 @@ class AppDialogManager {
     String? message,
     String confirmLabel = 'Confirm',
     String cancelLabel = 'Cancel',
-  }) =>
-      show(
-        context,
-        AppDialogConfig(
-          title: title,
-          message: message,
-          type: AppDialogType.confirm,
-          confirmLabel: confirmLabel,
-          cancelLabel: cancelLabel,
-        ),
-      );
+  }) => show(
+    context,
+    AppDialogConfig(
+      title: title,
+      message: message,
+      type: AppDialogType.confirm,
+      confirmLabel: confirmLabel,
+      cancelLabel: cancelLabel,
+    ),
+  );
 
   static Future<T?> showBottomSheet<T>(
     BuildContext context, {
@@ -175,9 +163,9 @@ class _AppDialogContent extends StatelessWidget {
               Text(
                 config.message!,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),
               ),
             ],
             const SizedBox(height: 24),
@@ -263,52 +251,57 @@ class _AppBottomSheet extends StatelessWidget {
             elevation: 0,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
               side: BorderSide(color: context.borderColor),
             ),
             child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.borderColor,
-                  borderRadius: BorderRadius.circular(2),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 12),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: context.borderColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleLarge,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(AppIcons.close),
-                    ),
-                  ],
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(AppIcons.close),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.only(bottom: 24),
-                  child: child,
+                Flexible(
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: child,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           ),
         ),
       ),
-    ).animate().slideY(begin: 0.15, duration: 300.ms, curve: Curves.easeOutCubic);
+    ).animate().slideY(
+      begin: 0.15,
+      duration: 300.ms,
+      curve: Curves.easeOutCubic,
+    );
   }
 }

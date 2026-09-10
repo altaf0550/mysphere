@@ -18,8 +18,8 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
   InvestmentRepositoryImpl({
     required FirebaseAuth auth,
     required FirebaseFirestore firestore,
-  })  : _auth = auth,
-        _firestore = firestore;
+  }) : _auth = auth,
+       _firestore = firestore;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -128,38 +128,38 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
   }
 
   Investment _fromMap(Map<String, dynamic> m) => Investment(
-        uuid: m['uuid'] as String,
-        name: m['name'] as String,
-        type: parseInvestmentType(m['type'] as String),
-        plan: parseInvestmentPlan(m['plan'] as String?),
-        investedAmount: (m['investedAmount'] as num).toDouble(),
-        currentValue: (m['currentValue'] as num).toDouble(),
-        lastUpdated: DateTime.parse(m['lastUpdated'] as String),
-        investedDate: m['investedDate'] != null
-            ? DateTime.parse(m['investedDate'] as String)
-            : null,
-        sipStartDate: m['sipStartDate'] != null
-            ? DateTime.parse(m['sipStartDate'] as String)
-            : null,
-        sipPayDay: parseSipPayDay(m),
-        currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
-        sipStatus: parseSipStatus(m['sipStatus'] as String?),
-        sipPayments: parseSipPayments(m['sipPayments']),
-      );
+    uuid: m['uuid'] as String,
+    name: m['name'] as String,
+    type: parseInvestmentType(m['type'] as String),
+    plan: parseInvestmentPlan(m['plan'] as String?),
+    investedAmount: (m['investedAmount'] as num).toDouble(),
+    currentValue: (m['currentValue'] as num).toDouble(),
+    lastUpdated: DateTime.parse(m['lastUpdated'] as String),
+    investedDate: m['investedDate'] != null
+        ? DateTime.parse(m['investedDate'] as String)
+        : null,
+    sipStartDate: m['sipStartDate'] != null
+        ? DateTime.parse(m['sipStartDate'] as String)
+        : null,
+    sipPayDay: parseSipPayDay(m),
+    currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
+    sipStatus: parseSipStatus(m['sipStatus'] as String?),
+    sipPayments: parseSipPayments(m['sipPayments']),
+  );
 
   Map<String, dynamic> _toMap(Investment investment) => investmentToMap(
-        uuid: investment.uuid,
-        name: investment.name,
-        type: investment.type,
-        plan: investment.plan,
-        investedAmount: investment.investedAmount,
-        currentValue: investment.currentValue,
-        lastUpdated: investment.lastUpdated,
-        investedDate: investment.investedDate,
-        sipStartDate: investment.sipStartDate,
-        sipPayDay: investment.sipPayDay,
-        currentSipAmount: investment.currentSipAmount,
-        sipStatus: investment.sipStatus,
-        sipPayments: investment.sipPayments,
-      );
+    uuid: investment.uuid,
+    name: investment.name,
+    type: investment.type,
+    plan: investment.plan,
+    investedAmount: investment.investedAmount,
+    currentValue: investment.currentValue,
+    lastUpdated: investment.lastUpdated,
+    investedDate: investment.investedDate,
+    sipStartDate: investment.sipStartDate,
+    sipPayDay: investment.sipPayDay,
+    currentSipAmount: investment.currentSipAmount,
+    sipStatus: investment.sipStatus,
+    sipPayments: investment.sipPayments,
+  );
 }

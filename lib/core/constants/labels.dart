@@ -1,81 +1,81 @@
 import 'package:mysphere/core/constants/app_constants.dart';
 
 String lendKindLabel(LendRecordKind kind) => switch (kind) {
-      LendRecordKind.cash => 'Cash',
-      LendRecordKind.emi => 'EMI',
-      LendRecordKind.cardPurchase => 'Card Purchase',
-      LendRecordKind.finance => 'Finance',
-    };
+  LendRecordKind.cash => 'Cash',
+  LendRecordKind.emi => 'EMI',
+  LendRecordKind.cardPurchase => 'Card Purchase',
+  LendRecordKind.finance => 'Finance',
+};
 
 String lendStatusLabel(LendStatus status) => switch (status) {
-      LendStatus.pending => 'Pending',
-      LendStatus.partial => 'Partial',
-      LendStatus.settled => 'Settled',
-    };
+  LendStatus.pending => 'Pending',
+  LendStatus.partial => 'Partial',
+  LendStatus.settled => 'Settled',
+};
 
 String lendDirectionFilterLabel(LendDirection direction) => switch (direction) {
-      LendDirection.lent => 'Owed to you',
-      LendDirection.borrowed => 'You owe',
-    };
+  LendDirection.lent => 'Owed to you',
+  LendDirection.borrowed => 'You owe',
+};
 
 String lendTakenGivenDateLabel(LendDirection direction) => switch (direction) {
-      LendDirection.lent => 'Given date',
-      LendDirection.borrowed => 'Taken date',
-    };
+  LendDirection.lent => 'Given date',
+  LendDirection.borrowed => 'Taken date',
+};
 
 String lendTakenGivenOnLabel(LendDirection direction) => switch (direction) {
-      LendDirection.lent => 'Given on',
-      LendDirection.borrowed => 'Taken on',
-    };
+  LendDirection.lent => 'Given on',
+  LendDirection.borrowed => 'Taken on',
+};
 
-String financeRepaymentStyleLabel(FinanceRepaymentStyle style) => switch (style) {
+String financeRepaymentStyleLabel(FinanceRepaymentStyle style) =>
+    switch (style) {
       FinanceRepaymentStyle.reducingBalance =>
         'Reducing balance · interest first',
       FinanceRepaymentStyle.interestOnlyThenPrincipal =>
         'Monthly Interest + Principal at End',
-      FinanceRepaymentStyle.fullSettlementAtEnd =>
-        'Full Settlement at End',
+      FinanceRepaymentStyle.fullSettlementAtEnd => 'Full Settlement at End',
     };
 
 String investmentTypeLabel(InvestmentType type) => switch (type) {
-      InvestmentType.mutualFund => 'Mutual Fund',
-      InvestmentType.stock => 'Stock',
-      InvestmentType.chitFund => 'Chit Fund',
-    };
+  InvestmentType.mutualFund => 'Mutual Fund',
+  InvestmentType.stock => 'Stock',
+  InvestmentType.chitFund => 'Chit Fund',
+};
 
 String investmentPlanLabel(InvestmentPlan plan) => switch (plan) {
-      InvestmentPlan.oneTime => 'One Time',
-      InvestmentPlan.sip => 'SIP',
-    };
+  InvestmentPlan.oneTime => 'One Time',
+  InvestmentPlan.sip => 'SIP',
+};
 
 String sipStatusLabel(SipStatus status) => switch (status) {
-      SipStatus.live => 'Live',
-      SipStatus.stopped => 'Stopped',
-    };
+  SipStatus.live => 'Live',
+  SipStatus.stopped => 'Stopped',
+};
 
 String paymentMethodLabel(PaymentMethod method) => switch (method) {
-      PaymentMethod.cash => 'Cash',
-      PaymentMethod.card => 'Card',
-      PaymentMethod.upi => 'UPI',
-      PaymentMethod.bankTransfer => 'Bank transfer',
-      PaymentMethod.other => 'Other',
-    };
+  PaymentMethod.cash => 'Cash',
+  PaymentMethod.card => 'Card',
+  PaymentMethod.upi => 'UPI',
+  PaymentMethod.bankTransfer => 'Bank transfer',
+  PaymentMethod.other => 'Other',
+};
 
 String creditCardNetworkLabel(CreditCardNetwork network) => switch (network) {
-      CreditCardNetwork.visa => 'Visa',
-      CreditCardNetwork.mastercard => 'Mastercard',
-      CreditCardNetwork.rupay => 'RuPay',
-      CreditCardNetwork.amex => 'Amex',
-      CreditCardNetwork.other => 'Other',
-    };
+  CreditCardNetwork.visa => 'Visa',
+  CreditCardNetwork.mastercard => 'Mastercard',
+  CreditCardNetwork.rupay => 'RuPay',
+  CreditCardNetwork.amex => 'Amex',
+  CreditCardNetwork.other => 'Other',
+};
 
 String creditCardActivityLabel(CreditCardActivityType type) => switch (type) {
-      CreditCardActivityType.purchase => 'Purchase',
-      CreditCardActivityType.payment => 'Payment',
-      CreditCardActivityType.cashDraw => 'Cash / Rent draw',
-      CreditCardActivityType.charge => 'Charges & tax',
-      CreditCardActivityType.adjustment => 'Adjustment',
-    };
+  CreditCardActivityType.purchase => 'Purchase',
+  CreditCardActivityType.payment => 'Payment',
+  CreditCardActivityType.cashDraw => 'Cash / Rent draw',
+  CreditCardActivityType.charge => 'Charges & tax',
+  CreditCardActivityType.adjustment => 'Adjustment',
+};
 
 const popularCreditBanks = [
   'SBI',

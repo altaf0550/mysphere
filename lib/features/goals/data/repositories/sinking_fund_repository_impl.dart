@@ -19,8 +19,8 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
   SinkingFundRepositoryImpl({
     required FirebaseAuth auth,
     required FirebaseFirestore firestore,
-  })  : _auth = auth,
-        _firestore = firestore;
+  }) : _auth = auth,
+       _firestore = firestore;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -127,8 +127,7 @@ class SinkingFundRepositoryImpl implements SinkingFundRepository {
 
   List<SinkingFund> _fromDocs(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-  ) =>
-      docs.map((doc) => _fromMap(doc.data())).toList();
+  ) => docs.map((doc) => _fromMap(doc.data())).toList();
 
   SinkingFund _fromMap(Map<String, dynamic> m) {
     var contributions = parseContributions(m['contributions']);

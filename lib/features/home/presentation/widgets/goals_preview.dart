@@ -8,11 +8,7 @@ import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
 
 class GoalsPreview extends ConsumerWidget {
-  const GoalsPreview({
-    super.key,
-    required this.funds,
-    this.thisMonthSaved = 0,
-  });
+  const GoalsPreview({super.key, required this.funds, this.thisMonthSaved = 0});
 
   final List<SinkingFund> funds;
   final double thisMonthSaved;
@@ -28,10 +24,7 @@ class GoalsPreview extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Text(
-                'Goals',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              Text('Goals', style: Theme.of(context).textTheme.titleMedium),
               const Spacer(),
               if (thisMonthSaved > 0)
                 Padding(
@@ -39,9 +32,9 @@ class GoalsPreview extends ConsumerWidget {
                   child: Text(
                     '+${money.format(thisMonthSaved)}',
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: context.inflowColor,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      color: context.inflowColor,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               Icon(
@@ -55,12 +48,14 @@ class GoalsPreview extends ConsumerWidget {
           if (funds.isEmpty)
             Text(
               'No goals yet',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),
             )
           else
-            ...funds.take(2).map(
+            ...funds
+                .take(2)
+                .map(
                   (fund) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Row(
@@ -101,9 +96,7 @@ class GoalsPreview extends ConsumerWidget {
                               const SizedBox(height: 4),
                               Text(
                                 '${money.format(fund.savedAmount)} / ${money.format(fund.targetAmount)}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(color: context.textSecondary),
                               ),
                             ],

@@ -103,9 +103,9 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
       children: [
         Text(
           'Finance Setup',
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 12),
         AppTextField(
@@ -157,18 +157,18 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
               ? 'Tenure is required for this older monthly schedule.'
               : 'Tenure is optional. Leave blank for an open-ended loan — interest runs until it is settled.',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: context.textSecondary,
-                height: 1.35,
-              ),
+            color: context.textSecondary,
+            height: 1.35,
+          ),
         ),
         if (isLegacyScheduleStyle) ...[
           const SizedBox(height: 12),
           Text(
             'This record uses a monthly installment schedule. New finance uses reducing balance (interest first, then principal).',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.warningColor,
-                  height: 1.35,
-                ),
+              color: context.warningColor,
+              height: 1.35,
+            ),
           ),
         ],
         const SizedBox(height: 12),
@@ -204,14 +204,14 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
                       Text(
                         widget.startDateLabel,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: context.textSecondary,
-                            ),
+                          color: context.textSecondary,
+                        ),
                       ),
                       Text(
                         AppDateUtils.full(_startDate),
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -239,9 +239,9 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
                 Text(
                   'Finance Summary',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: context.warningColor,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    color: context.warningColor,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 _summaryRow(
@@ -274,9 +274,9 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
                       ? 'Interest uses a 30-day month. A payment after 20 days charges 20/30 of a month. Cash is applied to accrued interest first, then principal.'
                       : 'Monthly interest is charged on the original principal for the tenure.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.textSecondary,
-                        height: 1.35,
-                      ),
+                    color: context.textSecondary,
+                    height: 1.35,
+                  ),
                 ),
               ],
             ),
@@ -299,15 +299,15 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
           ),
           Text(
             value,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
-                ),
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+            ),
           ),
         ],
       ),

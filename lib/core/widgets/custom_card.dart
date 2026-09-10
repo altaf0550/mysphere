@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
-import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/widgets/app_card.dart';
 
+/// Forwards to [AppCard], which is the real implementation.
+///
+/// Kept so the ~40 existing call sites keep working; new code should use
+/// [AppCard] directly.
 class CustomCard extends StatelessWidget {
   const CustomCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(20),
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.onTap,
     this.radius,
     this.color,
@@ -18,47 +23,22 @@ class CustomCard extends StatelessWidget {
   final VoidCallback? onTap;
   final double? radius;
   final Color? color;
+
+  /// Fills the card with the brand gradient instead of a flat surface.
   final bool showAccent;
 
   @override
   Widget build(BuildContext context) {
-    final borderRadius = BorderRadius.circular(radius ?? AppConstants.cardRadius);
-    final surfaceColor = color ?? context.surfaceColor;
-
-    final cardChild = Padding(
+    return AppCard(
       padding: padding,
+      onTap: onTap,
+      radius: radius ?? AppRadius.lg,
+      color: color,
+      gradient: showAccent ? context.brandGradient : null,
+      borderColor: showAccent
+          ? Colors.white.withValues(alpha: context.isDark ? 0.08 : 0.2)
+          : null,
       child: child,
-    );
-
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: borderRadius,
-        gradient: showAccent ? context.brandGradient : null,
-        boxShadow: [context.softShadow],
-      ),
-      child: Material(
-        color: showAccent ? Colors.transparent : surfaceColor,
-        borderRadius: borderRadius,
-        clipBehavior: Clip.antiAlias,
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: borderRadius,
-            color: surfaceColor,
-            border: Border.all(
-              color: showAccent
-                  ? Colors.white.withValues(alpha: context.isDark ? 0.08 : 0.2)
-                  : context.borderColor,
-            ),
-          ),
-          child: onTap == null
-              ? cardChild
-              : InkWell(
-                  onTap: onTap,
-                  borderRadius: borderRadius,
-                  child: cardChild,
-                ),
-        ),
-      ),
     );
   }
 }

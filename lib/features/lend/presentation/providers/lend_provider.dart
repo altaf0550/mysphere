@@ -21,7 +21,9 @@ final lendRecordsProvider = StreamProvider<List<LendRecord>>((ref) {
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user == null) return Stream.value(const []);
   final repo = ref.watch(lendRepositoryProvider);
-  return Stream.fromFuture(user.getIdToken()).asyncExpand((_) => repo.watchAll());
+  return Stream.fromFuture(
+    user.getIdToken(),
+  ).asyncExpand((_) => repo.watchAll());
 });
 
 final lendFilterProvider = StateProvider<LendListFilter>(
@@ -30,8 +32,8 @@ final lendFilterProvider = StateProvider<LendListFilter>(
 
 final lendSearchQueryProvider =
     NotifierProvider<LendSearchQueryNotifier, String>(
-  LendSearchQueryNotifier.new,
-);
+      LendSearchQueryNotifier.new,
+    );
 
 class LendSearchQueryNotifier extends Notifier<String> {
   Timer? _debounce;
@@ -79,16 +81,19 @@ bool matchesLendSearch(LendRecord record, String query) {
   final direction = record.isLent
       ? 'lent lend owes you receivable'
       : 'borrowed borrow you owe payable';
-  final amounts = [
-    record.totalAmount,
-    record.paidAmount,
-    record.remaining,
-    if (record.monthlyEmiAmount != null) record.monthlyEmiAmount!,
-    if (record.principalAmount != null) record.principalAmount!,
-  ].expand((a) sync* {
-    yield a.toStringAsFixed(0);
-    yield a.toStringAsFixed(2);
-  }).join(' ');
+  final amounts =
+      [
+            record.totalAmount,
+            record.paidAmount,
+            record.remaining,
+            if (record.monthlyEmiAmount != null) record.monthlyEmiAmount!,
+            if (record.principalAmount != null) record.principalAmount!,
+          ]
+          .expand((a) sync* {
+            yield a.toStringAsFixed(0);
+            yield a.toStringAsFixed(2);
+          })
+          .join(' ');
 
   final haystack = [
     record.personName,
@@ -170,13 +175,13 @@ class LendListFilter {
 
   @override
   int get hashCode => Object.hash(
-        kind,
-        direction,
-        status,
-        overdueOnly,
-        dueThisMonthOnly,
-        linkedToCardOnly,
-      );
+    kind,
+    direction,
+    status,
+    overdueOnly,
+    dueThisMonthOnly,
+    linkedToCardOnly,
+  );
 }
 
 bool matchesLendFilter(LendRecord record, LendListFilter filter) {
@@ -191,8 +196,9 @@ bool matchesLendFilter(LendRecord record, LendListFilter filter) {
   return true;
 }
 
-final filteredLendRecordsProvider =
-    Provider<AsyncValue<List<LendRecord>>>((ref) {
+final filteredLendRecordsProvider = Provider<AsyncValue<List<LendRecord>>>((
+  ref,
+) {
   final filter = ref.watch(lendFilterProvider);
   final query = ref.watch(lendSearchQueryProvider);
   final records = ref.watch(lendRecordsProvider);
@@ -208,14 +214,15 @@ final investmentsProvider = StreamProvider<List<Investment>>((ref) {
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user == null) return Stream.value(const []);
   final repo = ref.watch(investmentRepositoryProvider);
-  return Stream.fromFuture(user.getIdToken()).asyncExpand((_) => repo.watchAll());
+  return Stream.fromFuture(
+    user.getIdToken(),
+  ).asyncExpand((_) => repo.watchAll());
 });
 
 final portfolioSummaryProvider = Provider<AsyncValue<PortfolioSummary>>((ref) {
   final investments = ref.watch(investmentsProvider);
   return investments.whenData((list) {
-    final totalInvested =
-        list.fold(0.0, (sum, i) => sum + i.totalInvested);
+    final totalInvested = list.fold(0.0, (sum, i) => sum + i.totalInvested);
     final totalValue = list.fold(0.0, (sum, i) => sum + i.currentValue);
     final byType = <InvestmentType, List<Investment>>{};
     for (final inv in list) {
@@ -303,9 +310,7 @@ class LendController extends AsyncNotifier<void> {
         financeRepaymentStyle != null) {
       final reducing =
           financeRepaymentStyle == FinanceRepaymentStyle.reducingBalance;
-      if (!reducing &&
-          financeTenureMonths != null &&
-          financeTenureMonths > 0) {
+      if (!reducing && financeTenureMonths != null && financeTenureMonths > 0) {
         financeInstallments = buildFinanceSchedule(
           principalAmount: principalAmount,
           ratePerHundredPerMonth: interestRatePerHundred,
@@ -338,12 +343,11 @@ class LendController extends AsyncNotifier<void> {
       note: note,
       dueDate: dueDate,
       contactPhone: storedContactPhone(contactPhone),
-      creditCardId:
-          direction == LendDirection.borrowed ? creditCardId : null,
+      creditCardId: direction == LendDirection.borrowed ? creditCardId : null,
       linkedBorrowedRecordId:
           direction == LendDirection.lent && kind == LendRecordKind.emi
-              ? linkedBorrowedRecordId
-              : null,
+          ? linkedBorrowedRecordId
+          : null,
     );
     record = LendRecord.withSyncedEmiTotals(record);
     record = LendRecord.withSyncedFinanceTotals(record);
@@ -352,9 +356,10 @@ class LendController extends AsyncNotifier<void> {
 
     // Giving cash / paying someone's card comes from salary.
     if (direction == LendDirection.lent &&
-        (kind == LendRecordKind.cash ||
-            kind == LendRecordKind.cardPurchase)) {
-      await ref.read(transactionRepositoryProvider).add(
+        (kind == LendRecordKind.cash || kind == LendRecordKind.cardPurchase)) {
+      await ref
+          .read(transactionRepositoryProvider)
+          .add(
             Transaction(
               uuid: const Uuid().v4(),
               title: 'Given · ${personName.trim()}',
@@ -371,7 +376,9 @@ class LendController extends AsyncNotifier<void> {
 
     // Cash you took from someone lands in your hand — book it as In.
     if (direction == LendDirection.borrowed && kind == LendRecordKind.cash) {
-      await ref.read(transactionRepositoryProvider).add(
+      await ref
+          .read(transactionRepositoryProvider)
+          .add(
             Transaction(
               uuid: const Uuid().v4(),
               title: 'Taken · ${personName.trim()}',
@@ -472,11 +479,11 @@ class LendController extends AsyncNotifier<void> {
     if (!record.hasEmiSchedule || paidAmount < 0) return false;
 
     final previousPaid = record.installments
-            .where((e) => e.number == installmentNumber)
-            .map((e) => e.paidAmount)
-            .cast<double>()
-            .followedBy(const [0.0])
-            .first;
+        .where((e) => e.number == installmentNumber)
+        .map((e) => e.paidAmount)
+        .cast<double>()
+        .followedBy(const [0.0])
+        .first;
     final delta = paidAmount - previousPaid;
     final passThrough = isPassThrough || !logAgainstSalary;
 
@@ -725,7 +732,9 @@ class LendController extends AsyncNotifier<void> {
     final txnId = const Uuid().v4();
 
     if (record.isLent) {
-      await ref.read(transactionRepositoryProvider).add(
+      await ref
+          .read(transactionRepositoryProvider)
+          .add(
             Transaction(
               uuid: txnId,
               title: title,
@@ -741,7 +750,9 @@ class LendController extends AsyncNotifier<void> {
       return;
     }
 
-    await ref.read(transactionRepositoryProvider).add(
+    await ref
+        .read(transactionRepositoryProvider)
+        .add(
           Transaction(
             uuid: txnId,
             title: title,
@@ -757,7 +768,9 @@ class LendController extends AsyncNotifier<void> {
 
     final cardId = record.creditCardId;
     if (cardId != null && cardId.isNotEmpty) {
-      await ref.read(creditCardControllerProvider).recordActivity(
+      await ref
+          .read(creditCardControllerProvider)
+          .recordActivity(
             cardId: cardId,
             type: CreditCardActivityType.payment,
             amount: amount,
@@ -794,7 +807,8 @@ class LendController extends AsyncNotifier<void> {
         updated.monthlyEmiAmount != null &&
         updated.totalInstallments != null &&
         updated.totalInstallments! > 0) {
-      final amounts = installmentAmounts ??
+      final amounts =
+          installmentAmounts ??
           List.filled(updated.totalInstallments!, updated.monthlyEmiAmount!);
       final schedule = updated.installments.isNotEmpty
           ? rebuildEmiSchedulePreservingPayments(
@@ -875,7 +889,9 @@ class LendController extends AsyncNotifier<void> {
   Future<bool> saveContactPhone(LendRecord record, String? phone) async {
     final stored = storedContactPhone(phone);
     if (stored == record.contactPhone) return true;
-    final result = await ref.read(lendRepositoryProvider).update(
+    final result = await ref
+        .read(lendRepositoryProvider)
+        .update(
           record.copyWith(
             contactPhone: stored,
             clearContactPhone: stored == null,
@@ -905,8 +921,10 @@ class LendController extends AsyncNotifier<void> {
 
   Future<void> _repairLinkedCardPurchases() async {
     final recordsResult = await ref.read(lendRepositoryProvider).getAll();
-    final records =
-        recordsResult.fold<List<LendRecord>>((_) => const [], (items) => items);
+    final records = recordsResult.fold<List<LendRecord>>(
+      (_) => const [],
+      (items) => items,
+    );
     if (records.isEmpty) return;
 
     final activities = await ref
@@ -930,7 +948,8 @@ class LendController extends AsyncNotifier<void> {
     List<CreditCardActivity>? activities,
   }) async {
     try {
-      final acts = activities ??
+      final acts =
+          activities ??
           await ref.read(creditCardRepositoryProvider).watchActivities().first;
       final linkedPurchases = acts
           .where(
@@ -953,13 +972,17 @@ class LendController extends AsyncNotifier<void> {
           keep = activity;
           continue;
         }
-        await ref.read(creditCardControllerProvider).deleteActivity(activity.uuid);
+        await ref
+            .read(creditCardControllerProvider)
+            .deleteActivity(activity.uuid);
       }
 
       if (!shouldLink || cardId == null || cardId.isEmpty) return;
       if (keep != null) return;
 
-      await ref.read(creditCardControllerProvider).recordActivity(
+      await ref
+          .read(creditCardControllerProvider)
+          .recordActivity(
             cardId: cardId,
             type: CreditCardActivityType.purchase,
             amount: amount,
@@ -979,12 +1002,17 @@ class LendController extends AsyncNotifier<void> {
 
   Future<void> _repairDirectRecordTransactions() async {
     final recordsResult = await ref.read(lendRepositoryProvider).getAll();
-    final records =
-        recordsResult.fold<List<LendRecord>>((_) => const [], (items) => items);
+    final records = recordsResult.fold<List<LendRecord>>(
+      (_) => const [],
+      (items) => items,
+    );
     if (records.isEmpty) return;
 
     final txnsResult = await ref.read(transactionRepositoryProvider).getAll();
-    final txns = txnsResult.fold<List<Transaction>>((_) => const [], (items) => items);
+    final txns = txnsResult.fold<List<Transaction>>(
+      (_) => const [],
+      (items) => items,
+    );
 
     for (final record in records) {
       if (record.hasEmiSchedule || record.isFinance) {
@@ -1006,21 +1034,23 @@ class LendController extends AsyncNotifier<void> {
           }
         }
         if (hasGiven) continue;
-        await ref.read(transactionRepositoryProvider).add(
-          Transaction(
-            uuid: '${record.uuid}_given',
-            title: 'Given · ${record.personName}',
-            amount: record.totalAmount,
-            type: TransactionType.expense,
-            categoryId: 'bills',
-            date: record.date,
-            note: record.itemName?.trim().isEmpty == true
-                ? null
-                : record.itemName?.trim(),
-            paymentMethod: PaymentMethod.cash,
-            lendRecordId: record.uuid,
-          ),
-        );
+        await ref
+            .read(transactionRepositoryProvider)
+            .add(
+              Transaction(
+                uuid: '${record.uuid}_given',
+                title: 'Given · ${record.personName}',
+                amount: record.totalAmount,
+                type: TransactionType.expense,
+                categoryId: 'bills',
+                date: record.date,
+                note: record.itemName?.trim().isEmpty == true
+                    ? null
+                    : record.itemName?.trim(),
+                paymentMethod: PaymentMethod.cash,
+                lendRecordId: record.uuid,
+              ),
+            );
         continue;
       }
 
@@ -1028,35 +1058,39 @@ class LendController extends AsyncNotifier<void> {
       var hasTaken = false;
       for (final t in txns) {
         if (t.lendRecordId != record.uuid) continue;
-        if (t.type == TransactionType.income &&
-            t.title.startsWith('Taken ·')) {
+        if (t.type == TransactionType.income && t.title.startsWith('Taken ·')) {
           hasTaken = true;
           break;
         }
       }
       if (hasTaken) continue;
-      await ref.read(transactionRepositoryProvider).add(
-        Transaction(
-          uuid: '${record.uuid}_taken',
-          title: 'Taken · ${record.personName}',
-          amount: record.totalAmount,
-          type: TransactionType.income,
-          categoryId: 'other_income',
-          date: record.date,
-          note: record.itemName?.trim().isEmpty == true
-              ? null
-              : record.itemName?.trim(),
-          paymentMethod: PaymentMethod.cash,
-          lendRecordId: record.uuid,
-        ),
-      );
+      await ref
+          .read(transactionRepositoryProvider)
+          .add(
+            Transaction(
+              uuid: '${record.uuid}_taken',
+              title: 'Taken · ${record.personName}',
+              amount: record.totalAmount,
+              type: TransactionType.income,
+              categoryId: 'other_income',
+              date: record.date,
+              note: record.itemName?.trim().isEmpty == true
+                  ? null
+                  : record.itemName?.trim(),
+              paymentMethod: PaymentMethod.cash,
+              lendRecordId: record.uuid,
+            ),
+          );
     }
   }
 
   Future<void> _syncDirectRecordTransactions(LendRecord record) async {
     final txnRepo = ref.read(transactionRepositoryProvider);
     final txnsResult = await txnRepo.getAll();
-    final existing = txnsResult.fold<List<Transaction>>((_) => const [], (r) => r);
+    final existing = txnsResult.fold<List<Transaction>>(
+      (_) => const [],
+      (r) => r,
+    );
 
     for (final t in existing) {
       if (t.lendRecordId == record.uuid) {
@@ -1075,7 +1109,9 @@ class LendController extends AsyncNotifier<void> {
           type: TransactionType.expense,
           categoryId: 'bills',
           date: record.date,
-          note: record.itemName?.trim().isEmpty == true ? null : record.itemName?.trim(),
+          note: record.itemName?.trim().isEmpty == true
+              ? null
+              : record.itemName?.trim(),
           paymentMethod: PaymentMethod.cash,
           lendRecordId: record.uuid,
         ),
@@ -1108,7 +1144,9 @@ class LendController extends AsyncNotifier<void> {
               ? 'Received · ${record.personName}'
               : 'Repay · ${record.personName}',
           amount: record.paidAmount,
-          type: record.isLent ? TransactionType.income : TransactionType.expense,
+          type: record.isLent
+              ? TransactionType.income
+              : TransactionType.expense,
           categoryId: record.isLent ? 'other_income' : 'bills',
           date: DateTime.now(),
           paymentMethod: PaymentMethod.cash,
@@ -1150,8 +1188,9 @@ class LendController extends AsyncNotifier<void> {
   }
 }
 
-final lendControllerProvider =
-    AsyncNotifierProvider<LendController, void>(LendController.new);
+final lendControllerProvider = AsyncNotifierProvider<LendController, void>(
+  LendController.new,
+);
 
 class InvestmentController extends AsyncNotifier<void> {
   @override
@@ -1194,8 +1233,7 @@ class InvestmentController extends AsyncNotifier<void> {
       currentValue: currentValue,
       lastUpdated: DateTime.now(),
     );
-    final result =
-        await ref.read(investmentRepositoryProvider).update(updated);
+    final result = await ref.read(investmentRepositoryProvider).update(updated);
     return result.isRight();
   }
 
@@ -1248,17 +1286,18 @@ class InvestmentController extends AsyncNotifier<void> {
       investedDelta = amount - previousAmount;
     }
 
-    final payments = latest.sipPayments
-        .where((p) => !latest.isSameMonth(p.date, paidDate))
-        .toList()
-      ..add(
-        SipPayment(
-          date: paidDate,
-          amount: amount,
-          addedToCurrent: true,
-          addedToInvested: true,
-        ),
-      );
+    final payments =
+        latest.sipPayments
+            .where((p) => !latest.isSameMonth(p.date, paidDate))
+            .toList()
+          ..add(
+            SipPayment(
+              date: paidDate,
+              amount: amount,
+              addedToCurrent: true,
+              addedToInvested: true,
+            ),
+          );
 
     final newCurrent = latest.currentValue + currentDelta;
     final newInvested = latest.investedAmount + investedDelta;
@@ -1308,8 +1347,7 @@ class InvestmentController extends AsyncNotifier<void> {
       name: investment.name.trim(),
       lastUpdated: DateTime.now(),
     );
-    final result =
-        await ref.read(investmentRepositoryProvider).update(updated);
+    final result = await ref.read(investmentRepositoryProvider).update(updated);
     return result.isRight();
   }
 

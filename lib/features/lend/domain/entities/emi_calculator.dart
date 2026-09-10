@@ -18,10 +18,10 @@ class EmiSetupInput {
   final double adjustmentAmount;
 
   double get signedAdjustment => switch (adjustmentKind) {
-        EmiAdjustmentKind.charge => adjustmentAmount.abs(),
-        EmiAdjustmentKind.discount => -adjustmentAmount.abs(),
-        EmiAdjustmentKind.none => 0,
-      };
+    EmiAdjustmentKind.charge => adjustmentAmount.abs(),
+    EmiAdjustmentKind.discount => -adjustmentAmount.abs(),
+    EmiAdjustmentKind.none => 0,
+  };
 }
 
 class EmiSetupResult {
@@ -47,8 +47,7 @@ class EmiSetupResult {
   final EmiAdjustmentKind adjustmentKind;
   final double adjustmentAmount;
 
-  bool get isValid =>
-      installments > 0 && totalAmount > 0 && monthlyEmi > 0;
+  bool get isValid => installments > 0 && totalAmount > 0 && monthlyEmi > 0;
 
   double get firstEmi =>
       installmentAmounts.isEmpty ? monthlyEmi : installmentAmounts.first;

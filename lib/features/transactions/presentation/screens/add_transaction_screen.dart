@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/router/app_router.dart';
+import 'package:mysphere/app/theme/app_motion.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
@@ -9,6 +10,7 @@ import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
+import 'package:mysphere/core/widgets/app_sheet.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
@@ -18,11 +20,7 @@ import 'package:mysphere/features/transactions/domain/entities/transaction.dart'
 import 'package:mysphere/features/transactions/presentation/providers/transaction_provider.dart';
 
 class AddTransactionScreen extends ConsumerStatefulWidget {
-  const AddTransactionScreen({
-    super.key,
-    this.initialType,
-    this.existing,
-  });
+  const AddTransactionScreen({super.key, this.initialType, this.existing});
 
   final TransactionTypeRoute? initialType;
   final Transaction? existing;
@@ -87,9 +85,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         ? AppCategories.income
         : AppCategories.expense;
     final selectedCategory = categories.cast<CategoryItem?>().firstWhere(
-          (c) => c?.id == _categoryId,
-          orElse: () => categories.first,
-        )!;
+      (c) => c?.id == _categoryId,
+      orElse: () => categories.first,
+    )!;
     final currencySymbol = ref.watch(currencySymbolProvider);
 
     return Scaffold(
@@ -118,8 +116,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 final nextCategories = t == TransactionType.income
                     ? AppCategories.income
                     : AppCategories.expense;
-                final stillValid =
-                    nextCategories.any((c) => c.id == _categoryId);
+                final stillValid = nextCategories.any(
+                  (c) => c.id == _categoryId,
+                );
                 if (!stillValid) {
                   _categoryId = nextCategories.first.id;
                 }
@@ -140,10 +139,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               hintText: '0.00',
               icon: AppIcons.coins,
               style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                    color: _type == TransactionType.income
-                        ? context.inflowColor
-                        : context.outflowColor.withValues(alpha: 0.85),
-                  ),
+                color: _type == TransactionType.income
+                    ? context.inflowColor
+                    : context.outflowColor.withValues(alpha: 0.85),
+              ),
             ),
             const SizedBox(height: 16),
             _ActionTile(
@@ -219,26 +218,16 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   }
 
   Future<void> _showCategorySheet(List<CategoryItem> categories) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: categories.map((cat) {
-              return ListTile(
-                title: Text(cat.name),
-                selected: cat.id == _categoryId,
-                onTap: () {
-                  setState(() => _categoryId = cat.id);
-                  Navigator.pop(sheetContext);
-                },
-              );
-            }).toList(),
-          ),
-        );
-      },
+    final picked = await showAppOptionSheet<String>(
+      context,
+      title: 'Category',
+      selected: _categoryId,
+      options: [
+        for (final cat in categories)
+          AppSheetOption(value: cat.id, label: cat.name),
+      ],
     );
+    if (picked != null) setState(() => _categoryId = picked);
   }
 
   String _selectedCardLabel() {
@@ -259,55 +248,38 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       );
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: cards.map((card) {
-              return ListTile(
-                title: Text(card.displayName),
-                subtitle: Text(card.bankName),
-                selected: card.uuid == _creditCardId,
-                onTap: () {
-                  setState(() => _creditCardId = card.uuid);
-                  Navigator.pop(sheetContext);
-                },
-              );
-            }).toList(),
+    final picked = await showAppOptionSheet<String>(
+      context,
+      title: 'Credit card',
+      selected: _creditCardId,
+      options: [
+        for (final card in cards)
+          AppSheetOption(
+            value: card.uuid,
+            label: card.displayName,
+            subtitle: card.bankName,
           ),
-        );
-      },
+      ],
     );
+    if (picked != null) setState(() => _creditCardId = picked);
   }
 
   Future<void> _showPaymentMethodSheet() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: PaymentMethod.values.map((method) {
-              return ListTile(
-                title: Text(paymentMethodLabel(method)),
-                selected: method == _paymentMethod,
-                onTap: () {
-                  setState(() {
-                    _paymentMethod = method;
-                    if (method != PaymentMethod.card) {
-                      _creditCardId = null;
-                    }
-                  });
-                  Navigator.pop(sheetContext);
-                },
-              );
-            }).toList(),
-          ),
-        );
-      },
+    final picked = await showAppOptionSheet<PaymentMethod>(
+      context,
+      title: 'Paid with',
+      selected: _paymentMethod,
+      options: [
+        for (final method in PaymentMethod.values)
+          AppSheetOption(value: method, label: paymentMethodLabel(method)),
+      ],
     );
+    if (picked != null) {
+      setState(() {
+        _paymentMethod = picked;
+        if (picked != PaymentMethod.card) _creditCardId = null;
+      });
+    }
   }
 
   Future<void> _showNoteSheet() async {
@@ -318,7 +290,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       builder: (sheetContext) {
         final bottomInset = MediaQuery.viewInsetsOf(sheetContext).bottom;
         return AnimatedPadding(
-          duration: const Duration(milliseconds: 120),
+          duration: AppMotion.instant,
           curve: Curves.easeOut,
           padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
           child: SingleChildScrollView(
@@ -421,8 +393,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         title: _isEdit
             ? 'Transaction Updated'
             : _type == TransactionType.income
-                ? 'Income Added Successfully'
-                : 'Expense Added Successfully',
+            ? 'Income Added Successfully'
+            : 'Expense Added Successfully',
       );
       if (mounted) context.pop();
     } else {
@@ -451,10 +423,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     setState(() => _isLoading = false);
 
     if (ok) {
-      await AppDialogManager.success(
-        context,
-        title: 'Transaction Deleted',
-      );
+      await AppDialogManager.success(context, title: 'Transaction Deleted');
       if (mounted) context.pop();
     } else {
       await AppDialogManager.error(
@@ -487,17 +456,17 @@ class _BudgetEnvelopeHint extends ConsumerWidget {
     if (row == null || row.limit == null) {
       return Text(
         'No envelope yet — open Salary Budgets and allocate this month.',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: context.textSecondary,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
       );
     }
 
     final color = row.isOver
         ? context.outflowColor
         : row.status == BudgetDisciplineStatus.near
-            ? context.warningColor
-            : context.inflowColor;
+        ? context.warningColor
+        : context.inflowColor;
     final text = row.isOver
         ? 'Over by ${money.format(row.overspend)} — covering from savings'
         : '${money.format(row.spare)} left in this month’s ${AppCategories.findById(categoryId)?.name ?? 'budget'}';
@@ -513,9 +482,9 @@ class _BudgetEnvelopeHint extends ConsumerWidget {
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
-            ),
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -566,14 +535,14 @@ class _ActionTile extends StatelessWidget {
                   Text(
                     label,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
+                      color: context.textSecondary,
+                    ),
                   ),
                   Text(
                     value,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -619,9 +588,9 @@ class _CompactActionTile extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -698,8 +667,8 @@ class _ToggleButton extends StatelessWidget {
         child: Text(
           label,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: selected ? Colors.white : context.textSecondary,
-              ),
+            color: selected ? Colors.white : context.textSecondary,
+          ),
         ),
       ),
     );

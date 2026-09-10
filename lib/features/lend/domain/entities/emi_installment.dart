@@ -67,15 +67,15 @@ class EmiInstallment {
   }
 
   Map<String, dynamic> toMap() => {
-        'number': number,
-        'baseEmi': baseEmi,
-        'addonAmount': addonAmount,
-        'paidAmount': paidAmount,
-        'dueDate': dueDate.toIso8601String(),
-        'paidDate': paidDate?.toIso8601String(),
-        'note': note,
-        'isPassThrough': isPassThrough,
-      };
+    'number': number,
+    'baseEmi': baseEmi,
+    'addonAmount': addonAmount,
+    'paidAmount': paidAmount,
+    'dueDate': dueDate.toIso8601String(),
+    'paidDate': paidDate?.toIso8601String(),
+    'note': note,
+    'isPassThrough': isPassThrough,
+  };
 
   factory EmiInstallment.fromMap(Map<String, dynamic> map) {
     return EmiInstallment(

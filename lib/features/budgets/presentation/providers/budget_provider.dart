@@ -28,9 +28,9 @@ final budgetMonthProvider = StreamProvider<BudgetMonth?>((ref) {
 
 final categoryDisciplineProvider =
     Provider<AsyncValue<List<CategoryDiscipline>>>((ref) {
-  final view = ref.watch(monthBudgetViewProvider);
-  return view.whenData((v) => v.categories);
-});
+      final view = ref.watch(monthBudgetViewProvider);
+      return view.whenData((v) => v.categories);
+    });
 
 final monthBudgetViewProvider = Provider<AsyncValue<MonthBudgetView>>((ref) {
   final dashboard = ref.watch(dashboardProvider);
@@ -56,21 +56,21 @@ final monthBudgetViewProvider = Provider<AsyncValue<MonthBudgetView>>((ref) {
   final savingsValue = savings.value ?? BudgetSavings.empty();
 
   // Live plan uses this month's salary allocation only (not defaults).
-  final rows = AppCategories.expense.map((cat) {
-    final allocated = monthPeriod?.allocations[cat.id];
-    return CategoryDiscipline(
-      categoryId: cat.id,
-      spent: breakdown[cat.id] ?? 0,
-      limit: allocated,
-    );
-  }).toList()
-    ..sort((a, b) {
-      if (a.isOver != b.isOver) return a.isOver ? -1 : 1;
-      final aHas = a.limit != null;
-      final bHas = b.limit != null;
-      if (aHas != bHas) return aHas ? -1 : 1;
-      return b.spent.compareTo(a.spent);
-    });
+  final rows =
+      AppCategories.expense.map((cat) {
+        final allocated = monthPeriod?.allocations[cat.id];
+        return CategoryDiscipline(
+          categoryId: cat.id,
+          spent: breakdown[cat.id] ?? 0,
+          limit: allocated,
+        );
+      }).toList()..sort((a, b) {
+        if (a.isOver != b.isOver) return a.isOver ? -1 : 1;
+        final aHas = a.limit != null;
+        final bHas = b.limit != null;
+        if (aHas != bHas) return aHas ? -1 : 1;
+        return b.spent.compareTo(a.spent);
+      });
 
   final allocationMap = {
     for (final r in rows)
@@ -107,7 +107,9 @@ class BudgetController {
 
   Future<bool> setLimit(String categoryId, double monthlyLimit) async {
     if (monthlyLimit < 0) return false;
-    final result = await _ref.read(budgetRepositoryProvider).upsert(
+    final result = await _ref
+        .read(budgetRepositoryProvider)
+        .upsert(
           CategoryBudget(
             categoryId: categoryId,
             monthlyLimit: monthlyLimit,
@@ -158,12 +160,12 @@ class BudgetController {
     await ensurePastMonthsSettled();
 
     final key = budgetMonthKey(month);
-    final existing =
-        await _ref.read(budgetRepositoryProvider).getMonth(key);
+    final existing = await _ref.read(budgetRepositoryProvider).getMonth(key);
     final current = existing.fold((l) => null, (r) => r);
     if (current?.closed == true) {
-      final reopen =
-          await _ref.read(budgetRepositoryProvider).reopenMonth(current!);
+      final reopen = await _ref
+          .read(budgetRepositoryProvider)
+          .reopenMonth(current!);
       if (reopen.isLeft()) {
         return reopen.fold((l) => l.message, (_) => null);
       }
@@ -199,19 +201,22 @@ class BudgetController {
     if (amount < 0) return 'Amount cannot be negative.';
 
     final key = budgetMonthKey(month);
-    final existing =
-        await _ref.read(budgetRepositoryProvider).getMonth(key);
+    final existing = await _ref.read(budgetRepositoryProvider).getMonth(key);
     var period = existing.fold((l) => null, (r) => r);
     if (period == null) {
       return 'Allocate this month’s salary first.';
     }
 
     if (period.closed) {
-      final reopen =
-          await _ref.read(budgetRepositoryProvider).reopenMonth(period);
+      final reopen = await _ref
+          .read(budgetRepositoryProvider)
+          .reopenMonth(period);
       final reopened = reopen.fold<BudgetMonth?>((l) => null, (r) => r);
       if (reopened == null) {
-        return reopen.fold((l) => l.message, (_) => 'Could not reopen this month.');
+        return reopen.fold(
+          (l) => l.message,
+          (_) => 'Could not reopen this month.',
+        );
       }
       period = reopened;
     }
@@ -242,17 +247,15 @@ class BudgetController {
 
   Future<String?> closeMonth(DateTime month) async {
     final key = budgetMonthKey(month);
-    final existing =
-        await _ref.read(budgetRepositoryProvider).getMonth(key);
+    final existing = await _ref.read(budgetRepositoryProvider).getMonth(key);
     final period = existing.fold((l) => null, (r) => r);
     if (period == null) return 'Allocate salary for this month first.';
     if (period.closed) return null;
 
     final spent = await _spentByCategory(month);
-    final result = await _ref.read(budgetRepositoryProvider).closeMonth(
-          month: period,
-          spentByCategory: spent,
-        );
+    final result = await _ref
+        .read(budgetRepositoryProvider)
+        .closeMonth(month: period, spentByCategory: spent);
     return result.fold((l) => l.message, (_) => null);
   }
 
@@ -272,10 +275,9 @@ class BudgetController {
         nullStreak = 0;
         if (!period.closed) {
           final spent = await _spentByCategory(cursor);
-          await _ref.read(budgetRepositoryProvider).closeMonth(
-                month: period,
-                spentByCategory: spent,
-              );
+          await _ref
+              .read(budgetRepositoryProvider)
+              .closeMonth(month: period, spentByCategory: spent);
         }
       }
       cursor = previousBudgetMonth(cursor);
@@ -293,35 +295,31 @@ class BudgetController {
   }
 
   Future<Map<String, double>> _spentByCategory(DateTime month) async {
-    final result =
-        await _ref.read(transactionRepositoryProvider).getByMonth(month);
-    return result.fold(
-      (_) => <String, double>{},
-      (list) {
-        final map = <String, double>{};
-        for (final tx in list) {
-          if (!tx.hitsSalaryBudget) continue;
-          map[tx.categoryId] = (map[tx.categoryId] ?? 0) + tx.amount;
-        }
-        return map;
-      },
-    );
+    final result = await _ref
+        .read(transactionRepositoryProvider)
+        .getByMonth(month);
+    return result.fold((_) => <String, double>{}, (list) {
+      final map = <String, double>{};
+      for (final tx in list) {
+        if (!tx.hitsSalaryBudget) continue;
+        map[tx.categoryId] = (map[tx.categoryId] ?? 0) + tx.amount;
+      }
+      return map;
+    });
   }
 
   Future<double> salaryIncomeForMonth(DateTime month) async {
-    final result =
-        await _ref.read(transactionRepositoryProvider).getByMonth(month);
-    return result.fold(
-      (_) => 0,
-      (list) {
-        var sum = 0.0;
-        for (final tx in list) {
-          if (tx.type != TransactionType.income) continue;
-          if (tx.categoryId == 'salary') sum += tx.amount;
-        }
-        return sum;
-      },
-    );
+    final result = await _ref
+        .read(transactionRepositoryProvider)
+        .getByMonth(month);
+    return result.fold((_) => 0, (list) {
+      var sum = 0.0;
+      for (final tx in list) {
+        if (tx.type != TransactionType.income) continue;
+        if (tx.categoryId == 'salary') sum += tx.amount;
+      }
+      return sum;
+    });
   }
 }
 

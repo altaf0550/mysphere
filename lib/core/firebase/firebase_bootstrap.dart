@@ -31,7 +31,9 @@ Future<void> bootstrapFirebase() async {
     return true;
   };
 
-  await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(!kDebugMode);
+  await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
+    !kDebugMode,
+  );
   await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(true);
 
   if (!kIsWeb) {

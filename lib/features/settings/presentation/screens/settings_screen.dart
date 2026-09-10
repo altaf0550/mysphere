@@ -44,8 +44,8 @@ class SettingsScreen extends ConsumerWidget {
                 Text(
                   'Personalize how My Sphere looks and feels.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                    color: context.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 24),
               ],
@@ -93,7 +93,8 @@ class SettingsScreen extends ConsumerWidget {
                   icon: AppIcons.receipt,
                   accent: context.inflowColor,
                   title: 'Statement & audit',
-                  subtitle: 'Bank-style statement and month-end PDF for the selected month.',
+                  subtitle:
+                      'Bank-style statement and month-end PDF for the selected month.',
                   value: 'Open',
                   onTap: () => context.push('/reports'),
                 ),
@@ -107,7 +108,8 @@ class SettingsScreen extends ConsumerWidget {
                   icon: AppIcons.helpCircle,
                   accent: context.warningColor,
                   title: 'FAQs',
-                  subtitle: 'Clear answers about cashflow, EMI, cards, SIPs, and goals.',
+                  subtitle:
+                      'Clear answers about cashflow, EMI, cards, SIPs, and goals.',
                   value: 'Open',
                   onTap: () => context.push('/faq'),
                 ),
@@ -255,9 +257,9 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         title,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: context.textSecondary,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.labelMedium?.copyWith(color: context.textSecondary),
       ),
     );
   }
@@ -306,15 +308,15 @@ class _SettingsTile extends StatelessWidget {
                   Text(
                     title,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
+                      color: context.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -325,9 +327,9 @@ class _SettingsTile extends StatelessWidget {
                 value,
                 textAlign: TextAlign.right,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
             const SizedBox(width: 8),
@@ -370,10 +372,14 @@ class _PickerTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: selected ? accent.withValues(alpha: 0.1) : context.surfaceColor,
+            color: selected
+                ? accent.withValues(alpha: 0.1)
+                : context.surfaceColor,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? accent.withValues(alpha: 0.35) : context.borderColor,
+              color: selected
+                  ? accent.withValues(alpha: 0.35)
+                  : context.borderColor,
             ),
           ),
           child: Row(
@@ -394,16 +400,16 @@ class _PickerTile extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ).merge(textStyle),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700)
+                          .merge(textStyle),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
+                        color: context.textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -412,8 +418,8 @@ class _PickerTile extends StatelessWidget {
                 Text(
                   trailingText!,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(width: 10),
               ],

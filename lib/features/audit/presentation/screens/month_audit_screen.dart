@@ -7,6 +7,7 @@ import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/audit/domain/month_audit.dart';
 import 'package:mysphere/features/audit/presentation/month_audit_controller.dart';
@@ -52,15 +53,11 @@ class _MonthAuditScreenState extends ConsumerState<MonthAuditScreen> {
       ),
       body: SafeArea(
         child: audit.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Couldn’t load audit: $e',
-                textAlign: TextAlign.center,
-              ),
-            ),
+          loading: () => const AppListSkeleton(),
+          error: (e, _) => AppErrorState(
+            title: 'Could not load this audit',
+            message: describeError(e),
+            onRetry: () => ref.invalidate(monthAuditProvider),
           ),
           data: (data) => Column(
             children: [
@@ -75,7 +72,9 @@ class _MonthAuditScreenState extends ConsumerState<MonthAuditScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              Expanded(child: _AuditBody(audit: data, money: money)),
+              Expanded(
+                child: _AuditBody(audit: data, money: money),
+              ),
             ],
           ),
         ),
@@ -86,12 +85,13 @@ class _MonthAuditScreenState extends ConsumerState<MonthAuditScreen> {
   Future<void> _download() async {
     setState(() => _busy = true);
     final box = context.findRenderObject() as RenderBox?;
-    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
     final month = ref.read(selectedMonthProvider);
-    final result = await ref.read(monthAuditControllerProvider).download(
-          month,
-          shareOrigin: origin,
-        );
+    final result = await ref
+        .read(monthAuditControllerProvider)
+        .download(month, shareOrigin: origin);
     if (!mounted) return;
     setState(() => _busy = false);
     result.fold(
@@ -124,9 +124,9 @@ class _AuditBody extends StatelessWidget {
       children: [
         Text(
           '${date.format(audit.periodStart)}  to  ${date.format(audit.closesOn)}',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: context.textSecondary,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
         ),
         const SizedBox(height: 12),
         Row(
@@ -166,7 +166,9 @@ class _AuditBody extends StatelessWidget {
             color: context.warningColor.withValues(alpha: 0.08),
             child: Text(
               'Month not closed yet. This is a live snapshot. Official close is ${AppDateUtils.lastDayLabel(audit.month)}.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.4),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(height: 1.4),
             ),
           ),
         ],
@@ -181,7 +183,10 @@ class _AuditBody extends StatelessWidget {
                 title: 'In',
                 rows: [
                   ...audit.incomeLines,
-                  MonthAuditLine(label: 'Total income', amount: audit.totalIncome),
+                  MonthAuditLine(
+                    label: 'Total income',
+                    amount: audit.totalIncome,
+                  ),
                 ],
                 money: money,
                 accent: context.inflowColor,
@@ -193,7 +198,10 @@ class _AuditBody extends StatelessWidget {
                 title: 'Out',
                 rows: [
                   ...audit.outflowLines,
-                  MonthAuditLine(label: 'Total outflow', amount: audit.totalOutflow),
+                  MonthAuditLine(
+                    label: 'Total outflow',
+                    amount: audit.totalOutflow,
+                  ),
                 ],
                 money: money,
                 accent: context.outflowColor,
@@ -233,11 +241,7 @@ class _AuditBody extends StatelessWidget {
         ],
         if (audit.iOweLines.isNotEmpty) ...[
           const SizedBox(height: 10),
-          _LinesCard(
-            title: 'I owe',
-            lines: audit.iOweLines,
-            money: money,
-          ),
+          _LinesCard(title: 'I owe', lines: audit.iOweLines, money: money),
         ],
         if (audit.settledLines.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -255,13 +259,17 @@ class _AuditBody extends StatelessWidget {
             radius: 18,
             child: Text(
               'No cards on file.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
           )
         else
-          _LinesCard(title: 'Outstanding', lines: audit.cardLines, money: money),
+          _LinesCard(
+            title: 'Outstanding',
+            lines: audit.cardLines,
+            money: money,
+          ),
         if (audit.billPayLines.isNotEmpty) ...[
           const SizedBox(height: 10),
           _LinesCard(
@@ -286,9 +294,9 @@ class _AuditBody extends StatelessWidget {
             radius: 18,
             child: Text(
               'No transactions this month.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
           )
         else
@@ -317,9 +325,9 @@ class _AuditBody extends StatelessWidget {
                   if (i > 0) const SizedBox(height: 10),
                   Text(
                     '•  ${audit.notes[i]}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          height: 1.45,
-                        ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(height: 1.45),
                   ),
                 ],
               ],
@@ -363,9 +371,9 @@ class _SummaryChip extends StatelessWidget {
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
           ),
           const SizedBox(height: 4),
           Text(
@@ -373,9 +381,9 @@ class _SummaryChip extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -407,9 +415,9 @@ class _KvCard extends StatelessWidget {
           Text(
             title,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: accent,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: accent,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < rows.length; i++)
@@ -421,17 +429,17 @@ class _KvCard extends StatelessWidget {
                     child: Text(
                       rows[i].label,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontWeight: i == rows.length - 1
-                                ? FontWeight.w700
-                                : FontWeight.w400,
-                          ),
+                        fontWeight: i == rows.length - 1
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                      ),
                     ),
                   ),
                   Text(
                     money.format(rows[i].amount),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -465,9 +473,9 @@ class _LinesCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
             child: Text(
               title,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           for (var i = 0; i < lines.length; i++) ...[
@@ -483,9 +491,8 @@ class _LinesCard extends StatelessWidget {
                       children: [
                         Text(
                           lines[i].label,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         if (lines[i].detail != null &&
                             lines[i].detail!.isNotEmpty)
@@ -493,9 +500,7 @@ class _LinesCard extends StatelessWidget {
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
                               lines[i].detail!,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
+                              style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(color: context.textSecondary),
                             ),
                           ),
@@ -506,8 +511,8 @@ class _LinesCard extends StatelessWidget {
                   Text(
                     money.format(lines[i].amount),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -540,22 +545,22 @@ class _TxnRow extends StatelessWidget {
                 Text(
                   '${DateFormat('dd MMM yyyy').format(txn.date)}  ·  ${txn.method}',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                    color: context.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   txn.title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 Text(
                   '${txn.isIncome ? 'In' : 'Out'}  ·  ${txn.bucket}',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -563,9 +568,9 @@ class _TxnRow extends StatelessWidget {
           Text(
             money.format(txn.amount),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),

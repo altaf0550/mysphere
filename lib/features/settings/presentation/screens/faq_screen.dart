@@ -84,8 +84,8 @@ class _FaqScreenState extends State<FaqScreen> {
                         ? '${items.length} questions'
                         : '${items.length} matching questions',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
+                      color: context.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -98,10 +98,8 @@ class _FaqScreenState extends State<FaqScreen> {
                         child: Text(
                           'No FAQ found for your search. Try words like salary, EMI, card, SIP, goals, or available.',
                           textAlign: TextAlign.center,
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: context.textSecondary,
-                                  ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: context.textSecondary),
                         ),
                       ),
                     )
@@ -149,9 +147,9 @@ class _FaqTile extends StatelessWidget {
           collapsedShape: const Border(),
           title: Text(
             faq.question,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           trailing: const Icon(Icons.keyboard_arrow_down_rounded, size: 24),
           children: [
@@ -182,9 +180,9 @@ class _FaqAnswer extends StatelessWidget {
               child: RichText(
                 text: TextSpan(
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: context.textPrimary,
-                        height: 1.5,
-                      ),
+                    color: context.textPrimary,
+                    height: 1.5,
+                  ),
                   children: _inlineSpans(context, block.text),
                 ),
               ),
@@ -216,11 +214,11 @@ class _FaqAnswer extends StatelessWidget {
                           Expanded(
                             child: RichText(
                               text: TextSpan(
-                                style:
-                                    Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                          color: context.textPrimary,
-                                          height: 1.5,
-                                        ),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: context.textPrimary,
+                                      height: 1.5,
+                                    ),
                                 children: _inlineSpans(context, item),
                               ),
                             ),
@@ -256,9 +254,9 @@ class _FaqAnswer extends StatelessWidget {
                     child: RichText(
                       text: TextSpan(
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: context.textPrimary,
-                              height: 1.45,
-                            ),
+                          color: context.textPrimary,
+                          height: 1.45,
+                        ),
                         children: _inlineSpans(context, block.text),
                       ),
                     ),
@@ -599,9 +597,7 @@ const _faqs = <_FaqItem>[
     question: 'What does the Outflow chart show?',
     searchText: 'outflow chart pie donut spend bills invested goals',
     answer: [
-      _FaqParagraph(
-        'The Outflow chart shows where your month’s money went.',
-      ),
+      _FaqParagraph('The Outflow chart shows where your month’s money went.'),
       _FaqBulletList([
         'Spend',
         'Card bills',
@@ -675,9 +671,7 @@ const _faqs = <_FaqItem>[
     question: 'What is the best way to record money I gave to someone?',
     searchText: 'lent money gave to someone best method',
     answer: [
-      _FaqParagraph(
-        'Add it under **Lent** when someone owes you money.',
-      ),
+      _FaqParagraph('Add it under **Lent** when someone owes you money.'),
       _FaqBulletList([
         'Use **cash** for a direct loan.',
         'Use **EMI** if the person will pay you monthly.',

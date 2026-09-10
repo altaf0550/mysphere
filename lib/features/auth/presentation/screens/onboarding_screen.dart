@@ -54,90 +54,98 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               Text(
                 'Welcome to ${AppConstants.appName}!',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                  fontWeight: FontWeight.w800,
+                ),
                 textAlign: TextAlign.center,
               ).animate().fadeIn(duration: 300.ms),
               const SizedBox(height: 8),
               Text(
                 'Let\'s set up your profile to get started.',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(color: context.textSecondary),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 40),
               Center(
-                child: GestureDetector(
-                  onTap: _pickPhoto,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        width: 120,
-                        height: 120,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            colors: [
-                              context.portfolioColor,
-                              context.inflowColor,
-                            ],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: context.portfolioColor
-                                  .withValues(alpha: 0.25),
-                              blurRadius: 20,
-                              offset: const Offset(0, 6),
+                    child: GestureDetector(
+                      onTap: _pickPhoto,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            width: 120,
+                            height: 120,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: [
+                                  context.portfolioColor,
+                                  context.inflowColor,
+                                ],
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: context.portfolioColor.withValues(
+                                    alpha: 0.25,
+                                  ),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        child: ClipOval(
-                          child: _pickedPhotoPath != null
-                              ? Image.asset(
-                                  _pickedPhotoPath!,
-                                  fit: BoxFit.cover,
-                                  width: 120,
-                                  height: 120,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      _avatarFallback(context, photoUrl),
-                                )
-                              : _avatarFallback(context, photoUrl),
-                        ),
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: context.portfolioColor,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: context.surfaceColor,
-                              width: 3,
+                            child: ClipOval(
+                              child: _pickedPhotoPath != null
+                                  ? Image.asset(
+                                      _pickedPhotoPath!,
+                                      fit: BoxFit.cover,
+                                      width: 120,
+                                      height: 120,
+                                      errorBuilder:
+                                          (context, error, stackTrace) =>
+                                              _avatarFallback(
+                                                context,
+                                                photoUrl,
+                                              ),
+                                    )
+                                  : _avatarFallback(context, photoUrl),
                             ),
                           ),
-                          child: const Icon(
-                            AppIcons.camera,
-                            size: 18,
-                            color: Colors.white,
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: context.portfolioColor,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: context.surfaceColor,
+                                  width: 3,
+                                ),
+                              ),
+                              child: const Icon(
+                                AppIcons.camera,
+                                size: 18,
+                                color: Colors.white,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ).animate(delay: 100.ms).fadeIn(duration: 300.ms).scale(begin: const Offset(0.9, 0.9)),
+                    ),
+                  )
+                  .animate(delay: 100.ms)
+                  .fadeIn(duration: 300.ms)
+                  .scale(begin: const Offset(0.9, 0.9)),
               const SizedBox(height: 12),
               Text(
                 'Add a photo (optional)',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
               ),
               const SizedBox(height: 32),
               AppTextField(
@@ -186,7 +194,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final name = _nameController.text.trim();
     final initials = name.isEmpty
         ? 'MS'
-        : name.split(RegExp(r'\s+')).map((w) => w.isEmpty ? '' : w[0]).take(2).join().toUpperCase();
+        : name
+              .split(RegExp(r'\s+'))
+              .map((w) => w.isEmpty ? '' : w[0])
+              .take(2)
+              .join()
+              .toUpperCase();
     return Center(
       child: Text(
         initials,
@@ -232,7 +245,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
 
     setState(() => _saving = true);
-    await ref.read(profileProvider.notifier).save(
+    await ref
+        .read(profileProvider.notifier)
+        .save(
           displayName: name,
           email: ref.read(authControllerProvider).currentUser?.email,
         );

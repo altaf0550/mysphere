@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_colors.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
@@ -11,6 +12,8 @@ import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
+import 'package:mysphere/core/widgets/app_sheet.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
@@ -33,46 +36,29 @@ class InvestmentsScreen extends ConsumerWidget {
           icon: const Icon(AppIcons.back),
         ),
       ),
-      body: portfolio.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
-        data: (summary) {
-          if (summary.investments.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(AppIcons.portfolio,
-                        size: 48, color: context.textSecondary),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No investments tracked',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Add mutual funds, stocks, or chit funds to track your portfolio.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: context.textSecondary),
-                    ),
-                    const SizedBox(height: 24),
-                    AnimatedButton(
-                      label: 'Add Investment',
-                      onPressed: () => _showInvestmentSheet(context, ref),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+      body: SafeArea(
+        top: false,
+        child: AppAsyncView<PortfolioSummary>(
+          value: portfolio,
+          errorTitle: 'Could not load your portfolio',
+          onRetry: () => ref.invalidate(portfolioSummaryProvider),
+          isEmpty: (summary) => summary.investments.isEmpty,
+          empty: AppEmptyState(
+            icon: AppIcons.portfolio,
+            title: 'No investments tracked',
+            message:
+                'Add mutual funds, stocks, or chit funds to track your portfolio.',
+            actionLabel: 'Add investment',
+            actionIcon: AppIcons.add,
+            onAction: () => _showInvestmentSheet(context, ref),
+          ),
+          data: (summary) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.scrollBottom,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -85,22 +71,26 @@ class InvestmentsScreen extends ConsumerWidget {
                 Text(
                   'HOLDINGS',
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: context.textSecondary,
-                      ),
+                    color: context.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 ...summary.investments.asMap().entries.map((entry) {
                   final inv = entry.value;
                   return InvestmentCard(
-                    investment: inv,
-                    onTap: () => _showInvestmentSheet(context, ref, investment: inv),
-                    onUpdateValue: () => _showUpdateSheet(context, ref, inv),
-                  ).animate(delay: (entry.key * 40).ms).fadeIn(duration: 250.ms);
+                        investment: inv,
+                        onTap: () =>
+                            _showInvestmentSheet(context, ref, investment: inv),
+                        onUpdateValue: () =>
+                            _showUpdateSheet(context, ref, inv),
+                      )
+                      .animate(delay: (entry.key * 40).ms)
+                      .fadeIn(duration: 250.ms);
                 }),
               ],
             ),
-          );
-        },
+          ),
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showInvestmentSheet(context, ref),
@@ -116,8 +106,7 @@ class InvestmentsScreen extends ConsumerWidget {
     Investment? investment,
   }) async {
     final isEdit = investment != null;
-    final nameController =
-        TextEditingController(text: investment?.name ?? '');
+    final nameController = TextEditingController(text: investment?.name ?? '');
     final investedController = TextEditingController(
       text: investment != null
           ? investment.investedAmount.toStringAsFixed(0)
@@ -168,15 +157,13 @@ class InvestmentsScreen extends ConsumerWidget {
                     }
                   }),
                   style: ButtonStyle(
-                    backgroundColor:
-                        WidgetStateProperty.resolveWith((states) {
+                    backgroundColor: WidgetStateProperty.resolveWith((states) {
                       if (states.contains(WidgetState.selected)) {
                         return context.portfolioColor.withValues(alpha: 0.15);
                       }
                       return null;
                     }),
-                    foregroundColor:
-                        WidgetStateProperty.resolveWith((states) {
+                    foregroundColor: WidgetStateProperty.resolveWith((states) {
                       if (states.contains(WidgetState.selected)) {
                         return context.portfolioColor;
                       }
@@ -201,15 +188,17 @@ class InvestmentsScreen extends ConsumerWidget {
                     selected: {plan},
                     onSelectionChanged: (s) => setState(() => plan = s.first),
                     style: ButtonStyle(
-                      backgroundColor:
-                          WidgetStateProperty.resolveWith((states) {
+                      backgroundColor: WidgetStateProperty.resolveWith((
+                        states,
+                      ) {
                         if (states.contains(WidgetState.selected)) {
                           return context.warningColor.withValues(alpha: 0.15);
                         }
                         return null;
                       }),
-                      foregroundColor:
-                          WidgetStateProperty.resolveWith((states) {
+                      foregroundColor: WidgetStateProperty.resolveWith((
+                        states,
+                      ) {
                         if (states.contains(WidgetState.selected)) {
                           return context.warningColor;
                         }
@@ -276,8 +265,11 @@ class InvestmentsScreen extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(AppIcons.calendar,
-                            size: 18, color: context.textSecondary),
+                        Icon(
+                          AppIcons.calendar,
+                          size: 18,
+                          color: context.textSecondary,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -287,9 +279,7 @@ class InvestmentsScreen extends ConsumerWidget {
                                 plan == InvestmentPlan.sip
                                     ? 'SIP Started On'
                                     : 'Invested On',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(color: context.textSecondary),
                               ),
                               Text(
@@ -298,9 +288,7 @@ class InvestmentsScreen extends ConsumerWidget {
                                       ? sipStartDate
                                       : investedDate,
                                 ),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleSmall
+                                style: Theme.of(context).textTheme.titleSmall
                                     ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                             ],
@@ -326,8 +314,8 @@ class InvestmentsScreen extends ConsumerWidget {
                     child: Text(
                       'SIP status',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
+                        color: context.textSecondary,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -347,50 +335,17 @@ class InvestmentsScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   InkWell(
                     onTap: () async {
-                      final picked = await showModalBottomSheet<int>(
-                        context: context,
-                        builder: (sheetContext) {
-                          return SafeArea(
-                            child: SizedBox(
-                              height: MediaQuery.sizeOf(sheetContext).height * 0.45,
-                              child: Column(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      20,
-                                      16,
-                                      20,
-                                      8,
-                                    ),
-                                    child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        'Pay date (every month)',
-                                        style: Theme.of(sheetContext)
-                                            .textTheme
-                                            .titleMedium,
-                                      ),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: ListView.builder(
-                                      itemCount: 28,
-                                      itemBuilder: (_, index) {
-                                        final day = index + 1;
-                                        return ListTile(
-                                          title: Text(_sipPayDayLabel(day)),
-                                          selected: day == sipPayDay,
-                                          onTap: () =>
-                                              Navigator.pop(sheetContext, day),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
+                      final picked = await showAppOptionSheet<int>(
+                        context,
+                        title: 'Pay date (every month)',
+                        selected: sipPayDay,
+                        options: [
+                          for (var day = 1; day <= 28; day++)
+                            AppSheetOption(
+                              value: day,
+                              label: _sipPayDayLabel(day),
                             ),
-                          );
-                        },
+                        ],
                       );
                       if (picked != null) {
                         setState(() => sipPayDay = picked);
@@ -406,8 +361,11 @@ class InvestmentsScreen extends ConsumerWidget {
                       ),
                       child: Row(
                         children: [
-                          Icon(AppIcons.calendar,
-                              size: 18, color: context.textSecondary),
+                          Icon(
+                            AppIcons.calendar,
+                            size: 18,
+                            color: context.textSecondary,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -415,23 +373,21 @@ class InvestmentsScreen extends ConsumerWidget {
                               children: [
                                 Text(
                                   'Pay date',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
+                                  style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(color: context.textSecondary),
                                 ),
                                 Text(
                                   _sipPayDayLabel(sipPayDay),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall
+                                  style: Theme.of(context).textTheme.titleSmall
                                       ?.copyWith(fontWeight: FontWeight.w600),
                                 ),
                               ],
                             ),
                           ),
-                          Icon(Icons.chevron_right,
-                              color: context.textSecondary),
+                          Icon(
+                            Icons.chevron_right,
+                            color: context.textSecondary,
+                          ),
                         ],
                       ),
                     ),
@@ -441,12 +397,15 @@ class InvestmentsScreen extends ConsumerWidget {
                 AnimatedButton(
                   label: isEdit ? 'Save Changes' : 'Save Investment',
                   onPressed: () async {
-                    final invested =
-                        double.tryParse(investedController.text.trim());
-                    final current =
-                        double.tryParse(currentController.text.trim());
-                    final sipAmount =
-                        double.tryParse(sipAmountController.text.trim());
+                    final invested = double.tryParse(
+                      investedController.text.trim(),
+                    );
+                    final current = double.tryParse(
+                      currentController.text.trim(),
+                    );
+                    final sipAmount = double.tryParse(
+                      sipAmountController.text.trim(),
+                    );
                     if (invested == null ||
                         invested <= 0 ||
                         current == null ||
@@ -464,8 +423,9 @@ class InvestmentsScreen extends ConsumerWidget {
                       return;
                     }
 
-                    final controller =
-                        ref.read(investmentControllerProvider.notifier);
+                    final controller = ref.read(
+                      investmentControllerProvider.notifier,
+                    );
                     final bool ok;
                     if (isEdit) {
                       ok = await controller.saveInvestment(
@@ -475,14 +435,18 @@ class InvestmentsScreen extends ConsumerWidget {
                           plan: plan,
                           investedAmount: invested,
                           currentValue: current,
-                          investedDate:
-                              plan == InvestmentPlan.oneTime ? investedDate : null,
-                          sipStartDate:
-                              plan == InvestmentPlan.sip ? sipStartDate : null,
-                          sipPayDay:
-                              plan == InvestmentPlan.sip ? sipPayDay : null,
-                          currentSipAmount:
-                              plan == InvestmentPlan.sip ? sipAmount : null,
+                          investedDate: plan == InvestmentPlan.oneTime
+                              ? investedDate
+                              : null,
+                          sipStartDate: plan == InvestmentPlan.sip
+                              ? sipStartDate
+                              : null,
+                          sipPayDay: plan == InvestmentPlan.sip
+                              ? sipPayDay
+                              : null,
+                          currentSipAmount: plan == InvestmentPlan.sip
+                              ? sipAmount
+                              : null,
                           sipStatus: plan == InvestmentPlan.sip
                               ? sipStatus
                               : SipStatus.live,
@@ -500,13 +464,18 @@ class InvestmentsScreen extends ConsumerWidget {
                         plan: plan,
                         investedAmount: invested,
                         currentValue: current,
-                        investedDate:
-                            plan == InvestmentPlan.oneTime ? investedDate : null,
-                        sipStartDate:
-                            plan == InvestmentPlan.sip ? sipStartDate : null,
-                        sipPayDay: plan == InvestmentPlan.sip ? sipPayDay : null,
-                        currentSipAmount:
-                            plan == InvestmentPlan.sip ? sipAmount : null,
+                        investedDate: plan == InvestmentPlan.oneTime
+                            ? investedDate
+                            : null,
+                        sipStartDate: plan == InvestmentPlan.sip
+                            ? sipStartDate
+                            : null,
+                        sipPayDay: plan == InvestmentPlan.sip
+                            ? sipPayDay
+                            : null,
+                        currentSipAmount: plan == InvestmentPlan.sip
+                            ? sipAmount
+                            : null,
                         sipStatus: sipStatus,
                       );
                     }
@@ -516,8 +485,9 @@ class InvestmentsScreen extends ConsumerWidget {
                     if (ok) {
                       await AppDialogManager.success(
                         context,
-                        title:
-                            isEdit ? 'Investment Updated' : 'Investment Added',
+                        title: isEdit
+                            ? 'Investment Updated'
+                            : 'Investment Added',
                       );
                     } else {
                       await AppDialogManager.error(
@@ -609,10 +579,7 @@ class InvestmentsScreen extends ConsumerWidget {
               onPressed: () async {
                 final value = double.tryParse(valueController.text.trim());
                 if (value == null || value < 0) {
-                  await AppDialogManager.error(
-                    context,
-                    title: 'Invalid Value',
-                  );
+                  await AppDialogManager.error(context, title: 'Invalid Value');
                   return;
                 }
                 final ok = await ref
@@ -626,10 +593,7 @@ class InvestmentsScreen extends ConsumerWidget {
                     title: 'Value Updated',
                   );
                 } else {
-                  await AppDialogManager.error(
-                    context,
-                    title: 'Update Failed',
-                  );
+                  await AppDialogManager.error(context, title: 'Update Failed');
                 }
               },
             ),
@@ -706,8 +670,8 @@ class InvestmentsScreen extends ConsumerWidget {
                     child: Text(
                       'Invested ${money.format(investment.totalInvested)} → ${money.format(projectedInvested)}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
+                        color: context.textSecondary,
+                      ),
                     ),
                   ),
                   Align(
@@ -715,8 +679,8 @@ class InvestmentsScreen extends ConsumerWidget {
                     child: Text(
                       'Current ${money.format(investment.currentValue)} → ${money.format(projectedCurrent < 0 ? 0 : projectedCurrent)}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
+                        color: context.textSecondary,
+                      ),
                     ),
                   ),
                 ],
@@ -724,8 +688,9 @@ class InvestmentsScreen extends ConsumerWidget {
                 AnimatedButton(
                   label: existing != null ? 'Update payment' : 'Record payment',
                   onPressed: () async {
-                    final amount =
-                        double.tryParse(amountController.text.trim());
+                    final amount = double.tryParse(
+                      amountController.text.trim(),
+                    );
                     if (amount == null || amount <= 0) {
                       await AppDialogManager.error(
                         context,
@@ -784,8 +749,9 @@ class _PortfolioHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final money = ref.watch(currencyFormatterProvider);
-    final color =
-        summary.totalGainLoss >= 0 ? context.inflowColor : context.outflowColor;
+    final color = summary.totalGainLoss >= 0
+        ? context.inflowColor
+        : context.outflowColor;
 
     return Container(
       width: double.infinity,
@@ -814,16 +780,16 @@ class _PortfolioHeader extends ConsumerWidget {
           Text(
             'Total Portfolio',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.85),
-                ),
+              color: Colors.white.withValues(alpha: 0.85),
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             money.format(summary.totalValue),
             style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 16),
           Row(
@@ -835,14 +801,14 @@ class _PortfolioHeader extends ConsumerWidget {
                     Text(
                       'Invested',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.75),
-                          ),
+                        color: Colors.white.withValues(alpha: 0.75),
+                      ),
                     ),
                     Text(
                       money.format(summary.totalInvested),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Colors.white,
-                          ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleMedium?.copyWith(color: Colors.white),
                     ),
                   ],
                 ),
@@ -854,16 +820,16 @@ class _PortfolioHeader extends ConsumerWidget {
                     Text(
                       'Gain / Loss',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.75),
-                          ),
+                        color: Colors.white.withValues(alpha: 0.75),
+                      ),
                     ),
                     Text(
                       '${summary.totalGainLoss >= 0 ? '+' : ''}${money.format(summary.totalGainLoss)}',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: color == context.inflowColor
-                                ? Colors.white
-                                : const Color(0xFFFFCDD2),
-                          ),
+                        color: color == context.inflowColor
+                            ? Colors.white
+                            : const Color(0xFFFFCDD2),
+                      ),
                     ),
                   ],
                 ),
@@ -890,10 +856,7 @@ class _AllocationChart extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Allocation',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          Text('Allocation', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 16),
           SizedBox(
             height: 140,
@@ -907,13 +870,14 @@ class _AllocationChart extends StatelessWidget {
                       sectionsSpace: 2,
                       centerSpaceRadius: 36,
                       sections: List.generate(entries.length, (i) {
-                        final typeTotal = entries[i]
-                            .value
-                            .fold(0.0, (s, inv) => s + inv.currentValue);
+                        final typeTotal = entries[i].value.fold(
+                          0.0,
+                          (s, inv) => s + inv.currentValue,
+                        );
                         return PieChartSectionData(
                           value: typeTotal,
-                          color: AppColors.chartColors[
-                              i % AppColors.chartColors.length],
+                          color: AppColors
+                              .chartColors[i % AppColors.chartColors.length],
                           radius: 24,
                           showTitle: false,
                         );
@@ -926,8 +890,10 @@ class _AllocationChart extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: entries.asMap().entries.map((e) {
-                      final typeTotal = e.value.value
-                          .fold(0.0, (s, inv) => s + inv.currentValue);
+                      final typeTotal = e.value.value.fold(
+                        0.0,
+                        (s, inv) => s + inv.currentValue,
+                      );
                       final percent = total > 0 ? typeTotal / total * 100 : 0;
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 3),
@@ -937,8 +903,9 @@ class _AllocationChart extends StatelessWidget {
                               width: 8,
                               height: 8,
                               decoration: BoxDecoration(
-                                color: AppColors.chartColors[
-                                    e.key % AppColors.chartColors.length],
+                                color:
+                                    AppColors.chartColors[e.key %
+                                        AppColors.chartColors.length],
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -951,9 +918,7 @@ class _AllocationChart extends StatelessWidget {
                             ),
                             Text(
                               '${percent.toStringAsFixed(0)}%',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
+                              style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ],

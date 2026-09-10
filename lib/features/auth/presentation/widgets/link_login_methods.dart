@@ -113,9 +113,9 @@ class _LinkPhoneSheetState extends ConsumerState<_LinkPhoneSheet> {
                 ? 'Enter the 6-digit code sent to $_composedPhone'
                 : 'Link a mobile number to this account so you can sign in with OTP later.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: context.textSecondary,
-                  height: 1.4,
-                ),
+              color: context.textSecondary,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 18),
           if (!awaitingOtp) ...[
@@ -137,7 +137,9 @@ class _LinkPhoneSheetState extends ConsumerState<_LinkPhoneSheet> {
                     hintText: '10-digit number',
                     icon: AppIcons.phone,
                     inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[\d\s\-\(\)]')),
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'[\d\s\-\(\)]'),
+                      ),
                     ],
                   ),
                 ),
@@ -148,9 +150,9 @@ class _LinkPhoneSheetState extends ConsumerState<_LinkPhoneSheet> {
               _nationalDigits.isEmpty
                   ? 'Choose the country code, then enter your number.'
                   : 'OTP will be sent to $_composedPhone',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
             const SizedBox(height: 18),
             AnimatedButton(
@@ -173,16 +175,17 @@ class _LinkPhoneSheetState extends ConsumerState<_LinkPhoneSheet> {
             AnimatedButton(
               label: 'Verify & Link',
               isLoading: _loading,
-              onPressed:
-                  _otpController.text.trim().length == 6 ? _confirmOtp : null,
+              onPressed: _otpController.text.trim().length == 6
+                  ? _confirmOtp
+                  : null,
             ),
             TextButton(
               onPressed: _loading
                   ? null
                   : () => setState(() {
-                        _verificationId = null;
-                        _otpController.clear();
-                      }),
+                      _verificationId = null;
+                      _otpController.clear();
+                    }),
               child: const Text('Change number'),
             ),
           ],
@@ -194,8 +197,9 @@ class _LinkPhoneSheetState extends ConsumerState<_LinkPhoneSheet> {
   Future<void> _sendOtp() async {
     FocusScope.of(context).unfocus();
     setState(() => _loading = true);
-    final (error, verificationId) =
-        await ref.read(authControllerProvider).sendLinkPhoneOtp(_composedPhone);
+    final (error, verificationId) = await ref
+        .read(authControllerProvider)
+        .sendLinkPhoneOtp(_composedPhone);
     if (!mounted) return;
     setState(() => _loading = false);
 
@@ -221,7 +225,9 @@ class _LinkPhoneSheetState extends ConsumerState<_LinkPhoneSheet> {
 
     FocusScope.of(context).unfocus();
     setState(() => _loading = true);
-    final error = await ref.read(authControllerProvider).confirmLinkPhoneOtp(
+    final error = await ref
+        .read(authControllerProvider)
+        .confirmLinkPhoneOtp(
           verificationId: verificationId,
           smsCode: _otpController.text.trim(),
           phone: _composedPhone,
@@ -241,13 +247,15 @@ class _LinkPhoneSheetState extends ConsumerState<_LinkPhoneSheet> {
     final phone = ref.read(authControllerProvider).linkedPhone;
     if (phone != null) {
       final profile = ref.read(profileProvider);
-      await ref.read(profileProvider.notifier).save(
+      await ref
+          .read(profileProvider.notifier)
+          .save(
             displayName: profile.displayName.isEmpty
                 ? (ref.read(authControllerProvider).currentUser?.displayName ??
-                    'My Sphere User')
+                      'My Sphere User')
                 : profile.displayName,
-            email: profile.email ??
-                ref.read(authControllerProvider).linkedEmail,
+            email:
+                profile.email ?? ref.read(authControllerProvider).linkedEmail,
             phone: phone,
             bio: profile.bio,
           );
@@ -278,7 +286,9 @@ class _CountryCodeButton extends StatelessWidget {
     return SizedBox(
       width: 112,
       child: Material(
-        color: context.isDark ? const Color(0xFF182536) : const Color(0xFFFDFEFF),
+        color: context.isDark
+            ? const Color(0xFF182536)
+            : const Color(0xFFFDFEFF),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(color: context.borderColor),
@@ -297,8 +307,8 @@ class _CountryCodeButton extends StatelessWidget {
                     child: Text(
                       '${item.flag}  ${item.dialCode}  ${item.code}',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 )
@@ -314,8 +324,8 @@ class _CountryCodeButton extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 Icon(
@@ -380,9 +390,9 @@ class _LinkEmailSheetState extends ConsumerState<_LinkEmailSheet> {
             'Add an email and password so you can sign in without OTP. '
             'We’ll send a verification email.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: context.textSecondary,
-                  height: 1.4,
-                ),
+              color: context.textSecondary,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 16),
           AppTextField(
@@ -417,7 +427,9 @@ class _LinkEmailSheetState extends ConsumerState<_LinkEmailSheet> {
   Future<void> _link() async {
     FocusScope.of(context).unfocus();
     setState(() => _loading = true);
-    final error = await ref.read(authControllerProvider).linkEmailPassword(
+    final error = await ref
+        .read(authControllerProvider)
+        .linkEmailPassword(
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
@@ -431,10 +443,12 @@ class _LinkEmailSheetState extends ConsumerState<_LinkEmailSheet> {
 
     final email = ref.read(authControllerProvider).linkedEmail;
     final profile = ref.read(profileProvider);
-    await ref.read(profileProvider.notifier).save(
+    await ref
+        .read(profileProvider.notifier)
+        .save(
           displayName: profile.displayName.isEmpty
               ? (ref.read(authControllerProvider).currentUser?.displayName ??
-                  'My Sphere User')
+                    'My Sphere User')
               : profile.displayName,
           email: email,
           phone: profile.phone ?? ref.read(authControllerProvider).linkedPhone,

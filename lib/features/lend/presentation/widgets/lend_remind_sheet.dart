@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
-import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
@@ -12,6 +10,7 @@ import 'package:mysphere/features/lend/domain/lend_reminder_message.dart';
 import 'package:mysphere/features/lend/domain/whatsapp_phone.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
 import 'package:mysphere/features/lend/presentation/whatsapp_reminder_launcher.dart';
+import 'package:mysphere/features/lend/presentation/widgets/whatsapp_phone_field.dart';
 
 const _whatsAppGreen = Color(0xFF25D366);
 
@@ -50,10 +49,7 @@ class _LendRemindSheetBodyState extends ConsumerState<_LendRemindSheetBody> {
       text: widget.record.contactPhone ?? '',
     );
     _messageController = TextEditingController(
-      text: buildLendReminderMessage(
-        widget.record,
-        formatMoney: money.format,
-      ),
+      text: buildLendReminderMessage(widget.record, formatMoney: money.format),
     );
     _phoneController.addListener(_onChanged);
   }
@@ -81,10 +77,9 @@ class _LendRemindSheetBodyState extends ConsumerState<_LendRemindSheetBody> {
   Future<void> _persistPhoneIfNeeded() async {
     final stored = storedContactPhone(_phoneRaw);
     if (stored == widget.record.contactPhone) return;
-    await ref.read(lendControllerProvider.notifier).saveContactPhone(
-          widget.record,
-          stored,
-        );
+    await ref
+        .read(lendControllerProvider.notifier)
+        .saveContactPhone(widget.record, stored);
   }
 
   Future<void> _openWhatsApp() async {
@@ -93,10 +88,7 @@ class _LendRemindSheetBodyState extends ConsumerState<_LendRemindSheetBody> {
     setState(() => _opening = true);
     try {
       await _persistPhoneIfNeeded();
-      await launchWhatsAppReminder(
-        message: message,
-        phone: _phoneRaw,
-      );
+      await launchWhatsAppReminder(message: message, phone: _phoneRaw);
       if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _opening = false);
@@ -129,9 +121,7 @@ class _LendRemindSheetBodyState extends ConsumerState<_LendRemindSheetBody> {
             decoration: BoxDecoration(
               color: _whatsAppGreen.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: _whatsAppGreen.withValues(alpha: 0.22),
-              ),
+              border: Border.all(color: _whatsAppGreen.withValues(alpha: 0.22)),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -157,16 +147,16 @@ class _LendRemindSheetBodyState extends ConsumerState<_LendRemindSheetBody> {
                       Text(
                         'Opens WhatsApp — you tap Send',
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Review the message in WhatsApp. Nothing is sent automatically.',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: context.textSecondary,
-                              height: 1.35,
-                            ),
+                          color: context.textSecondary,
+                          height: 1.35,
+                        ),
                       ),
                     ],
                   ),
@@ -175,29 +165,22 @@ class _LendRemindSheetBodyState extends ConsumerState<_LendRemindSheetBody> {
             ),
           ),
           const SizedBox(height: 20),
-          AppTextField(
+          WhatsAppPhoneField(
             controller: _phoneController,
             labelText: 'WhatsApp number',
-            hintText: '98765 43210',
-            icon: AppIcons.phone,
-            keyboardType: TextInputType.phone,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s]')),
-              LengthLimitingTextInputFormatter(16),
-            ],
           ),
           const SizedBox(height: 6),
           Text(
             _phoneIncomplete
                 ? 'Enter a 10-digit Indian number, or include the country code.'
                 : _hasNumber
-                    ? 'Chat will open with this number.'
-                    : 'Optional. Without a number, WhatsApp will ask you to pick a chat.',
+                ? 'Chat will open with this number.'
+                : 'Optional. Without a number, WhatsApp will ask you to pick a chat.',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: _phoneIncomplete
-                      ? context.outflowColor
-                      : context.textSecondary,
-                ),
+              color: _phoneIncomplete
+                  ? context.outflowColor
+                  : context.textSecondary,
+            ),
           ),
           const SizedBox(height: 16),
           AppTextField(

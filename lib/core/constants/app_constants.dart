@@ -16,10 +16,6 @@ class AppConstants {
     'Outfit',
     'Roboto',
   ];
-
-  static const cardRadius = 16.0;
-  static const cardRadiusLg = 24.0;
-  static const bottomNavHeight = 80.0;
 }
 
 enum TransactionType { income, expense, transfer }

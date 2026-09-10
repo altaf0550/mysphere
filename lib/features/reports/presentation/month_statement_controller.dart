@@ -27,8 +27,9 @@ class MonthStatementController {
     Rect? shareOrigin,
   }) async {
     try {
-      final txnResult =
-          await _ref.read(transactionRepositoryProvider).getByMonth(month);
+      final txnResult = await _ref
+          .read(transactionRepositoryProvider)
+          .getByMonth(month);
       final txns = txnResult.fold((l) => throw l, (r) => r);
       final currency = _ref.read(selectedCurrencyProvider);
       final money = CurrencyFormatter(currency);
@@ -82,7 +83,9 @@ class MonthStatementController {
   }
 }
 
-final monthStatementControllerProvider = Provider<MonthStatementController>((ref) {
+final monthStatementControllerProvider = Provider<MonthStatementController>((
+  ref,
+) {
   return MonthStatementController(ref);
 });
 

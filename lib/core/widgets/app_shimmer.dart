@@ -34,7 +34,9 @@ class _AppShimmerState extends State<AppShimmer>
   Widget build(BuildContext context) {
     final isDark = context.isDark;
     final base = isDark ? const Color(0xFF243447) : const Color(0xFFE4EAF2);
-    final highlight = isDark ? const Color(0xFF3A4D63) : const Color(0xFFF7FAFD);
+    final highlight = isDark
+        ? const Color(0xFF3A4D63)
+        : const Color(0xFFF7FAFD);
 
     return AnimatedBuilder(
       animation: _controller,
@@ -68,12 +70,7 @@ class _SlidingGradientTransform extends GradientTransform {
 }
 
 class ShimmerBox extends StatelessWidget {
-  const ShimmerBox({
-    super.key,
-    this.width,
-    this.height = 16,
-    this.radius = 10,
-  });
+  const ShimmerBox({super.key, this.width, this.height = 16, this.radius = 10});
 
   final double? width;
   final double height;

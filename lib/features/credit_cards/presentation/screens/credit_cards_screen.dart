@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
+import 'package:mysphere/app/theme/app_breakpoints.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
+import 'package:mysphere/core/brand/card_brand.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
-import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
-import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
+import 'package:mysphere/core/widgets/app_button.dart';
+import 'package:mysphere/core/widgets/app_card.dart';
+import 'package:mysphere/core/widgets/app_chip.dart';
+import 'package:mysphere/core/widgets/app_section_header.dart';
+import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
+import 'package:mysphere/features/credit_cards/presentation/widgets/bank_brand_picker.dart';
 import 'package:mysphere/features/credit_cards/presentation/widgets/credit_card_plastic.dart';
 
 class CreditCardsScreen extends ConsumerWidget {
@@ -30,82 +37,84 @@ class CreditCardsScreen extends ConsumerWidget {
         leading: IconButton(
           onPressed: () => context.pop(),
           icon: const Icon(AppIcons.back),
+          tooltip: 'Back',
         ),
       ),
-      body: overview.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
-        data: (data) {
-          if (data.cards.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(AppIcons.creditCard,
-                        size: 52, color: context.textSecondary),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No cards yet',
-                      style: Theme.of(context).textTheme.titleMedium,
+      body: SafeArea(
+        child: AppPageWidth(
+          child: Column(
+            children: [
+              Expanded(
+                child: AppAsyncView<CreditCardsOverview>(
+                  value: overview,
+                  errorTitle: 'Could not load your cards',
+                  onRetry: () => ref.invalidate(creditCardsOverviewProvider),
+                  skeleton: const AppCardSkeleton(),
+                  isEmpty: (data) => data.cards.isEmpty,
+                  empty: AppEmptyState(
+                    icon: AppIcons.creditCard,
+                    title: 'No cards yet',
+                    message:
+                        'Add a card to track its limit, due dates and spends.',
+                    actionLabel: 'Add credit card',
+                    actionIcon: AppIcons.add,
+                    onAction: () => showCreditCardSheet(
+                      context,
+                      ref,
+                      currencySymbol: symbol,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Add a card to track limit, due dates, and spends.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: context.textSecondary,
-                          ),
-                    ),
-                    const SizedBox(height: 24),
-                    AnimatedButton(
-                      label: 'Add credit card',
-                      onPressed: () => showCreditCardSheet(
-                        context,
-                        ref,
-                        currencySymbol: symbol,
-                      ),
-                    ),
-                  ],
+                  ),
+                  data: (data) => _CardList(data: data, money: money),
                 ),
               ),
-            );
-          }
-
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
-            children: [
-              _OverviewStrip(data: data, money: money),
-              const SizedBox(height: 18),
-              Text(
-                'YOUR CARDS',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: context.textSecondary,
-                    ),
-              ),
-              const SizedBox(height: 10),
-              ...data.views.asMap().entries.map((e) {
-                return CreditCardPlastic(
-                  view: e.value,
-                  money: money,
-                  onTap: () =>
-                      context.push('/credit-cards/${e.value.card.uuid}'),
-                ).animate(delay: (e.key * 40).ms).fadeIn(duration: 250.ms);
-              }),
             ],
-          );
-        },
+          ),
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showCreditCardSheet(
-          context,
-          ref,
-          currencySymbol: symbol,
-        ),
+        onPressed: () =>
+            showCreditCardSheet(context, ref, currencySymbol: symbol),
         icon: const Icon(AppIcons.add),
         label: const Text('Add card'),
       ),
+    );
+  }
+}
+
+class _CardList extends StatelessWidget {
+  const _CardList({required this.data, required this.money});
+
+  final CreditCardsOverview data;
+  final CurrencyFormatter money;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.scrollBottom + AppSpacing.lg,
+      ),
+      children: [
+        _OverviewStrip(data: data, money: money),
+        AppGap.xl,
+        const AppSectionHeader(title: 'Your cards'),
+        AppGap.sm,
+        ...AppStagger.children(
+          data.views.map((view) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+              child: CreditCardPlastic(
+                view: view,
+                money: money,
+                heroTag: creditCardHeroTag(view.card.uuid),
+                onTap: () => context.push('/credit-cards/${view.card.uuid}'),
+              ),
+            );
+          }),
+        ),
+      ],
     );
   }
 }
@@ -118,42 +127,43 @@ class _OverviewStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _Stat(
-            label: 'Outstanding',
-            value: money.format(data.totalOutstanding),
-            color: context.outflowColor,
+    // ListView children get unbounded height. Stretching the row would pass
+    // infinite height into AppGap and the stat cards and crash layout.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _Stat(
+              label: 'Outstanding',
+              value: money.formatTrim(data.totalOutstanding),
+              color: context.outflowColor,
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _Stat(
-            label: 'Total due',
-            value: money.format(data.totalDue),
-            color: context.warningColor,
+          AppGap.hSm,
+          Expanded(
+            child: _Stat(
+              label: 'Total due',
+              value: money.formatTrim(data.totalDue),
+              color: context.warningColor,
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _Stat(
-            label: 'Available',
-            value: money.format(data.totalAvailableCredit),
-            color: context.inflowColor,
+          AppGap.hSm,
+          Expanded(
+            child: _Stat(
+              label: 'Available',
+              value: money.formatTrim(data.totalAvailableCredit),
+              color: context.inflowColor,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+  const _Stat({required this.label, required this.value, required this.color});
 
   final String label;
   final String value;
@@ -161,31 +171,38 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      radius: AppRadius.md,
+      elevation: AppCardElevation.flat,
+      color: color.withValues(alpha: context.isDark ? 0.14 : 0.08),
+      borderColor: color.withValues(alpha: 0.2),
+      semanticLabel: '$label $value',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.textSecondary,
-                ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
+          ),
+          AppGap.xxs,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
         ],
       ),
@@ -210,10 +227,7 @@ Future<void> showCreditCardSheet(
 }
 
 class _CreditCardFormSheet extends ConsumerStatefulWidget {
-  const _CreditCardFormSheet({
-    required this.currencySymbol,
-    this.existing,
-  });
+  const _CreditCardFormSheet({required this.currencySymbol, this.existing});
 
   final String currencySymbol;
   final CreditCard? existing;
@@ -231,6 +245,7 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
   late final TextEditingController _outstanding;
   late final TextEditingController _dueAmount;
   late final TextEditingController _sharedPoolLimit;
+  final _bankFocus = FocusNode();
   late CreditCardNetwork _network;
   late int _statementDay;
   late int _dueDay;
@@ -277,6 +292,7 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
     _outstanding.dispose();
     _dueAmount.dispose();
     _sharedPoolLimit.dispose();
+    _bankFocus.dispose();
     super.dispose();
   }
 
@@ -318,7 +334,9 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
-    final err = await ref.read(creditCardControllerProvider).saveCard(
+    final err = await ref
+        .read(creditCardControllerProvider)
+        .saveCard(
           existing: widget.existing,
           bankName: _bank.text,
           network: _network,
@@ -351,8 +369,7 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
   @override
   Widget build(BuildContext context) {
     final cards = ref.watch(creditCardsProvider).valueOrNull ?? const [];
-    final groups =
-        ref.watch(creditLimitGroupsProvider).valueOrNull ?? const [];
+    final groups = ref.watch(creditLimitGroupsProvider).valueOrNull ?? const [];
     _ensureSharedLinkDefaults(cards, groups);
 
     final otherCards = cards
@@ -360,46 +377,57 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
         .toList();
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.xs,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Last 6 digits only. Shared limit caps linked cards together.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
           ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: popularCreditBanks.map((b) {
-              final selected =
-                  _bank.text.trim().toLowerCase() == b.toLowerCase();
-              return ChoiceChip(
-                label: Text(b),
-                selected: selected,
-                onSelected: (_) =>
-                    setState(() => _bank.text = b == 'Other' ? '' : b),
-              );
-            }).toList(),
+          AppGap.md,
+          const AppSectionHeader(title: 'Bank'),
+          AppGap.xs,
+          BankBrandPicker(
+            selectedBankName: _bank.text,
+            onSelected: (brand) => setState(() {
+              _bank.text = brand.name;
+              // A bank's own colour looks better than a leftover swatch from
+              // whichever bank was picked before.
+              _bankFocus.unfocus();
+            }),
+            onOtherSelected: () {
+              setState(() => _bank.clear());
+              _bankFocus.requestFocus();
+            },
           ),
-          const SizedBox(height: 12),
+          AppGap.xs,
           AppTextField(
             controller: _bank,
-            labelText: 'Bank',
+            focusNode: _bankFocus,
+            labelText: 'Bank name',
             dense: true,
+            textCapitalization: TextCapitalization.words,
+            helperText: _bankHelper(),
+            onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: 10),
+          AppGap.sm,
           AppTextField(
             controller: _nickname,
             labelText: 'Nickname (optional)',
             hintText: 'e.g. Axis Ace',
             dense: true,
+            textCapitalization: TextCapitalization.words,
           ),
-          const SizedBox(height: 10),
+          AppGap.sm,
           AppTextField(
             controller: _digits,
             labelText: 'Last 6 digits',
@@ -410,21 +438,16 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
               FilteringTextInputFormatter.digitsOnly,
               LengthLimitingTextInputFormatter(6),
             ],
+            onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: 12),
-          Text('Network', style: Theme.of(context).textTheme.labelMedium),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            children: CreditCardNetwork.values.map((n) {
-              return ChoiceChip(
-                label: Text(creditCardNetworkLabel(n)),
-                selected: _network == n,
-                onSelected: (_) => setState(() => _network = n),
-              );
-            }).toList(),
+          AppGap.md,
+          const AppSectionHeader(title: 'Network'),
+          AppGap.xs,
+          NetworkBrandPicker(
+            selected: _network,
+            onSelected: (n) => setState(() => _network = n),
           ),
-          const SizedBox(height: 12),
+          AppGap.md,
           AppTextField(
             controller: _limit,
             labelText: 'Card limit',
@@ -436,8 +459,9 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
               FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
             ],
           ),
-          const SizedBox(height: 10),
+          AppGap.sm,
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: AppTextField(
@@ -446,14 +470,15 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
                   prefixText: '${widget.currencySymbol} ',
                   variant: AppTextFieldVariant.amount,
                   dense: true,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              AppGap.hSm,
               Expanded(
                 child: AppTextField(
                   controller: _dueAmount,
@@ -461,8 +486,9 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
                   prefixText: '${widget.currencySymbol} ',
                   variant: AppTextFieldVariant.amount,
                   dense: true,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                   ],
@@ -470,7 +496,7 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          AppGap.md,
           Row(
             children: [
               Expanded(
@@ -480,7 +506,7 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
                   onChanged: (v) => setState(() => _statementDay = v),
                 ),
               ),
-              const SizedBox(width: 10),
+              AppGap.hSm,
               Expanded(
                 child: _DayPicker(
                   label: 'Due day',
@@ -490,7 +516,7 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          AppGap.sm,
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             title: const Text('Shared limit'),
@@ -498,9 +524,9 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
               otherCards.isEmpty
                   ? 'Mark shareable until another card is added'
                   : 'Link another card or leave unmapped',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
             ),
             value: _sharedEnabled,
             onChanged: (v) => setState(() {
@@ -520,59 +546,66 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
               prefixText: '${widget.currencySymbol} ',
               variant: AppTextFieldVariant.amount,
               dense: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Link with',
-              style: Theme.of(context).textTheme.labelMedium,
-            ),
-            const SizedBox(height: 6),
+            AppGap.sm,
+            const AppSectionHeader(title: 'Link with'),
+            AppGap.xs,
             if (otherCards.isEmpty)
               Text(
                 'No other cards yet.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
               )
             else
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
                 children: [
-                  ChoiceChip(
-                    label: const Text('None'),
+                  AppChip(
+                    label: 'None',
                     selected: _linkToCardId == null,
-                    onSelected: (_) => setState(() => _linkToCardId = null),
+                    onTap: () => setState(() => _linkToCardId = null),
                   ),
                   ...otherCards.map((c) {
-                    return ChoiceChip(
-                      label: Text(c.displayName),
+                    return AppChip(
+                      label: c.displayName,
                       selected: _linkToCardId == c.uuid,
-                      onSelected: (_) =>
-                          setState(() => _linkToCardId = c.uuid),
+                      onTap: () => setState(() => _linkToCardId = c.uuid),
                     );
                   }),
                 ],
               ),
           ],
-          const SizedBox(height: 16),
-          AnimatedButton(
-            label: _saving
-                ? 'Saving…'
-                : widget.existing == null
-                    ? 'Save card'
-                    : 'Save changes',
+          AppGap.md,
+          AppButton(
+            label: widget.existing == null ? 'Save card' : 'Save changes',
+            isLoading: _saving,
             onPressed: _saving ? null : _save,
           ),
-          const SizedBox(height: 8),
+          AppGap.xs,
         ],
       ),
     );
+  }
+
+  /// Tells the user whether the name they typed will produce a logo, so an
+  /// unrecognised spelling is visible before they save.
+  String? _bankHelper() {
+    final typed = _bank.text.trim();
+    if (typed.isEmpty) return null;
+    final brand = findBankBrand(typed);
+    if (brand == null) {
+      return 'No logo for this bank — a monogram will be used.';
+    }
+    if (!brand.hasLogo) return 'Shown as a ${brand.monogram} monogram.';
+    return '${brand.name} logo will be used.';
   }
 }
 
@@ -593,18 +626,21 @@ class _DayPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: Theme.of(context).textTheme.labelMedium),
-        const SizedBox(height: 6),
+        AppGap.xs,
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          height: AppSize.buttonHeightMd,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border.all(color: context.borderColor),
-            borderRadius: BorderRadius.circular(14),
-            color: context.surfaceColor,
+            borderRadius: AppRadius.brMd,
+            color: context.fieldFillColor,
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<int>(
               value: value,
               isExpanded: true,
+              borderRadius: AppRadius.brMd,
+              style: Theme.of(context).textTheme.bodyMedium,
               items: [
                 for (var d = 1; d <= 28; d++)
                   DropdownMenuItem(value: d, child: Text('Day $d')),

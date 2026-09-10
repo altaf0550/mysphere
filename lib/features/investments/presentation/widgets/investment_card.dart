@@ -21,7 +21,9 @@ class InvestmentCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final color = investment.isProfit ? context.inflowColor : context.outflowColor;
+    final color = investment.isProfit
+        ? context.inflowColor
+        : context.outflowColor;
     final money = ref.watch(currencyFormatterProvider);
     final icon = switch (investment.type) {
       InvestmentType.mutualFund => Icons.pie_chart_outline,
@@ -67,9 +69,7 @@ class InvestmentCard extends ConsumerWidget {
                         ),
                         Text(
                           '${investmentTypeLabel(investment.type)} · ${investmentPlanLabel(investment.plan)}',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
+                          style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.textSecondary),
                         ),
                       ],
@@ -80,16 +80,15 @@ class InvestmentCard extends ConsumerWidget {
                     children: [
                       Text(
                         money.format(investment.currentValue),
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       Text(
                         '${investment.isProfit ? '+' : ''}${investment.gainLossPercent.toStringAsFixed(1)}%',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: color,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          color: color,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -107,7 +106,9 @@ class InvestmentCard extends ConsumerWidget {
                     _Metric(
                       label: investment.hasPaymentInMonth(DateTime.now())
                           ? 'Paid this month'
-                          : (investment.isSipLive ? 'Monthly SIP' : 'SIP Stopped'),
+                          : (investment.isSipLive
+                                ? 'Monthly SIP'
+                                : 'SIP Stopped'),
                       value: money.format(
                         investment.hasPaymentInMonth(DateTime.now())
                             ? investment.sipPaidInMonth(DateTime.now())
@@ -125,12 +126,12 @@ class InvestmentCard extends ConsumerWidget {
                   Text(
                     investment.plan == InvestmentPlan.sip
                         ? investment.sipPayDay != null
-                            ? 'Pay day ${investment.sipPayDay}'
-                            : 'SIP ${AppDateUtils.dayMonth(investment.sipStartDate ?? investment.lastUpdated)}'
+                              ? 'Pay day ${investment.sipPayDay}'
+                              : 'SIP ${AppDateUtils.dayMonth(investment.sipStartDate ?? investment.lastUpdated)}'
                         : 'Invested ${AppDateUtils.dayMonth(investment.investedDate ?? investment.lastUpdated)}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
+                      color: context.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -143,8 +144,8 @@ class InvestmentCard extends ConsumerWidget {
                     child: Text(
                       investment.plan == InvestmentPlan.sip
                           ? (investment.hasPaymentInMonth(DateTime.now())
-                              ? 'Update SIP'
-                              : 'Record SIP')
+                                ? 'Update SIP'
+                                : 'Record SIP')
                           : 'Update',
                     ),
                   ),
@@ -172,16 +173,16 @@ class _Metric extends StatelessWidget {
       children: [
         Text(
           label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: context.textSecondary,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
         ),
         Text(
           value,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
-              ),
+            color: color,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );

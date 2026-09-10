@@ -87,7 +87,11 @@ class MonthAuditPdf {
           pw.Row(
             children: [
               pw.Expanded(
-                child: _statChip(fonts, 'Still owed to me', formatMoney(audit.owedToMe)),
+                child: _statChip(
+                  fonts,
+                  'Still owed to me',
+                  formatMoney(audit.owedToMe),
+                ),
               ),
               pw.SizedBox(width: 12),
               pw.Expanded(
@@ -132,7 +136,10 @@ class MonthAuditPdf {
           _sectionTitle(fonts, 'Cards'),
           pw.SizedBox(height: 8),
           if (audit.cardLines.isEmpty)
-            pw.Text('No cards on file.', style: fonts.text(size: 10, color: AppPdfTheme.muted))
+            pw.Text(
+              'No cards on file.',
+              style: fonts.text(size: 10, color: AppPdfTheme.muted),
+            )
           else
             _table(
               fonts,
@@ -175,7 +182,14 @@ class MonthAuditPdf {
           else
             _table(
               fonts,
-              headers: const ['Date', 'Title', 'Mode', 'Dir', 'Amount', 'Bucket'],
+              headers: const [
+                'Date',
+                'Title',
+                'Mode',
+                'Dir',
+                'Amount',
+                'Bucket',
+              ],
               rows: [
                 for (final t in audit.transactions)
                   [
@@ -221,13 +235,21 @@ class MonthAuditPdf {
       margin: const pw.EdgeInsets.only(bottom: 16),
       padding: const pw.EdgeInsets.only(bottom: 8),
       decoration: const pw.BoxDecoration(
-        border: pw.Border(bottom: pw.BorderSide(color: AppPdfTheme.line, width: 0.6)),
+        border: pw.Border(
+          bottom: pw.BorderSide(color: AppPdfTheme.line, width: 0.6),
+        ),
       ),
       child: pw.Row(
         children: [
-          pw.Text('My Sphere', style: fonts.text(size: 11, heavy: true, color: AppPdfTheme.teal)),
+          pw.Text(
+            'My Sphere',
+            style: fonts.text(size: 11, heavy: true, color: AppPdfTheme.teal),
+          ),
           pw.Spacer(),
-          pw.Text('Month-end audit', style: fonts.text(size: 10, color: AppPdfTheme.muted)),
+          pw.Text(
+            'Month-end audit',
+            style: fonts.text(size: 10, color: AppPdfTheme.muted),
+          ),
         ],
       ),
     );
@@ -238,7 +260,9 @@ class MonthAuditPdf {
       margin: const pw.EdgeInsets.only(top: 12),
       padding: const pw.EdgeInsets.only(top: 8),
       decoration: const pw.BoxDecoration(
-        border: pw.Border(top: pw.BorderSide(color: AppPdfTheme.line, width: 0.6)),
+        border: pw.Border(
+          top: pw.BorderSide(color: AppPdfTheme.line, width: 0.6),
+        ),
       ),
       child: pw.Row(
         children: [
@@ -259,11 +283,17 @@ class MonthAuditPdf {
   pw.Widget _kpiRow(AppPdfTheme fonts) {
     return pw.Row(
       children: [
-        pw.Expanded(child: _statChip(fonts, 'Income', formatMoney(audit.totalIncome))),
+        pw.Expanded(
+          child: _statChip(fonts, 'Income', formatMoney(audit.totalIncome)),
+        ),
         pw.SizedBox(width: 8),
-        pw.Expanded(child: _statChip(fonts, 'Outflow', formatMoney(audit.totalOutflow))),
+        pw.Expanded(
+          child: _statChip(fonts, 'Outflow', formatMoney(audit.totalOutflow)),
+        ),
         pw.SizedBox(width: 8),
-        pw.Expanded(child: _statChip(fonts, 'Available', formatMoney(audit.available))),
+        pw.Expanded(
+          child: _statChip(fonts, 'Available', formatMoney(audit.available)),
+        ),
       ],
     );
   }
@@ -287,7 +317,11 @@ class MonthAuditPdf {
     );
   }
 
-  pw.Widget _kvCard(AppPdfTheme fonts, String title, List<(String, double)> rows) {
+  pw.Widget _kvCard(
+    AppPdfTheme fonts,
+    String title,
+    List<(String, double)> rows,
+  ) {
     return pw.Container(
       padding: const pw.EdgeInsets.all(10),
       decoration: pw.BoxDecoration(

@@ -9,7 +9,9 @@ final sinkingFundsProvider = StreamProvider<List<SinkingFund>>((ref) {
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user == null) return Stream.value(const []);
   final repo = ref.watch(sinkingFundRepositoryProvider);
-  return Stream.fromFuture(user.getIdToken()).asyncExpand((_) => repo.watchAll());
+  return Stream.fromFuture(
+    user.getIdToken(),
+  ).asyncExpand((_) => repo.watchAll());
 });
 
 class SinkingFundController extends AsyncNotifier<void> {
@@ -44,8 +46,9 @@ class SinkingFundController extends AsyncNotifier<void> {
         targetAmount: targetAmount,
         savedAmount: savedAmount,
         targetDate: targetDate,
-        description:
-            description?.trim().isEmpty == true ? null : description?.trim(),
+        description: description?.trim().isEmpty == true
+            ? null
+            : description?.trim(),
         contributions: contributions,
       ),
     );
@@ -83,9 +86,7 @@ class SinkingFundController extends AsyncNotifier<void> {
     );
 
     final updated = SinkingFund.withSyncedTotals(
-      fund.copyWith(
-        contributions: [...fund.contributions, contribution],
-      ),
+      fund.copyWith(contributions: [...fund.contributions, contribution]),
     );
     return saveFund(updated);
   }
@@ -93,5 +94,5 @@ class SinkingFundController extends AsyncNotifier<void> {
 
 final sinkingFundControllerProvider =
     AsyncNotifierProvider<SinkingFundController, void>(
-  SinkingFundController.new,
-);
+      SinkingFundController.new,
+    );

@@ -71,18 +71,14 @@ class SinkingFundCard extends ConsumerWidget {
                             fund.description!,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: context.textSecondary),
                           ),
                         ],
                         const SizedBox(height: 4),
                         Text(
                           'Target ${AppDateUtils.full(fund.targetDate)}',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
+                          style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.textSecondary),
                         ),
                       ],
@@ -91,9 +87,9 @@ class SinkingFundCard extends ConsumerWidget {
                   Text(
                     '${(fund.progress * 100).toStringAsFixed(0)}%',
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: context.inflowColor,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      color: context.inflowColor,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -114,15 +110,15 @@ class SinkingFundCard extends ConsumerWidget {
                     child: Text(
                       '${money.format(fund.savedAmount)} / ${money.format(fund.targetAmount)}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.textSecondary,
-                          ),
+                        color: context.textSecondary,
+                      ),
                     ),
                   ),
                   Text(
                     '${money.format(monthly)}/mo needed',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
+                      color: context.textSecondary,
+                    ),
                   ),
                 ],
               ),

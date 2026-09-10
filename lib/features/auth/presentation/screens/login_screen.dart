@@ -30,10 +30,25 @@ class _PhoneCountry {
 
 const _phoneCountries = <_PhoneCountry>[
   _PhoneCountry(code: 'IN', name: 'India', dialCode: '+91', flag: '🇮🇳'),
-  _PhoneCountry(code: 'US', name: 'United States', dialCode: '+1', flag: '🇺🇸'),
-  _PhoneCountry(code: 'GB', name: 'United Kingdom', dialCode: '+44', flag: '🇬🇧'),
+  _PhoneCountry(
+    code: 'US',
+    name: 'United States',
+    dialCode: '+1',
+    flag: '🇺🇸',
+  ),
+  _PhoneCountry(
+    code: 'GB',
+    name: 'United Kingdom',
+    dialCode: '+44',
+    flag: '🇬🇧',
+  ),
   _PhoneCountry(code: 'AE', name: 'UAE', dialCode: '+971', flag: '🇦🇪'),
-  _PhoneCountry(code: 'SA', name: 'Saudi Arabia', dialCode: '+966', flag: '🇸🇦'),
+  _PhoneCountry(
+    code: 'SA',
+    name: 'Saudi Arabia',
+    dialCode: '+966',
+    flag: '🇸🇦',
+  ),
   _PhoneCountry(code: 'SG', name: 'Singapore', dialCode: '+65', flag: '🇸🇬'),
   _PhoneCountry(code: 'AU', name: 'Australia', dialCode: '+61', flag: '🇦🇺'),
   _PhoneCountry(code: 'MY', name: 'Malaysia', dialCode: '+60', flag: '🇲🇾'),
@@ -76,7 +91,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   /// Builds E.164 number for Firebase Phone Auth.
   String _composedPhoneNumber() {
-    final raw = _identityController.text.trim().replaceAll(RegExp(r'[\s\-\(\)]'), '');
+    final raw = _identityController.text.trim().replaceAll(
+      RegExp(r'[\s\-\(\)]'),
+      '',
+    );
     if (raw.startsWith('+')) return raw;
 
     var national = raw.replaceAll(RegExp(r'\D'), '');
@@ -94,7 +112,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool get _passwordValid => _passwordController.text.isNotEmpty;
 
   bool get _signupValid =>
-      _nameController.text.trim().isNotEmpty && _passwordController.text.length >= 6;
+      _nameController.text.trim().isNotEmpty &&
+      _passwordController.text.length >= 6;
 
   @override
   void initState() {
@@ -154,68 +173,71 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _buildHeader() {
     final (title, subtitle) = switch (_step) {
       _LoginStep.identity => (
-          AppConstants.appName,
-          'Sign in with email or phone to continue.',
-        ),
+        AppConstants.appName,
+        'Sign in with email or phone to continue.',
+      ),
       _LoginStep.password => (
-          'Welcome back',
-          'Enter your password for\n$_resolvedEmail',
-        ),
+        'Welcome back',
+        'Enter your password for\n$_resolvedEmail',
+      ),
       _LoginStep.signup => (
-          'Create account',
-          'Set up your account for\n$_resolvedEmail',
-        ),
+        'Create account',
+        'Set up your account for\n$_resolvedEmail',
+      ),
       _LoginStep.googleOnly => (
-          'Google account found',
-          'This email uses Google Sign-In.\nContinue with Google to access $_resolvedEmail',
-        ),
+        'Google account found',
+        'This email uses Google Sign-In.\nContinue with Google to access $_resolvedEmail',
+      ),
       _LoginStep.phoneOtp => (
-          'Verify phone',
-          'Enter the OTP sent to\n$_resolvedPhone',
-        ),
+        'Verify phone',
+        'Enter the OTP sent to\n$_resolvedPhone',
+      ),
     };
 
     return Column(
       children: [
         if (_step == _LoginStep.identity)
           Center(
-            child: Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
-                gradient: context.brandGradient,
-                boxShadow: [context.softShadow],
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: Image.asset(
-                    'assets/images/app_icon.png',
-                    width: 88,
-                    height: 88,
-                    fit: BoxFit.cover,
+                child: Container(
+                  width: 88,
+                  height: 88,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(26),
+                    gradient: context.brandGradient,
+                    boxShadow: [context.softShadow],
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: Image.asset(
+                        'assets/images/app_icon.png',
+                        width: 88,
+                        height: 88,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ).animate().fadeIn(duration: 300.ms).scale(begin: const Offset(0.8, 0.8)),
+              )
+              .animate()
+              .fadeIn(duration: 300.ms)
+              .scale(begin: const Offset(0.8, 0.8)),
         if (_step == _LoginStep.identity) const SizedBox(height: 20),
         Text(
           title,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         Text(
           subtitle,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: context.textSecondary,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),
         ),
       ],
     );
@@ -251,7 +273,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             _CountryCodeField(
               selected: _selectedCountry,
               enabled: !_loading,
-              onChanged: (country) => setState(() => _selectedCountry = country),
+              onChanged: (country) =>
+                  setState(() => _selectedCountry = country),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -273,9 +296,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: 8),
         Text(
           'We’ll send OTP to ${_composedPhoneNumber()}',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: context.textSecondary,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
         ),
       ] else
         AppTextField(
@@ -330,9 +353,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         onPressed: _loading
             ? null
             : () => setState(() {
-                  _step = _LoginStep.signup;
-                  _passwordController.clear();
-                }),
+                _step = _LoginStep.signup;
+                _passwordController.clear();
+              }),
         child: const Text('Create a new account instead'),
       ),
     ];
@@ -372,9 +395,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         onPressed: _loading
             ? null
             : () => setState(() {
-                  _step = _LoginStep.password;
-                  _passwordController.clear();
-                }),
+                _step = _LoginStep.password;
+                _passwordController.clear();
+              }),
         child: const Text('Already have an account? Sign in'),
       ),
     ];
@@ -385,7 +408,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: context.accentTint.withValues(alpha: context.isDark ? 0.35 : 0.6),
+          color: context.accentTint.withValues(
+            alpha: context.isDark ? 0.35 : 0.6,
+          ),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: context.borderColor),
         ),
@@ -396,9 +421,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Expanded(
               child: Text(
                 'No password is set for this email. Use Google to sign in safely.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
               ),
             ),
           ],
@@ -430,7 +455,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       AnimatedButton(
         label: 'Verify & Sign In',
         isLoading: _loading,
-        onPressed: _otpController.text.trim().length == 6 ? _verifyPhoneOtp : null,
+        onPressed: _otpController.text.trim().length == 6
+            ? _verifyPhoneOtp
+            : null,
       ),
       const SizedBox(height: 12),
       TextButton(
@@ -448,9 +475,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             'or',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
           ),
         ),
         Expanded(child: Divider(color: context.borderColor)),
@@ -555,14 +582,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _resolvedPhone = phone;
     });
 
-    final (error, verificationId) =
-        await ref.read(authControllerProvider).sendPhoneOtp(phone);
+    final (error, verificationId) = await ref
+        .read(authControllerProvider)
+        .sendPhoneOtp(phone);
 
     if (!mounted) return;
     setState(() => _loading = false);
 
     if (error != null) {
-      await AppDialogManager.error(context, title: 'Phone Sign-In', message: error);
+      await AppDialogManager.error(
+        context,
+        title: 'Phone Sign-In',
+        message: error,
+      );
       return;
     }
 
@@ -586,15 +618,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (verificationId == null || code.length != 6) return;
 
     setState(() => _loading = true);
-    final error = await ref.read(authControllerProvider).verifyPhoneOtp(
-          verificationId: verificationId,
-          smsCode: code,
-        );
+    final error = await ref
+        .read(authControllerProvider)
+        .verifyPhoneOtp(verificationId: verificationId, smsCode: code);
     if (!mounted) return;
     setState(() => _loading = false);
 
     if (error != null) {
-      await AppDialogManager.error(context, title: 'Invalid OTP', message: error);
+      await AppDialogManager.error(
+        context,
+        title: 'Invalid OTP',
+        message: error,
+      );
       return;
     }
 
@@ -603,7 +638,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _signInWithPassword() async {
     setState(() => _loading = true);
-    final error = await ref.read(authControllerProvider).signInWithEmail(
+    final error = await ref
+        .read(authControllerProvider)
+        .signInWithEmail(
           email: _resolvedEmail,
           password: _passwordController.text,
         );
@@ -624,7 +661,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
         return;
       }
-      await AppDialogManager.error(context, title: 'Sign In Failed', message: error);
+      await AppDialogManager.error(
+        context,
+        title: 'Sign In Failed',
+        message: error,
+      );
       return;
     }
 
@@ -633,7 +674,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _createAccount() async {
     setState(() => _loading = true);
-    final error = await ref.read(authControllerProvider).registerWithEmail(
+    final error = await ref
+        .read(authControllerProvider)
+        .registerWithEmail(
           name: _nameController.text,
           email: _resolvedEmail,
           password: _passwordController.text,
@@ -645,7 +688,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (error.contains('already exists')) {
         setState(() => _step = _LoginStep.password);
       }
-      await AppDialogManager.error(context, title: 'Sign Up Failed', message: error);
+      await AppDialogManager.error(
+        context,
+        title: 'Sign Up Failed',
+        message: error,
+      );
       return;
     }
 
@@ -654,13 +701,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _google() async {
     setState(() => _loading = true);
-    final (error, isNew) =
-        await ref.read(authControllerProvider).signInWithGoogleDetailed();
+    final (error, isNew) = await ref
+        .read(authControllerProvider)
+        .signInWithGoogleDetailed();
     if (!mounted) return;
     setState(() => _loading = false);
 
     if (error != null) {
-      await AppDialogManager.error(context, title: 'Google Sign-In', message: error);
+      await AppDialogManager.error(
+        context,
+        title: 'Google Sign-In',
+        message: error,
+      );
       return;
     }
 
@@ -679,13 +731,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
 
     setState(() => _loading = true);
-    final error =
-        await ref.read(authControllerProvider).sendPasswordReset(_resolvedEmail);
+    final error = await ref
+        .read(authControllerProvider)
+        .sendPasswordReset(_resolvedEmail);
     if (!mounted) return;
     setState(() => _loading = false);
 
     if (error != null) {
-      await AppDialogManager.error(context, title: 'Reset Failed', message: error);
+      await AppDialogManager.error(
+        context,
+        title: 'Reset Failed',
+        message: error,
+      );
       return;
     }
 
@@ -723,7 +780,9 @@ class _AuthModeToggle extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: context.isDark ? const Color(0xFF182536) : const Color(0xFFF3F6FA),
+        color: context.isDark
+            ? const Color(0xFF182536)
+            : const Color(0xFFF3F6FA),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: context.borderColor),
       ),
@@ -778,9 +837,9 @@ class _ModeChip extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: selected ? Colors.white : context.textSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: selected ? Colors.white : context.textSecondary,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ),
@@ -810,7 +869,10 @@ class _CountryCodeField extends StatelessWidget {
           fillColor: context.isDark
               ? const Color(0xFF182536)
               : const Color(0xFFFDFEFF),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 4,
+          ),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(18),
@@ -842,8 +904,8 @@ class _CountryCodeField extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 )
@@ -858,8 +920,8 @@ class _CountryCodeField extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   )

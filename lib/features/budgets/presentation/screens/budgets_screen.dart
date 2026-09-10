@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/core/widgets/app_async_view.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
@@ -54,152 +56,157 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         actions: [
           if (view.valueOrNull?.hasAllocation == true)
             TextButton(
-              onPressed: () => showAllocateSalarySheet(
-                context,
-                ref,
-                isEdit: true,
-              ),
+              onPressed: () =>
+                  showAllocateSalarySheet(context, ref, isEdit: true),
               child: const Text('Edit'),
             ),
         ],
       ),
-      body: view.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
-        data: (data) {
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
-            children: [
-              _MonthSwitcher(month: month),
-              const SizedBox(height: 12),
-              Text(
-                'Split salary into categories. Unused category money becomes savings only when the month ends. Until then savings stays from past months only.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
+      body: SafeArea(
+        top: false,
+        child: view.when(
+          loading: () => const AppListSkeleton(),
+          error: (e, _) => AppErrorState(
+            title: 'Could not load your budgets',
+            message: describeError(e),
+            onRetry: () => ref.invalidate(monthBudgetViewProvider),
+          ),
+          data: (data) {
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.xs,
+                AppSpacing.lg,
+                AppSpacing.scrollBottom,
               ),
-              const SizedBox(height: 16),
-              _SummaryGrid(data: data, money: money),
-              const SizedBox(height: 16),
-              if (!data.hasAllocation)
-                CustomCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _MonthSwitcher(month: month),
+                const SizedBox(height: 12),
+                Text(
+                  'Split salary into categories. Unused category money becomes savings only when the month ends. Until then savings stays from past months only.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
+                ),
+                const SizedBox(height: 16),
+                _SummaryGrid(data: data, money: money),
+                const SizedBox(height: 16),
+                if (!data.hasAllocation)
+                  CustomCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Set this month’s plan',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          data.savings.balance > 0
+                              ? 'You have ${money.format(data.savings.balance)} savings carried from earlier unused budgets.'
+                              : 'Enter salary, then assign amounts to Food, Housing, etc.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.textSecondary),
+                        ),
+                        const SizedBox(height: 12),
+                        AnimatedButton(
+                          label: 'Allocate salary',
+                          onPressed: () =>
+                              showAllocateSalarySheet(context, ref),
+                        ),
+                      ],
+                    ),
+                  )
+                else ...[
+                  Row(
                     children: [
-                      Text(
-                        'Set this month’s plan',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      Expanded(
+                        child: Text(
+                          data.isClosed
+                              ? 'Settled for next month'
+                              : 'Category envelopes',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        data.savings.balance > 0
-                            ? 'You have ${money.format(data.savings.balance)} savings carried from earlier unused budgets.'
-                            : 'Enter salary, then assign amounts to Food, Housing, etc.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: context.textSecondary,
-                            ),
-                      ),
-                      const SizedBox(height: 12),
-                      AnimatedButton(
-                        label: 'Allocate salary',
-                        onPressed: () => showAllocateSalarySheet(context, ref),
+                      TextButton.icon(
+                        onPressed: () =>
+                            showAllocateSalarySheet(context, ref, isEdit: true),
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        label: const Text('Edit plan'),
                       ),
                     ],
                   ),
-                )
-              else ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        data.isClosed
-                            ? 'Settled for next month'
-                            : 'Category envelopes',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => showAllocateSalarySheet(
+                  const SizedBox(height: 4),
+                  ...data.categories.map(
+                    (c) => _BudgetCategoryCard(
+                      item: c,
+                      money: money,
+                      currencySymbol: symbol,
+                      canEdit: true,
+                      onEdit: () => _editCategory(
                         context,
                         ref,
-                        isEdit: true,
+                        item: c,
+                        currencySymbol: symbol,
                       ),
-                      icon: const Icon(Icons.edit_outlined, size: 16),
-                      label: const Text('Edit plan'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                ...data.categories.map(
-                  (c) => _BudgetCategoryCard(
-                    item: c,
-                    money: money,
-                    currencySymbol: symbol,
-                    canEdit: true,
-                    onEdit: () => _editCategory(
-                      context,
-                      ref,
-                      item: c,
-                      currencySymbol: symbol,
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                CustomCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        data.isClosed
-                            ? 'Savings update (automatic)'
-                            : 'Next month automatic roll',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        data.isClosed
-                            ? 'This past month already moved unused budget into savings.'
-                            : 'Savings stays 0 for a fresh month. When this month ends, unused budgets move to savings automatically.',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: context.textSecondary,
-                            ),
-                      ),
-                      const SizedBox(height: 10),
-                      _kv(
-                        context,
-                        'Unused budgets → savings',
-                        money.format(
+                  const SizedBox(height: 12),
+                  CustomCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
                           data.isClosed
-                              ? (data.period?.spareToSavings ?? 0)
-                              : data.projectedSpare,
+                              ? 'Savings update (automatic)'
+                              : 'Next month automatic roll',
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
-                        context.inflowColor,
-                      ),
-                      _kv(
-                        context,
-                        'Overspend ← savings',
-                        money.format(
+                        const SizedBox(height: 6),
+                        Text(
                           data.isClosed
-                              ? (data.period?.overspendFromSavings ?? 0)
-                              : data.projectedCoveredFromSavings,
+                              ? 'This past month already moved unused budget into savings.'
+                              : 'Savings stays 0 for a fresh month. When this month ends, unused budgets move to savings automatically.',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: context.textSecondary),
                         ),
-                        context.warningColor,
-                      ),
-                      if (!data.isClosed &&
-                          data.projectedUncoveredOverspend > 0)
+                        const SizedBox(height: 10),
                         _kv(
                           context,
-                          'Still uncovered',
-                          money.format(data.projectedUncoveredOverspend),
-                          context.outflowColor,
+                          'Unused budgets → savings',
+                          money.format(
+                            data.isClosed
+                                ? (data.period?.spareToSavings ?? 0)
+                                : data.projectedSpare,
+                          ),
+                          context.inflowColor,
                         ),
-                    ],
+                        _kv(
+                          context,
+                          'Overspend ← savings',
+                          money.format(
+                            data.isClosed
+                                ? (data.period?.overspendFromSavings ?? 0)
+                                : data.projectedCoveredFromSavings,
+                          ),
+                          context.warningColor,
+                        ),
+                        if (!data.isClosed &&
+                            data.projectedUncoveredOverspend > 0)
+                          _kv(
+                            context,
+                            'Still uncovered',
+                            money.format(data.projectedUncoveredOverspend),
+                            context.outflowColor,
+                          ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showAllocateSalarySheet(
@@ -221,12 +228,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
     );
   }
 
-  Widget _kv(
-    BuildContext context,
-    String label,
-    String value,
-    Color color,
-  ) {
+  Widget _kv(BuildContext context, String label, String value, Color color) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
@@ -234,17 +236,17 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           Expanded(
             child: Text(
               label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
           ),
           Text(
             value,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -274,9 +276,9 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           children: [
             Text(
               'Change this category’s share of this month’s salary.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
             ),
             const SizedBox(height: 16),
             AppTextField(
@@ -285,8 +287,9 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
               prefixText: '$currencySymbol ',
               variant: AppTextFieldVariant.amount,
               autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
               ],
@@ -330,8 +333,10 @@ class _MonthSwitcher extends ConsumerWidget {
       children: [
         IconButton(
           onPressed: () {
-            ref.read(selectedMonthProvider.notifier).state =
-                DateTime(month.year, month.month - 1);
+            ref.read(selectedMonthProvider.notifier).state = DateTime(
+              month.year,
+              month.month - 1,
+            );
           },
           icon: const Icon(Icons.chevron_left_rounded),
         ),
@@ -339,15 +344,17 @@ class _MonthSwitcher extends ConsumerWidget {
           child: Text(
             AppDateUtils.monthYear(month),
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
         IconButton(
           onPressed: () {
-            ref.read(selectedMonthProvider.notifier).state =
-                DateTime(month.year, month.month + 1);
+            ref.read(selectedMonthProvider.notifier).state = DateTime(
+              month.year,
+              month.month + 1,
+            );
           },
           icon: const Icon(Icons.chevron_right_rounded),
         ),
@@ -412,27 +419,27 @@ class _SummaryGrid extends StatelessWidget {
             data.unassignedSalary > 0
                 ? 'This month leftover ${money.format(data.leftoverThisMonth + data.unassignedSalary)} moves to savings next month (not savings yet).'
                 : 'Unused budgets ${money.format(data.leftoverThisMonth)} move to savings next month (not savings yet).',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
           ),
         ],
         if (!data.isClosed && data.projectedCoveredFromSavings > 0) ...[
           const SizedBox(height: 4),
           Text(
             'Overspend ${money.format(data.projectedCoveredFromSavings)} would use savings',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.warningColor,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: context.warningColor),
           ),
         ],
         if (data.carriedSavings == 0 && !data.isClosed) ...[
           const SizedBox(height: 4),
           Text(
             'Savings is 0 until a past month ends and unused budget rolls over.',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
           ),
         ],
       ],
@@ -467,9 +474,9 @@ class _MiniStat extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
           ),
           const SizedBox(height: 4),
           Text(
@@ -477,9 +484,9 @@ class _MiniStat extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -515,7 +522,8 @@ class _BudgetCategoryCard extends StatelessWidget {
     final statusLabel = switch (item.status) {
       BudgetDisciplineStatus.over =>
         'Over by ${money.format(item.overspend)} · taking from savings',
-      BudgetDisciplineStatus.near => 'Almost used · left ${money.format(item.spare)}',
+      BudgetDisciplineStatus.near =>
+        'Almost used · left ${money.format(item.spare)}',
       BudgetDisciplineStatus.under =>
         'Left ${money.format(item.spare)} → savings next month',
       BudgetDisciplineStatus.unset => 'Not allocated · tap Edit',
@@ -534,8 +542,10 @@ class _BudgetCategoryCard extends StatelessWidget {
                 Container(
                   width: 10,
                   height: 10,
-                  decoration:
-                      BoxDecoration(color: color, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -548,9 +558,9 @@ class _BudgetCategoryCard extends StatelessWidget {
                   item.limit == null
                       ? money.format(item.spent)
                       : '${money.format(item.spent)} / ${money.format(item.limit!)}',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 if (canEdit) ...[
                   const SizedBox(width: 4),
@@ -583,9 +593,9 @@ class _BudgetCategoryCard extends StatelessWidget {
             Text(
               statusLabel,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: statusColor,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: statusColor,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -603,14 +613,16 @@ Future<void> showAllocateSalarySheet(
   final month = ref.read(selectedMonthProvider);
   final view = ref.read(monthBudgetViewProvider).valueOrNull;
   final templates = <String, double>{
-    for (final b in ref.read(categoryBudgetsProvider).valueOrNull ??
-        const <CategoryBudget>[])
+    for (final b
+        in ref.read(categoryBudgetsProvider).valueOrNull ??
+            const <CategoryBudget>[])
       b.categoryId: b.monthlyLimit,
   };
   final existing = <String, double>{
     ...(view?.period?.allocations ?? templates),
   };
-  final salaryPrefill = view?.period?.salaryAmount ??
+  final salaryPrefill =
+      view?.period?.salaryAmount ??
       await ref.read(budgetControllerProvider).salaryIncomeForMonth(month);
   final savings = view?.savings.balance ?? 0;
 
@@ -686,12 +698,11 @@ class _AllocateSalarySheetState extends ConsumerState<_AllocateSalarySheet> {
   double get _salary => double.tryParse(_salaryController.text.trim()) ?? 0;
 
   Map<String, double> get _allocations => {
-        for (final e in _controllers.entries)
-          e.key: double.tryParse(e.value.text.trim()) ?? 0,
-      };
+    for (final e in _controllers.entries)
+      e.key: double.tryParse(e.value.text.trim()) ?? 0,
+  };
 
-  double get _allocatedTotal =>
-      _allocations.values.fold(0.0, (s, v) => s + v);
+  double get _allocatedTotal => _allocations.values.fold(0.0, (s, v) => s + v);
 
   double get _toSavings {
     final left = _salary - _allocatedTotal;
@@ -706,7 +717,9 @@ class _AllocateSalarySheetState extends ConsumerState<_AllocateSalarySheet> {
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
-    final err = await ref.read(budgetControllerProvider).allocateSalary(
+    final err = await ref
+        .read(budgetControllerProvider)
+        .allocateSalary(
           month: widget.month,
           salaryAmount: _salary,
           allocations: _allocations,
@@ -742,18 +755,18 @@ class _AllocateSalarySheetState extends ConsumerState<_AllocateSalarySheet> {
         children: [
           Text(
             'Split this month’s salary into categories. Unused amounts become savings only after the month ends — not right away.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
           ),
           if (widget.savingsBalance > 0) ...[
             const SizedBox(height: 10),
             Text(
               'Carried savings: ${money.format(widget.savingsBalance)}',
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: context.portfolioColor,
-                    fontWeight: FontWeight.w700,
-                  ),
+                color: context.portfolioColor,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
           const SizedBox(height: 16),
@@ -778,8 +791,9 @@ class _AllocateSalarySheetState extends ConsumerState<_AllocateSalarySheet> {
                 prefixText: '${widget.currencySymbol} ',
                 variant: AppTextFieldVariant.amount,
                 dense: true,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                 ],
@@ -791,22 +805,20 @@ class _AllocateSalarySheetState extends ConsumerState<_AllocateSalarySheet> {
             overAllocated
                 ? 'Over by ${money.format(_fromSavings)} — reduce categories or raise salary'
                 : _toSavings > 0
-                    ? 'Unassigned this month: ${money.format(_toSavings)} (→ savings next month)'
-                    : 'Fully allocated',
+                ? 'Unassigned this month: ${money.format(_toSavings)} (→ savings next month)'
+                : 'Fully allocated',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: overAllocated
-                      ? context.outflowColor
-                      : context.inflowColor,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: overAllocated ? context.outflowColor : context.inflowColor,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 12),
           AnimatedButton(
             label: _saving
                 ? 'Saving…'
                 : widget.isEdit
-                    ? 'Save changes'
-                    : 'Save allocation',
+                ? 'Save changes'
+                : 'Save allocation',
             onPressed: canSave ? _save : null,
           ),
           const SizedBox(height: 8),
