@@ -5,6 +5,7 @@ import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 
 class LendRecordTile extends ConsumerWidget {
@@ -134,6 +135,8 @@ class LendRecordTile extends ConsumerWidget {
                         Text(
                           record.status == LendStatus.settled
                               ? 'Settled'
+                              : record.isFinance
+                              ? 'Payable till today'
                               : 'Remaining',
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
@@ -315,8 +318,11 @@ class LendRecordTile extends ConsumerWidget {
       if (ledger != null &&
           !ledger.isSettled &&
           ledger.accruedInterest + ledger.unpaidInterest > 0) {
+        final days = ledger.accrualDays;
         parts.add(
-          'Interest ${money.format(ledger.accruedInterest + ledger.unpaidInterest)}',
+          days > 0
+              ? 'Interest till today ${money.format(ledger.accruedInterest + ledger.unpaidInterest)} ($days days)'
+              : 'Interest ${money.format(ledger.accruedInterest + ledger.unpaidInterest)}',
         );
       }
       final next = ledger?.nextInterestDueDate;
@@ -341,19 +347,28 @@ class LendRecordTile extends ConsumerWidget {
         if (record.interestRatePerHundred != null)
           '${record.interestRatePerHundred}/100 mo',
       ];
+      final extra = record.financeRunningExtraInterest;
+      if (extra > 0) {
+        final days = financeDaysPastScheduleEnd(
+          schedule: record.financeInstallments,
+        );
+        parts.add('Extra ${money.format(extra)} after due ($days days)');
+      }
       final next = record.nextDueFinanceInstallment;
       if (next != null) {
         parts.add(
           'Next ${AppDateUtils.dayMonth(next.dueDate)} · ${money.format(next.needToPay)}',
         );
-        final overdue = next.status == FinanceInstallmentStatus.overdue;
-        return (
-          parts.join(' · '),
-          overdue ? context.outflowColor : context.textSecondary,
-        );
       }
       if (parts.isNotEmpty) {
-        return (parts.join(' · '), context.textSecondary);
+        return (
+          parts.join(' · '),
+          extra > 0 ||
+                  (next != null &&
+                      next.status == FinanceInstallmentStatus.overdue)
+              ? context.outflowColor
+              : context.textSecondary,
+        );
       }
     }
 

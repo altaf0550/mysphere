@@ -74,6 +74,43 @@ void main() {
         20,
       );
     });
+
+    test('unpaid loan keeps charging until today, past every due date', () {
+      // Taken 4 Mar; 6 month-ends pass; 12 extra days → 16 Sep.
+      final start = DateTime(2026, 3, 4);
+      final asOf = DateTime(2026, 9, 16);
+      final days = financeAccrualDays(start, asOf);
+      expect(days, 196);
+
+      final ledger = snapshotFinanceLedger(
+        originalPrincipal: 100000,
+        ratePerHundredPerMonth: 2,
+        startDate: start,
+        payments: const [],
+        asOf: asOf,
+      );
+      // 100000 * 0.02 * (196/30) = 13066.67
+      expect(ledger.accrualDays, 196);
+      expect(ledger.accruedInterest, 13066.67);
+      expect(ledger.amountDue, 113066.67);
+      expect(ledger.isSettled, isFalse);
+    });
+
+    test('a round-off payment smaller than payable is allowed', () {
+      final start = DateTime(2026, 3, 4);
+      final paidOn = DateTime(2026, 9, 16);
+      final payments = replayFinancePayments(
+        originalPrincipal: 100000,
+        ratePerHundredPerMonth: 2,
+        startDate: start,
+        payments: [FinancePayment(uuid: 'p1', date: paidOn, amount: 113000)],
+      );
+
+      expect(payments.first.amount, 113000);
+      expect(payments.first.interestPortion, 13066.67);
+      expect(payments.first.principalPortion, 99933.33);
+      expect(payments.first.principalAfter, 66.67);
+    });
   });
 
   group('finance setup tenure', () {
@@ -130,6 +167,36 @@ void main() {
       );
       expect(withTenure, isNotNull);
       expect(withTenure!.schedule, hasLength(12));
+    });
+
+    test('interest continues for 12 days after a 6-month schedule ends', () {
+      final schedule = buildFinanceSchedule(
+        principalAmount: 100000,
+        ratePerHundredPerMonth: 2,
+        tenureMonths: 6,
+        style: FinanceRepaymentStyle.interestOnlyThenPrincipal,
+        startDate: DateTime(2026, 3, 4),
+      );
+      final extra = financePostScheduleInterest(
+        originalPrincipal: 100000,
+        ratePerHundredPerMonth: 2,
+        schedule: schedule,
+        asOf: DateTime(2026, 9, 16),
+      );
+      expect(
+        financeDaysPastScheduleEnd(
+          schedule: schedule,
+          asOf: DateTime(2026, 9, 16),
+        ),
+        12,
+      );
+      // 100000 * 0.02 * (12/30) = 800
+      expect(extra, 800);
+    });
+
+    test('round-off suggestions skip the exact figure', () {
+      expect(financeRoundOffSuggestions(113066.67), [113100, 113000]);
+      expect(financeRoundOffSuggestions(50), isEmpty);
     });
   });
 }

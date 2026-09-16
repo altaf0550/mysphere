@@ -84,6 +84,29 @@ class FinanceLedgerSnapshot {
 double roundFinanceMoney(double value) =>
     double.parse(value.toStringAsFixed(2));
 
+/// Nearest [step] rupees. Used when someone pays a round figure instead of
+/// the exact running total.
+double roundFinanceToNearest(double value, double step) {
+  if (step <= 0) return roundFinanceMoney(value);
+  return roundFinanceMoney((value / step).round() * step);
+}
+
+/// Suggested round-offs for a payable amount: nearest 100 and 1,000, skipping
+/// duplicates of the exact figure or zero.
+List<double> financeRoundOffSuggestions(double amountDue) {
+  if (amountDue <= 0) return const [];
+  final exact = roundFinanceMoney(amountDue);
+  final seen = <double>{exact};
+  final out = <double>[];
+  for (final step in const [100.0, 1000.0]) {
+    if (exact < step) continue;
+    final rounded = roundFinanceToNearest(exact, step);
+    if (rounded <= 0 || !seen.add(rounded)) continue;
+    out.add(rounded);
+  }
+  return out;
+}
+
 DateTime financeDateOnly(DateTime date) =>
     DateTime(date.year, date.month, date.day);
 
@@ -331,6 +354,68 @@ List<FinanceInstallment> rebuildFinanceSchedulePreservingPayments({
       note: old?.note,
     );
   }).toList();
+}
+
+/// Principal still outstanding on a fixed installment schedule, after treating
+/// each payment as interest first (same rule as reducing-balance).
+double outstandingFinancePrincipal({
+  required double originalPrincipal,
+  required List<FinanceInstallment> schedule,
+}) {
+  var paidToPrincipal = 0.0;
+  for (final entry in schedule) {
+    final leftover = entry.paidAmount - entry.interestDue;
+    if (leftover <= 0) continue;
+    paidToPrincipal += leftover < entry.principalDue
+        ? leftover
+        : entry.principalDue;
+  }
+  final left = originalPrincipal - paidToPrincipal;
+  return left < 0 ? 0 : roundFinanceMoney(left);
+}
+
+/// Extra interest after the last scheduled due date.
+///
+/// A 6-month loan whose last due was 12 days ago still earns those 12 days
+/// on whatever principal is left. Months that already have an installment
+/// are not counted twice.
+double financePostScheduleInterest({
+  required double originalPrincipal,
+  required double ratePerHundredPerMonth,
+  required List<FinanceInstallment> schedule,
+  DateTime? asOf,
+}) {
+  if (schedule.isEmpty ||
+      originalPrincipal <= 0 ||
+      ratePerHundredPerMonth <= 0) {
+    return 0;
+  }
+  var lastDue = schedule.first.dueDate;
+  for (final entry in schedule) {
+    if (entry.dueDate.isAfter(lastDue)) lastDue = entry.dueDate;
+  }
+  final days = financeAccrualDays(lastDue, asOf ?? DateTime.now());
+  if (days <= 0) return 0;
+  return financeAccruedInterest(
+    outstandingPrincipal: outstandingFinancePrincipal(
+      originalPrincipal: originalPrincipal,
+      schedule: schedule,
+    ),
+    ratePerHundredPerMonth: ratePerHundredPerMonth,
+    days: days,
+  );
+}
+
+int financeDaysPastScheduleEnd({
+  required List<FinanceInstallment> schedule,
+  DateTime? asOf,
+}) {
+  if (schedule.isEmpty) return 0;
+  var lastDue = schedule.first.dueDate;
+  for (final entry in schedule) {
+    if (entry.dueDate.isAfter(lastDue)) lastDue = entry.dueDate;
+  }
+  return financeAccrualDays(lastDue, asOf ?? DateTime.now());
 }
 
 DateTime financeAddMonths(DateTime date, int months) {

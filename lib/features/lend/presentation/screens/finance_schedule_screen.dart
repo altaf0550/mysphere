@@ -10,6 +10,7 @@ import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/widgets/app_async_view.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/app_chip.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_installment.dart';
@@ -213,15 +214,15 @@ class _FinanceScheduleBody extends ConsumerWidget {
                   _moneyRow(
                     context,
                     ledger.accrualDays == 0
-                        ? 'Interest accrued'
-                        : 'Interest accrued (${ledger.accrualDays} days)',
+                        ? 'Interest till today'
+                        : 'Interest till today (${ledger.accrualDays} days)',
                     money.format(
                       ledger.accruedInterest + ledger.unpaidInterest,
                     ),
                   ),
                   _moneyRow(
                     context,
-                    'Amount due now',
+                    'Payable till today',
                     money.format(ledger.amountDue),
                     emphasize: true,
                   ),
@@ -251,7 +252,14 @@ class _FinanceScheduleBody extends ConsumerWidget {
                     context,
                     'Remaining',
                     money.format(record.remaining),
+                    emphasize: true,
                   ),
+                  if (record.financeRunningExtraInterest > 0)
+                    _moneyRow(
+                      context,
+                      'Extra after last due (${financeDaysPastScheduleEnd(schedule: record.financeInstallments)} days)',
+                      money.format(record.financeRunningExtraInterest),
+                    ),
                 ],
                 if (record.dueDate != null)
                   _moneyRow(
@@ -277,7 +285,7 @@ class _FinanceScheduleBody extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Enter any amount on any date. Interest till that date is taken first; the rest reduces principal.',
+              'Payable till today includes interest for every day since the last payment — even after a due date has passed. Pay that amount, a round figure, or any amount you settle.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: context.textSecondary,
                 height: 1.35,
@@ -339,6 +347,14 @@ class _FinanceScheduleBody extends ConsumerWidget {
     WidgetRef ref,
     FinanceInstallment entry,
   ) async {
+    final extra = record.financeRunningExtraInterest;
+    final lastNumber = record.financeInstallments.isEmpty
+        ? 0
+        : record.financeInstallments
+              .map((e) => e.number)
+              .reduce((a, b) => a > b ? a : b);
+    final extraOnThis = entry.number == lastNumber ? extra : 0.0;
+    final suggested = roundFinanceMoney(entry.needToPay + extraOnThis);
     final amountController = TextEditingController(
       text: entry.paidAmount == 0 ? '' : entry.paidAmount.toStringAsFixed(0),
     );
@@ -368,6 +384,26 @@ class _FinanceScheduleBody extends ConsumerWidget {
               context,
               'Need to Pay',
               ref.read(currencyFormatterProvider).format(entry.needToPay),
+            ),
+            if (extraOnThis > 0)
+              _moneyRow(
+                context,
+                'Extra till today',
+                ref.read(currencyFormatterProvider).format(extraOnThis),
+              ),
+            if (extraOnThis > 0)
+              _moneyRow(
+                context,
+                'Payable till today',
+                ref.read(currencyFormatterProvider).format(suggested),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              'Pay the suggested amount, a round figure, or any amount you settle.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.textSecondary,
+                height: 1.35,
+              ),
             ),
             const SizedBox(height: 12),
             AppTextField(
@@ -545,14 +581,31 @@ class _ReducingPaymentFormState extends ConsumerState<_ReducingPaymentForm> {
     );
   }
 
+  void _fillAmount(double amount) {
+    final text = amount == amount.roundToDouble()
+        ? amount.toStringAsFixed(0)
+        : amount.toStringAsFixed(2);
+    _amountController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
     final asOf = _asOf;
+    final payable = asOf?.amountDue ?? 0;
+    final interestDue = asOf == null
+        ? 0.0
+        : roundFinanceMoney(asOf.accruedInterest + asOf.unpaidInterest);
+    final typed = double.tryParse(_amountController.text.trim());
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (asOf != null) ...[
             _row(
@@ -565,7 +618,47 @@ class _ReducingPaymentFormState extends ConsumerState<_ReducingPaymentForm> {
               asOf.accrualDays == 0
                   ? 'Interest till this date'
                   : 'Interest till this date (${asOf.accrualDays} days)',
-              widget.money.format(asOf.accruedInterest + asOf.unpaidInterest),
+              widget.money.format(interestDue),
+            ),
+            _row(context, 'Payable on this date', widget.money.format(payable)),
+            const SizedBox(height: 8),
+            Text(
+              'Suggested only — pay this, a round-off, or any amount you both agree. Interest till the paid date is taken first; the rest reduces principal.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.textSecondary,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (payable > 0)
+                  AppChip(
+                    label: 'Pay in full',
+                    dense: true,
+                    selected: typed == payable,
+                    color: context.warningColor,
+                    onTap: () => _fillAmount(payable),
+                  ),
+                if (interestDue > 0.005 && interestDue < payable)
+                  AppChip(
+                    label: 'Interest only',
+                    dense: true,
+                    selected: typed == interestDue,
+                    color: context.warningColor,
+                    onTap: () => _fillAmount(interestDue),
+                  ),
+                for (final round in financeRoundOffSuggestions(payable))
+                  AppChip(
+                    label: widget.money.formatTrim(round),
+                    dense: true,
+                    selected: typed == round,
+                    color: context.warningColor,
+                    onTap: () => _fillAmount(round),
+                  ),
+              ],
             ),
             const SizedBox(height: 12),
           ],

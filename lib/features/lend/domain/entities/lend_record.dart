@@ -110,7 +110,27 @@ class LendRecord {
   double get remaining {
     final ledger = financeLedger;
     if (ledger != null) return ledger.amountDue;
+    if (hasFinanceSchedule) {
+      return roundFinanceMoney(
+        totalAmount - paidAmount + financeRunningExtraInterest,
+      );
+    }
     return totalAmount - paidAmount;
+  }
+
+  /// Days of interest after the last scheduled due, when the loan is still open.
+  double get financeRunningExtraInterest {
+    if (!hasFinanceSchedule) return 0;
+    final principal = principalAmount;
+    final rate = interestRatePerHundred;
+    if (principal == null || principal <= 0 || rate == null || rate <= 0) {
+      return 0;
+    }
+    return financePostScheduleInterest(
+      originalPrincipal: principal,
+      ratePerHundredPerMonth: rate,
+      schedule: financeInstallments,
+    );
   }
 
   double get progress {
@@ -331,10 +351,8 @@ class LendRecord {
       0.0,
       (sum, e) => sum + e.paidAmount,
     );
-    return record.copyWith(
-      paidAmount: paid,
-      status: _statusFor(paid, record.totalAmount),
-    );
+    final due = record.totalAmount + record.financeRunningExtraInterest;
+    return record.copyWith(paidAmount: paid, status: _statusFor(paid, due));
   }
 
   static LendStatus _statusFor(double paid, double total) {
