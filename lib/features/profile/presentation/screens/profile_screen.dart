@@ -237,6 +237,35 @@ class ProfileScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 24),
               _SectionTitle(
+                title: 'Tools',
+                subtitle: 'Calculators you can use without saving a record.',
+              ),
+              CustomCard(
+                radius: 24,
+                child: Column(
+                  children: [
+                    _NavigationTile(
+                      icon: AppIcons.calculator,
+                      accent: context.inflowColor,
+                      title: 'Interest calculator',
+                      subtitle: 'Simple interest · local ₹ or bank %',
+                      value: 'Open',
+                      onTap: () => context.push('/tools/interest'),
+                    ),
+                    const Divider(height: 1),
+                    _NavigationTile(
+                      icon: AppIcons.tools,
+                      accent: context.portfolioColor,
+                      title: 'All tools',
+                      subtitle: 'Everyday money calculators',
+                      value: 'Open',
+                      onTap: () => context.push('/tools'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              _SectionTitle(
                 title: 'Login methods',
                 subtitle:
                     'Link email and phone to the same account so you never create a duplicate.',

@@ -418,6 +418,88 @@ int financeDaysPastScheduleEnd({
   return financeAccrualDays(lastDue, asOf ?? DateTime.now());
 }
 
+/// How local ₹ interest is counted: full months on the start-date anniversary,
+/// then leftover calendar days at 1/30 of a month.
+///
+/// 3 March → 16 September is 6 months + 13 days (not 197 ÷ 30). That is the
+/// same rule Split & Lend uses for a 6-month schedule plus extra days after
+/// the last due date.
+class LocalRupeePeriod {
+  const LocalRupeePeriod({
+    required this.months,
+    required this.leftoverDays,
+    required this.calendarDays,
+  });
+
+  final int months;
+  final int leftoverDays;
+  final int calendarDays;
+
+  bool get isEmpty => months <= 0 && leftoverDays <= 0;
+
+  String get chargedLabel {
+    final parts = <String>[];
+    if (months > 0) parts.add(months == 1 ? '1 month' : '$months months');
+    if (leftoverDays > 0) {
+      parts.add(leftoverDays == 1 ? '1 day' : '$leftoverDays days');
+    }
+    if (parts.isEmpty) return '0 days';
+    return parts.join(' + ');
+  }
+}
+
+LocalRupeePeriod localRupeePeriod(DateTime from, DateTime to) {
+  final start = financeDateOnly(from);
+  final end = financeDateOnly(to);
+  final calendarDays = financeAccrualDays(start, end);
+  if (calendarDays <= 0) {
+    return const LocalRupeePeriod(
+      months: 0,
+      leftoverDays: 0,
+      calendarDays: 0,
+    );
+  }
+
+  var months = 0;
+  var cursor = start;
+  while (true) {
+    final next = financeAddMonths(cursor, 1);
+    if (next.isAfter(end)) break;
+    months += 1;
+    cursor = next;
+    if (months > 1200) break;
+  }
+
+  return LocalRupeePeriod(
+    months: months,
+    leftoverDays: financeAccrualDays(cursor, end),
+    calendarDays: calendarDays,
+  );
+}
+
+/// Monthly interest × complete month-anniversaries, plus leftover days at
+/// [financeAccruedInterest]. Matches Split & Lend scheduled interest.
+double localRupeeSimpleInterest({
+  required double principal,
+  required double ratePerHundredPerMonth,
+  required DateTime from,
+  required DateTime to,
+}) {
+  final period = localRupeePeriod(from, to);
+  if (principal <= 0 || ratePerHundredPerMonth <= 0 || period.isEmpty) {
+    return 0;
+  }
+  final monthly = roundFinanceMoney(
+    principal * (ratePerHundredPerMonth / 100),
+  );
+  final leftover = financeAccruedInterest(
+    outstandingPrincipal: principal,
+    ratePerHundredPerMonth: ratePerHundredPerMonth,
+    days: period.leftoverDays,
+  );
+  return roundFinanceMoney(monthly * period.months + leftover);
+}
+
 DateTime financeAddMonths(DateTime date, int months) {
   final month = date.month - 1 + months;
   final year = date.year + month ~/ 12;

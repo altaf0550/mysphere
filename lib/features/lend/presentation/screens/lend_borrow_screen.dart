@@ -26,11 +26,35 @@ import 'package:mysphere/features/lend/presentation/widgets/whatsapp_phone_field
 import 'package:mysphere/features/lend/presentation/widgets/finance_setup_section.dart';
 import 'package:mysphere/features/lend/presentation/widgets/lend_record_tile.dart';
 
-class LendBorrowScreen extends ConsumerWidget {
+class LendBorrowScreen extends ConsumerStatefulWidget {
   const LendBorrowScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LendBorrowScreen> createState() => _LendBorrowScreenState();
+}
+
+class _LendBorrowScreenState extends ConsumerState<LendBorrowScreen> {
+  ProviderContainer? _container;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _container = ProviderScope.containerOf(context, listen: false);
+  }
+
+  @override
+  void dispose() {
+    final container = _container;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (container == null) return;
+      container.read(lendFilterProvider.notifier).state = defaultLendListFilter;
+      container.read(lendSearchQueryProvider.notifier).clear();
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final records = ref.watch(filteredLendRecordsProvider);
     final filter = ref.watch(lendFilterProvider);
     final searchQuery = ref.watch(lendSearchQueryProvider);
@@ -43,6 +67,13 @@ class LendBorrowScreen extends ConsumerWidget {
           onPressed: () => context.pop(),
           icon: const Icon(AppIcons.back),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Interest calculator',
+            onPressed: () => context.push('/tools/interest'),
+            icon: const Icon(AppIcons.calculator),
+          ),
+        ],
       ),
       body: SafeArea(
         top: false,
@@ -61,6 +92,8 @@ class LendBorrowScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+            const _StatusTabs(),
             if (filter.isActive) const _ActiveFilterBar(),
             const SizedBox(height: 8),
             Expanded(
@@ -73,16 +106,28 @@ class LendBorrowScreen extends ConsumerWidget {
                 ),
                 data: (list) {
                   if (list.isEmpty) {
+                    final tab = filter.tabStatus;
+                    final filtered = hasActiveSearch || filter.isActive;
+                    final emptyTitle = filtered
+                        ? 'No matching records'
+                        : switch (tab) {
+                            LendStatus.pending => 'Nothing pending',
+                            LendStatus.partial => 'No partial records',
+                            LendStatus.settled => 'No completed records',
+                          };
+                    final emptyMessage = filtered
+                        ? 'Try another name, item, or amount — or clear filters.'
+                        : switch (tab) {
+                            LendStatus.pending =>
+                              'Loans that have not been paid yet show up here.',
+                            LendStatus.partial =>
+                              'Partly paid loans show up here.',
+                            LendStatus.settled => 'Settled loans show up here.',
+                          };
                     return AppEmptyState(
-                      icon: hasActiveSearch || filter.isActive
-                          ? Icons.search_off_rounded
-                          : AppIcons.lend,
-                      title: hasActiveSearch || filter.isActive
-                          ? 'No matching records'
-                          : 'No lend or borrow records',
-                      message: hasActiveSearch || filter.isActive
-                          ? 'Try another name, item, status, or amount — or clear filters.'
-                          : 'Track cash, EMI, finance, or card purchases for friends and family.',
+                      icon: filtered ? Icons.search_off_rounded : AppIcons.lend,
+                      title: emptyTitle,
+                      message: emptyMessage,
                       actionLabel: hasActiveSearch
                           ? 'Clear search'
                           : filter.isActive
@@ -97,7 +142,7 @@ class LendBorrowScreen extends ConsumerWidget {
                                 .clear()
                           : filter.isActive
                           ? () => ref.read(lendFilterProvider.notifier).state =
-                                const LendListFilter()
+                                filter.extrasCleared
                           : () => showLendRecordSheet(context, ref),
                     );
                   }
@@ -997,13 +1042,16 @@ class _LendSearchBarState extends ConsumerState<_LendSearchBar> {
 
     final hasText = _controller.text.isNotEmpty;
 
-    return Padding(
-      padding: EdgeInsets.zero,
+    final radius = BorderRadius.circular(14);
+
+    return Material(
+      color: context.surfaceColor,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         decoration: BoxDecoration(
-          color: context.surfaceColor,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: radius,
           border: Border.all(
             color: _focusNode.hasFocus
                 ? context.inflowColor.withValues(alpha: 0.45)
@@ -1040,10 +1088,18 @@ class _LendSearchBarState extends ConsumerState<_LendSearchBar> {
                     ),
                   )
                 : null,
+            filled: false,
+            isDense: true,
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            disabledBorder: InputBorder.none,
+            errorBorder: InputBorder.none,
+            focusedErrorBorder: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 14,
+            ),
           ),
         ),
       ),
@@ -1134,6 +1190,104 @@ class _SummaryCard extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _StatusTabs extends ConsumerWidget {
+  const _StatusTabs();
+
+  static const _tabs = <(LendStatus, String)>[
+    (LendStatus.pending, 'Pending'),
+    (LendStatus.partial, 'Partial'),
+    (LendStatus.settled, 'Completed'),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(lendFilterProvider).tabStatus;
+    final counts = ref.watch(lendStatusCountsProvider);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.fieldFillColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.borderColor),
+        ),
+        child: Row(
+          children: [
+            for (final tab in _tabs)
+              Expanded(
+                child: _StatusTab(
+                  label: tab.$2,
+                  count: counts.of(tab.$1),
+                  selected: selected == tab.$1,
+                  onTap: () {
+                    if (selected == tab.$1) return;
+                    HapticFeedback.selectionClick();
+                    final current = ref.read(lendFilterProvider);
+                    ref.read(lendFilterProvider.notifier).state = current
+                        .copyWith(status: tab.$1);
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusTab extends StatelessWidget {
+  const _StatusTab({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = context.inflowColor;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label, $count',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(13),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            margin: const EdgeInsets.all(3),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected
+                  ? accent.withValues(alpha: context.isDark ? 0.22 : 0.14)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Text(
+              '$label $count',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: selected ? accent : context.textSecondary,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1231,12 +1385,6 @@ class _ActiveFilterBar extends ConsumerWidget {
           onClear: () => ref.read(lendFilterProvider.notifier).state = filter
               .copyWith(clearKind: true),
         ),
-      if (filter.status != null)
-        (
-          label: lendStatusLabel(filter.status!),
-          onClear: () => ref.read(lendFilterProvider.notifier).state = filter
-              .copyWith(clearStatus: true),
-        ),
       if (filter.overdueOnly)
         (
           label: 'Overdue',
@@ -1282,7 +1430,7 @@ class _ActiveFilterBar extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => ref.read(lendFilterProvider.notifier).state =
-                const LendListFilter(),
+                filter.extrasCleared,
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1445,45 +1593,6 @@ class _LendFilterDialogState extends ConsumerState<_LendFilterDialog> {
                         ],
                       ),
                       _FilterSection(
-                        title: 'Status',
-                        children: [
-                          _FilterChoice(
-                            label: 'All',
-                            selected: _draft.status == null,
-                            onTap: () => setState(
-                              () => _draft = _draft.copyWith(clearStatus: true),
-                            ),
-                          ),
-                          _FilterChoice(
-                            label: 'Pending',
-                            selected: _draft.status == LendStatus.pending,
-                            onTap: () => setState(
-                              () => _draft = _draft.copyWith(
-                                status: LendStatus.pending,
-                              ),
-                            ),
-                          ),
-                          _FilterChoice(
-                            label: 'Partial',
-                            selected: _draft.status == LendStatus.partial,
-                            onTap: () => setState(
-                              () => _draft = _draft.copyWith(
-                                status: LendStatus.partial,
-                              ),
-                            ),
-                          ),
-                          _FilterChoice(
-                            label: 'Settled',
-                            selected: _draft.status == LendStatus.settled,
-                            onTap: () => setState(
-                              () => _draft = _draft.copyWith(
-                                status: LendStatus.settled,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      _FilterSection(
                         title: 'More',
                         children: [
                           _FilterChoice(
@@ -1526,9 +1635,9 @@ class _LendFilterDialogState extends ConsumerState<_LendFilterDialog> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () {
-                          setState(() => _draft = const LendListFilter());
-                          ref.read(lendFilterProvider.notifier).state =
-                              const LendListFilter();
+                          final cleared = _draft.extrasCleared;
+                          setState(() => _draft = cleared);
+                          ref.read(lendFilterProvider.notifier).state = cleared;
                           Navigator.pop(context);
                         },
                         child: const Text('Clear'),
@@ -1538,7 +1647,8 @@ class _LendFilterDialogState extends ConsumerState<_LendFilterDialog> {
                     Expanded(
                       child: FilledButton(
                         onPressed: () {
-                          ref.read(lendFilterProvider.notifier).state = _draft;
+                          ref.read(lendFilterProvider.notifier).state = _draft
+                              .copyWith(status: _draft.tabStatus);
                           Navigator.pop(context);
                         },
                         child: const Text('Apply'),

@@ -78,6 +78,52 @@ class QuickAccessSection extends ConsumerWidget {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        CustomCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          onTap: () => context.push('/tools/interest'),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: context.emiColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  AppIcons.calculator,
+                  color: context.emiColor,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Interest calculator',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Simple interest · local ₹ or bank %',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                AppIcons.chevronRight,
+                color: context.textSecondary,
+                size: 20,
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

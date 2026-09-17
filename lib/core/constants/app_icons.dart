@@ -47,4 +47,6 @@ abstract final class AppIcons {
   static const home = Icons.home_outlined;
   static const car = Icons.directions_car_outlined;
   static const receipt = Icons.receipt_long_outlined;
+  static const calculator = Icons.calculate_outlined;
+  static const tools = Icons.apps_outlined;
 }

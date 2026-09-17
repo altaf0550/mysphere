@@ -26,8 +26,12 @@ final lendRecordsProvider = StreamProvider<List<LendRecord>>((ref) {
   ).asyncExpand((_) => repo.watchAll());
 });
 
+/// Always starts on Pending. Extra filters and search are session-only and
+/// reset when Split & Lend is closed.
+const defaultLendListFilter = LendListFilter(status: LendStatus.pending);
+
 final lendFilterProvider = StateProvider<LendListFilter>(
-  (ref) => const LendListFilter(),
+  (ref) => defaultLendListFilter,
 );
 
 final lendSearchQueryProvider =
@@ -125,10 +129,10 @@ class LendListFilter {
   final bool dueThisMonthOnly;
   final bool linkedToCardOnly;
 
+  /// Extra filters besides the Pending / Partial / Completed tab.
   bool get isActive =>
       kind != null ||
       direction != null ||
-      status != null ||
       overdueOnly ||
       dueThisMonthOnly ||
       linkedToCardOnly;
@@ -136,10 +140,13 @@ class LendListFilter {
   int get activeCount =>
       (kind != null ? 1 : 0) +
       (direction != null ? 1 : 0) +
-      (status != null ? 1 : 0) +
       (overdueOnly ? 1 : 0) +
       (dueThisMonthOnly ? 1 : 0) +
       (linkedToCardOnly ? 1 : 0);
+
+  LendStatus get tabStatus => status ?? LendStatus.pending;
+
+  LendListFilter get extrasCleared => LendListFilter(status: tabStatus);
 
   LendListFilter copyWith({
     LendRecordKind? kind,
@@ -208,6 +215,48 @@ final filteredLendRecordsProvider = Provider<AsyncValue<List<LendRecord>>>((
       return matchesLendSearch(r, query);
     }).toList();
   });
+});
+
+class LendStatusCounts {
+  const LendStatusCounts({
+    required this.pending,
+    required this.partial,
+    required this.settled,
+  });
+
+  final int pending;
+  final int partial;
+  final int settled;
+
+  int of(LendStatus status) => switch (status) {
+    LendStatus.pending => pending,
+    LendStatus.partial => partial,
+    LendStatus.settled => settled,
+  };
+}
+
+/// Counts per tab, using search + extra filters but not the active status tab.
+final lendStatusCountsProvider = Provider<LendStatusCounts>((ref) {
+  final filter = ref.watch(lendFilterProvider);
+  final query = ref.watch(lendSearchQueryProvider);
+  final records = ref.watch(lendRecordsProvider).valueOrNull ?? const [];
+  final extras = filter.copyWith(clearStatus: true);
+  var pending = 0;
+  var partial = 0;
+  var settled = 0;
+  for (final record in records) {
+    if (!matchesLendFilter(record, extras)) continue;
+    if (!matchesLendSearch(record, query)) continue;
+    switch (record.status) {
+      case LendStatus.pending:
+        pending++;
+      case LendStatus.partial:
+        partial++;
+      case LendStatus.settled:
+        settled++;
+    }
+  }
+  return LendStatusCounts(pending: pending, partial: partial, settled: settled);
 });
 
 final investmentsProvider = StreamProvider<List<Investment>>((ref) {

@@ -25,6 +25,8 @@ import 'package:mysphere/features/settings/presentation/screens/faq_screen.dart'
 import 'package:mysphere/features/reports/presentation/screens/month_statement_screen.dart';
 import 'package:mysphere/features/reports/presentation/screens/reports_screen.dart';
 import 'package:mysphere/features/audit/presentation/screens/month_audit_screen.dart';
+import 'package:mysphere/features/tools/presentation/screens/interest_calculator_screen.dart';
+import 'package:mysphere/features/tools/presentation/screens/tools_screen.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/screens/add_transaction_screen.dart';
 import 'package:mysphere/features/transactions/presentation/screens/transactions_screen.dart';
@@ -257,6 +259,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) =>
             appPushPage(child: const SinkingFundsScreen()),
+      ),
+      GoRoute(
+        path: '/tools',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) =>
+            appPushPage(child: const ToolsScreen()),
+        routes: [
+          GoRoute(
+            path: 'interest',
+            parentNavigatorKey: _rootNavigatorKey,
+            pageBuilder: (context, state) =>
+                appPushPage(child: const InterestCalculatorScreen()),
+          ),
+        ],
       ),
     ],
   );
