@@ -96,6 +96,8 @@ final monthStatementProvider = Provider<AsyncValue<MonthStatement>>((ref) {
   final profile = ref.watch(profileProvider);
   const builder = MonthStatementBuilder();
   return txns.when(
+    skipLoadingOnReload: true,
+    skipLoadingOnRefresh: true,
     loading: () => const AsyncValue.loading(),
     error: (e, st) => AsyncValue.error(e, st),
     data: (list) => AsyncValue.data(

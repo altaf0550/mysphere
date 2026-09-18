@@ -79,6 +79,14 @@ class FinanceLedgerSnapshot {
   final bool isSettled;
   final List<FinancePayment> payments;
   final DateTime? nextInterestDueDate;
+
+  bool get principalCleared => outstandingPrincipal <= 0.005;
+
+  bool get interestOnlyRemaining =>
+      principalCleared && !isSettled && amountDue > 0.005;
+
+  double get pendingInterest =>
+      roundFinanceMoney(unpaidInterest + accruedInterest);
 }
 
 double roundFinanceMoney(double value) =>
@@ -136,6 +144,31 @@ FinancePaymentAllocation allocateReducingBalancePayment({
   required double unpaidInterest,
   required double newlyAccruedInterest,
   required double paymentAmount,
+  FinancePaymentApplyTo applyTo = FinancePaymentApplyTo.auto,
+}) {
+  if (applyTo == FinancePaymentApplyTo.principal) {
+    return allocatePrincipalFirstPayment(
+      outstandingPrincipal: outstandingPrincipal,
+      unpaidInterest: unpaidInterest,
+      newlyAccruedInterest: newlyAccruedInterest,
+      paymentAmount: paymentAmount,
+    );
+  }
+  return allocateInterestFirstPayment(
+    outstandingPrincipal: outstandingPrincipal,
+    unpaidInterest: unpaidInterest,
+    newlyAccruedInterest: newlyAccruedInterest,
+    paymentAmount: paymentAmount,
+  );
+}
+
+/// Interest first, leftover to principal. Used for interest receipts and
+/// catch-all "any amount" payments.
+FinancePaymentAllocation allocateInterestFirstPayment({
+  required double outstandingPrincipal,
+  required double unpaidInterest,
+  required double newlyAccruedInterest,
+  required double paymentAmount,
 }) {
   final interestDue = roundFinanceMoney(unpaidInterest + newlyAccruedInterest);
   final interestPortion = paymentAmount < interestDue
@@ -145,6 +178,29 @@ FinancePaymentAllocation allocateReducingBalancePayment({
   final principalPortion = leftover < outstandingPrincipal
       ? leftover
       : outstandingPrincipal;
+  return FinancePaymentAllocation(
+    interestPortion: roundFinanceMoney(interestPortion),
+    principalPortion: roundFinanceMoney(principalPortion),
+    principalAfter: roundFinanceMoney(outstandingPrincipal - principalPortion),
+    unpaidInterestAfter: roundFinanceMoney(interestDue - interestPortion),
+  );
+}
+
+/// Principal first. Interest already due stays due unless leftover remains.
+/// Paying the whole principal leaves only pending interest — and because
+/// principal is then zero, no more interest is calculated.
+FinancePaymentAllocation allocatePrincipalFirstPayment({
+  required double outstandingPrincipal,
+  required double unpaidInterest,
+  required double newlyAccruedInterest,
+  required double paymentAmount,
+}) {
+  final interestDue = roundFinanceMoney(unpaidInterest + newlyAccruedInterest);
+  final principalPortion = paymentAmount < outstandingPrincipal
+      ? paymentAmount
+      : outstandingPrincipal;
+  final leftover = roundFinanceMoney(paymentAmount - principalPortion);
+  final interestPortion = leftover < interestDue ? leftover : interestDue;
   return FinancePaymentAllocation(
     interestPortion: roundFinanceMoney(interestPortion),
     principalPortion: roundFinanceMoney(principalPortion),
@@ -183,6 +239,7 @@ List<FinancePayment> replayFinancePayments({
       unpaidInterest: unpaidInterest,
       newlyAccruedInterest: accrued,
       paymentAmount: payment.amount,
+      applyTo: payment.applyTo,
     );
     result.add(
       payment.copyWith(
@@ -254,7 +311,9 @@ FinanceLedgerSnapshot snapshotFinanceLedger({
     amountDue: roundFinanceMoney(principal + unpaid + accrued),
     isSettled: settled,
     payments: replayed,
-    nextInterestDueDate: settled ? null : financeAddMonths(cursor, 1),
+    nextInterestDueDate: settled || principal <= 0.005
+        ? null
+        : financeAddMonths(cursor, 1),
   );
 }
 
@@ -453,11 +512,7 @@ LocalRupeePeriod localRupeePeriod(DateTime from, DateTime to) {
   final end = financeDateOnly(to);
   final calendarDays = financeAccrualDays(start, end);
   if (calendarDays <= 0) {
-    return const LocalRupeePeriod(
-      months: 0,
-      leftoverDays: 0,
-      calendarDays: 0,
-    );
+    return const LocalRupeePeriod(months: 0, leftoverDays: 0, calendarDays: 0);
   }
 
   var months = 0;
@@ -489,9 +544,7 @@ double localRupeeSimpleInterest({
   if (principal <= 0 || ratePerHundredPerMonth <= 0 || period.isEmpty) {
     return 0;
   }
-  final monthly = roundFinanceMoney(
-    principal * (ratePerHundredPerMonth / 100),
-  );
+  final monthly = roundFinanceMoney(principal * (ratePerHundredPerMonth / 100));
   final leftover = financeAccruedInterest(
     outstandingPrincipal: principal,
     ratePerHundredPerMonth: ratePerHundredPerMonth,

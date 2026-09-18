@@ -5,6 +5,7 @@ import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/core/widgets/app_button.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 
@@ -32,13 +33,9 @@ class LendRecordTile extends ConsumerWidget {
     final kindColor = _kindColor(context, record.kind);
     final money = ref.watch(currencyFormatterProvider);
     final showPay =
-        record.status != LendStatus.settled &&
-        onRecordPayment != null &&
-        !record.hasEmiSchedule &&
-        !record.hasFinanceTracking;
+        record.status != LendStatus.settled && onRecordPayment != null;
     final showRemind = onRemind != null;
-    final showActions =
-        onEdit != null || onViewSchedule != null || showPay || showRemind;
+    final showActions = onEdit != null || onViewSchedule != null || showRemind;
 
     final subtitleParts = <String>[
       record.isLent ? 'Owes you' : 'You owe',
@@ -136,7 +133,10 @@ class LendRecordTile extends ConsumerWidget {
                           record.status == LendStatus.settled
                               ? 'Settled'
                               : record.isFinance
-                              ? 'Payable till today'
+                              ? (record.financeLedger?.interestOnlyRemaining ==
+                                        true
+                                    ? 'Interest to collect'
+                                    : 'Payable till today')
                               : 'Remaining',
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
@@ -160,12 +160,22 @@ class LendRecordTile extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  Text(
-                    'Total ${money.format(record.totalAmount)}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
+                  if (showPay)
+                    AppButton(
+                      label: 'Pay',
+                      icon: Icons.payments_outlined,
+                      size: AppButtonSize.small,
+                      fullWidth: false,
+                      color: record.isFinance ? context.warningColor : accent,
+                      onPressed: onRecordPayment,
+                    )
+                  else
+                    Text(
+                      'Total ${money.format(record.totalAmount)}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.textSecondary,
+                      ),
                     ),
-                  ),
                 ],
               ),
               if (record.status != LendStatus.settled) ...[
@@ -239,12 +249,6 @@ class LendRecordTile extends ConsumerWidget {
                               icon: Icons.calendar_month_outlined,
                               onPressed: onViewSchedule!,
                             ),
-                          if (showPay)
-                            _ActionLink(
-                              label: 'Pay',
-                              icon: Icons.payments_outlined,
-                              onPressed: onRecordPayment!,
-                            ),
                         ],
                       ),
                     ),
@@ -308,6 +312,12 @@ class LendRecordTile extends ConsumerWidget {
 
     if (record.usesReducingBalance) {
       final ledger = record.financeLedger;
+      if (ledger != null && ledger.interestOnlyRemaining) {
+        return (
+          'Principal cleared · Collect interest ${money.format(ledger.pendingInterest)}',
+          context.warningColor,
+        );
+      }
       final parts = <String>[
         if (ledger != null)
           'Outstanding ${money.format(ledger.outstandingPrincipal)}',
@@ -315,14 +325,12 @@ class LendRecordTile extends ConsumerWidget {
           '${record.interestRatePerHundred}/100 mo',
         if (record.isOpenEndedFinance) 'Open-ended',
       ];
-      if (ledger != null &&
-          !ledger.isSettled &&
-          ledger.accruedInterest + ledger.unpaidInterest > 0) {
+      if (ledger != null && !ledger.isSettled && ledger.pendingInterest > 0) {
         final days = ledger.accrualDays;
         parts.add(
           days > 0
-              ? 'Interest till today ${money.format(ledger.accruedInterest + ledger.unpaidInterest)} ($days days)'
-              : 'Interest ${money.format(ledger.accruedInterest + ledger.unpaidInterest)}',
+              ? 'Interest till today ${money.format(ledger.pendingInterest)} ($days days)'
+              : 'Interest ${money.format(ledger.pendingInterest)}',
         );
       }
       final next = ledger?.nextInterestDueDate;

@@ -140,24 +140,48 @@ class CreditCard {
     return candidate;
   }
 
-  int get daysUntilDue {
-    final due = nextDueDate();
-    final today = DateTime.now();
-    return DateTime(
-      due.year,
-      due.month,
-      due.day,
-    ).difference(DateTime(today.year, today.month, today.day)).inDays;
+  /// Date that belongs to the current bill: this month's due day while an
+  /// amount is still unpaid (even if that day has passed). Otherwise the next
+  /// upcoming due date.
+  DateTime billDueDate({DateTime? from}) {
+    final now = from ?? DateTime.now();
+    if (statementDueAmount > 0.005) {
+      return DateTime(now.year, now.month, dueDay.clamp(1, 28));
+    }
+    return nextDueDate(from: now);
   }
 
-  bool get isDueSoon => statementDueAmount > 0 && daysUntilDue <= 5;
+  int get daysUntilDue => daysUntilBillDue();
+
+  int daysUntilBillDue({DateTime? from}) {
+    final now = from ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return billDueDate(from: now).difference(today).inDays;
+  }
+
+  bool get isDueSoon {
+    if (statementDueAmount <= 0.005) return false;
+    final days = daysUntilBillDue();
+    return days >= 0 && days <= 5;
+  }
 
   bool get isOverdue {
-    if (statementDueAmount <= 0) return false;
-    final now = DateTime.now();
-    final dueThisMonth = DateTime(now.year, now.month, dueDay.clamp(1, 28));
-    final today = DateTime(now.year, now.month, now.day);
-    return today.isAfter(dueThisMonth);
+    if (statementDueAmount <= 0.005) return false;
+    return daysUntilBillDue() < 0;
+  }
+
+  bool get isDueToday {
+    if (statementDueAmount <= 0.005) return false;
+    return daysUntilBillDue() == 0;
+  }
+
+  bool get hasBillDue => statementDueAmount > 0.005;
+
+  /// Unpaid bill, paid this cycle, or nothing on the statement.
+  CreditCardBillState get billState {
+    if (hasBillDue) return CreditCardBillState.due;
+    if (lastStatementTotal > 0.005) return CreditCardBillState.paid;
+    return CreditCardBillState.none;
   }
 
   double utilization(double effectiveLimit) {
@@ -264,6 +288,33 @@ class CreditCard {
       orElse: () => CreditCardNetwork.other,
     );
   }
+}
+
+enum CreditCardBillState {
+  /// Statement amount still unpaid. These sit at the top of the wallet.
+  due,
+
+  /// Bill was paid this cycle. Sit under unpaid cards.
+  paid,
+
+  /// No statement due. Sit at the bottom.
+  none,
+}
+
+int compareCreditCardsByBill(CreditCard a, CreditCard b, {DateTime? now}) {
+  final byState = a.billState.index.compareTo(b.billState.index);
+  if (byState != 0) return byState;
+  if (a.billState == CreditCardBillState.due) {
+    final byDays = a
+        .daysUntilBillDue(from: now)
+        .compareTo(b.daysUntilBillDue(from: now));
+    if (byDays != 0) return byDays;
+    return b.statementDueAmount.compareTo(a.statementDueAmount);
+  }
+  if (a.billState == CreditCardBillState.paid) {
+    return a.billDueDate(from: now).compareTo(b.billDueDate(from: now));
+  }
+  return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
 }
 
 class CreditCardActivity {
@@ -401,7 +452,7 @@ List<CreditCardView> buildCreditCardViews({
     countByGroup[gid] = (countByGroup[gid] ?? 0) + 1;
   }
 
-  return cards.map((card) {
+  final views = cards.map((card) {
     final gid = card.limitGroupId;
     final group = gid != null ? groupMap[gid] : null;
     if (group != null) {
@@ -419,6 +470,8 @@ List<CreditCardView> buildCreditCardViews({
       groupOutstanding: card.outstandingBalance,
     );
   }).toList();
+  views.sort((a, b) => compareCreditCardsByBill(a.card, b.card));
+  return views;
 }
 
 class CreditCardsOverview {

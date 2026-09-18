@@ -53,6 +53,8 @@ class _MonthAuditScreenState extends ConsumerState<MonthAuditScreen> {
       ),
       body: SafeArea(
         child: audit.when(
+          skipLoadingOnReload: true,
+          skipLoadingOnRefresh: true,
           loading: () => const AppListSkeleton(),
           error: (e, _) => AppErrorState(
             title: 'Could not load this audit',

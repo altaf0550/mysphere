@@ -133,7 +133,7 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
                 controller: _yearsController,
                 keyboardType: TextInputType.number,
                 labelText: 'Years',
-                hintText: 'Optional',
+                hintText: 'Expected',
                 icon: Icons.calendar_today_outlined,
                 onChanged: (_) => _recalculate(),
               ),
@@ -144,7 +144,7 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
                 controller: _monthsController,
                 keyboardType: TextInputType.number,
                 labelText: 'Months',
-                hintText: 'Optional',
+                hintText: 'Expected',
                 icon: Icons.calendar_month_outlined,
                 onChanged: (_) => _recalculate(),
               ),
@@ -155,12 +155,22 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
         Text(
           isLegacyScheduleStyle
               ? 'Tenure is required for this older monthly schedule.'
-              : 'Tenure is optional. Leave blank for an open-ended loan — interest runs until it is settled.',
+              : 'Optional expected length — not a due date. Leave blank if the loan runs until principal is paid. Interest is calculated on remaining principal until then.',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: context.textSecondary,
             height: 1.35,
           ),
         ),
+        if (!isLegacyScheduleStyle && tenureMonthsOrNull != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Expected end ${AppDateUtils.full(financeAddMonths(_startDate, tenureMonthsOrNull!))}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: context.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
         if (isLegacyScheduleStyle) ...[
           const SizedBox(height: 12),
           Text(

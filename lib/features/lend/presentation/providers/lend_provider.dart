@@ -724,6 +724,7 @@ class LendController extends AsyncNotifier<void> {
     required double paidAmount,
     DateTime? paidDate,
     String? note,
+    FinancePaymentApplyTo applyTo = FinancePaymentApplyTo.auto,
     PaymentMethod paymentMethod = PaymentMethod.cash,
     bool logAgainstSalary = true,
   }) async {
@@ -739,6 +740,7 @@ class LendController extends AsyncNotifier<void> {
       uuid: const Uuid().v4(),
       date: paidDate ?? DateTime.now(),
       amount: paidAmount,
+      applyTo: applyTo,
       note: note?.trim().isEmpty == true ? null : note?.trim(),
     );
     var updated = record.copyWith(

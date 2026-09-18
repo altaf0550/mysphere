@@ -65,6 +65,8 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
       body: SafeArea(
         top: false,
         child: view.when(
+          skipLoadingOnReload: true,
+          skipLoadingOnRefresh: true,
           loading: () => const AppListSkeleton(),
           error: (e, _) => AppErrorState(
             title: 'Could not load your budgets',
@@ -266,57 +268,79 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           : '',
     );
 
+    var saving = false;
+
     await AppDialogManager.showBottomSheet(
       context,
       title: 'Edit ${cat?.name ?? item.categoryId}',
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Change this category’s share of this month’s salary.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            AppTextField(
-              controller: controller,
-              labelText: 'Allocated amount',
-              prefixText: '$currencySymbol ',
-              variant: AppTextFieldVariant.amount,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+      child: StatefulBuilder(
+        builder: (context, setState) {
+          return PopScope(
+            canPop: !saving,
+            child: AbsorbPointer(
+              absorbing: saving,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Change this category’s share of this month’s salary.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      controller: controller,
+                      labelText: 'Allocated amount',
+                      prefixText: '$currencySymbol ',
+                      variant: AppTextFieldVariant.amount,
+                      autofocus: true,
+                      enabled: !saving,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    AnimatedButton(
+                      label: saving ? 'Saving…' : 'Save',
+                      isLoading: saving,
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              final amount =
+                                  double.tryParse(controller.text.trim()) ?? 0;
+                              setState(() => saving = true);
+                              final err = await ref
+                                  .read(budgetControllerProvider)
+                                  .updateCategoryAllocation(
+                                    month: ref.read(selectedMonthProvider),
+                                    categoryId: item.categoryId,
+                                    amount: amount,
+                                  );
+                              if (!context.mounted) return;
+                              if (err != null) {
+                                setState(() => saving = false);
+                                await AppDialogManager.error(
+                                  context,
+                                  title: err,
+                                );
+                                return;
+                              }
+                              Navigator.pop(context);
+                            },
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
             ),
-            const SizedBox(height: 16),
-            AnimatedButton(
-              label: 'Save',
-              onPressed: () async {
-                final amount = double.tryParse(controller.text.trim()) ?? 0;
-                final err = await ref
-                    .read(budgetControllerProvider)
-                    .updateCategoryAllocation(
-                      month: ref.read(selectedMonthProvider),
-                      categoryId: item.categoryId,
-                      amount: amount,
-                    );
-                if (!context.mounted) return;
-                if (err != null) {
-                  await AppDialogManager.error(context, title: err);
-                  return;
-                }
-                Navigator.pop(context);
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -748,49 +772,37 @@ class _AllocateSalarySheetState extends ConsumerState<_AllocateSalarySheet> {
     final canSave =
         _salary > 0 && _allocatedTotal > 0 && !overAllocated && !_saving;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Split this month’s salary into categories. Unused amounts become savings only after the month ends — not right away.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-          ),
-          if (widget.savingsBalance > 0) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Carried savings: ${money.format(widget.savingsBalance)}',
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: context.portfolioColor,
-                fontWeight: FontWeight.w700,
+    return PopScope(
+      canPop: !_saving,
+      child: AbsorbPointer(
+        absorbing: _saving,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Split this month’s salary into categories. Unused amounts become savings only after the month ends — not right away.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
               ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          AppTextField(
-            controller: _salaryController,
-            labelText: 'Salary this month',
-            prefixText: '${widget.currencySymbol} ',
-            variant: AppTextFieldVariant.amount,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-            ],
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          ...AppCategories.expense.map((cat) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AppTextField(
-                controller: _controllers[cat.id],
-                labelText: cat.name,
+              if (widget.savingsBalance > 0) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Carried savings: ${money.format(widget.savingsBalance)}',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: context.portfolioColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              AppTextField(
+                controller: _salaryController,
+                labelText: 'Salary this month',
                 prefixText: '${widget.currencySymbol} ',
                 variant: AppTextFieldVariant.amount,
-                dense: true,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -799,30 +811,53 @@ class _AllocateSalarySheetState extends ConsumerState<_AllocateSalarySheet> {
                 ],
                 onChanged: (_) => setState(() {}),
               ),
-            );
-          }),
-          Text(
-            overAllocated
-                ? 'Over by ${money.format(_fromSavings)} — reduce categories or raise salary'
-                : _toSavings > 0
-                ? 'Unassigned this month: ${money.format(_toSavings)} (→ savings next month)'
-                : 'Fully allocated',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: overAllocated ? context.outflowColor : context.inflowColor,
-              fontWeight: FontWeight.w600,
-            ),
+              const SizedBox(height: 12),
+              ...AppCategories.expense.map((cat) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: AppTextField(
+                    controller: _controllers[cat.id],
+                    labelText: cat.name,
+                    prefixText: '${widget.currencySymbol} ',
+                    variant: AppTextFieldVariant.amount,
+                    dense: true,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                    ],
+                    onChanged: (_) => setState(() {}),
+                  ),
+                );
+              }),
+              Text(
+                overAllocated
+                    ? 'Over by ${money.format(_fromSavings)} — reduce categories or raise salary'
+                    : _toSavings > 0
+                    ? 'Unassigned this month: ${money.format(_toSavings)} (→ savings next month)'
+                    : 'Fully allocated',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: overAllocated
+                      ? context.outflowColor
+                      : context.inflowColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              AnimatedButton(
+                label: _saving
+                    ? 'Saving…'
+                    : widget.isEdit
+                    ? 'Save changes'
+                    : 'Save allocation',
+                isLoading: _saving,
+                onPressed: canSave ? _save : null,
+              ),
+              const SizedBox(height: 8),
+            ],
           ),
-          const SizedBox(height: 12),
-          AnimatedButton(
-            label: _saving
-                ? 'Saving…'
-                : widget.isEdit
-                ? 'Save changes'
-                : 'Save allocation',
-            onPressed: canSave ? _save : null,
-          ),
-          const SizedBox(height: 8),
-        ],
+        ),
       ),
     );
   }

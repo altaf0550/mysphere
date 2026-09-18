@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
@@ -10,10 +11,11 @@ import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/widgets/app_async_view.dart';
+import 'package:mysphere/core/widgets/app_card.dart';
+import 'package:mysphere/core/widgets/app_section_header.dart';
 import 'package:mysphere/core/widgets/app_shimmer.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
-import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/credit_cards/presentation/screens/credit_cards_screen.dart';
@@ -36,6 +38,8 @@ class CreditCardDetailScreen extends ConsumerWidget {
     final symbol = ref.watch(currencySymbolProvider);
 
     return overview.when(
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       loading: () => const Scaffold(body: AppListSkeleton()),
       error: (e, _) => Scaffold(
         body: AppErrorState(
@@ -92,7 +96,12 @@ class CreditCardDetailScreen extends ConsumerWidget {
             ],
           ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.md,
+              AppSpacing.scrollBottom + AppSpacing.lg,
+            ),
             children: [
               CreditCardPlastic(
                 view: view,
@@ -103,147 +112,55 @@ class CreditCardDetailScreen extends ConsumerWidget {
                 // The figures are spelled out below, so the face stays clean.
                 showStats: false,
               ),
-              const SizedBox(height: 8),
-              CustomCard(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _kv(
-                      context,
-                      'Outstanding',
-                      money.format(card.outstandingBalance),
-                      color: context.outflowColor,
-                    ),
-                    if (view.isShared)
-                      _kv(
-                        context,
-                        'Shared pool used',
-                        money.format(view.groupOutstanding),
-                      ),
-                    _kv(
-                      context,
-                      'Available',
-                      money.format(view.available),
-                      color: context.inflowColor,
-                    ),
-                    _kv(
-                      context,
-                      'Limit',
-                      view.isShared
-                          ? '${money.format(view.effectiveLimit)} shared'
-                          : view.isShareablePending
-                          ? '${money.format(card.creditLimit)} · shareable'
-                          : money.format(card.creditLimit),
-                    ),
-                    const Divider(height: 20),
-                    Text(
-                      'Statement',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 8),
-                    if (card.lastStatementTotal > 0)
-                      _kv(
-                        context,
-                        'Last statement',
-                        money.format(card.lastStatementTotal),
-                      ),
-                    _kv(
-                      context,
-                      'Bill due',
-                      money.format(card.statementDueAmount),
-                      color: card.isDueSoon || card.isOverdue
-                          ? context.warningColor
-                          : context.textPrimary,
-                    ),
-                    _kv(context, 'Statement day', 'Day ${card.statementDay}'),
-                    _kv(
-                      context,
-                      'Next due',
-                      AppDateUtils.full(card.nextDueDate()),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        TextButton(
-                          onPressed: () => _editDue(context, ref, card, symbol),
-                          child: const Text('Update bill due'),
-                        ),
-                        TextButton(
-                          onPressed: () =>
-                              _editOutstanding(context, ref, card, symbol),
-                          child: const Text('Fix outstanding'),
-                        ),
-                      ],
-                    ),
-                  ],
+              AppGap.lg,
+              _StatementCard(
+                view: view,
+                money: money,
+                onUpdateDue: () => _editDue(context, ref, card, symbol),
+              ),
+              AppGap.lg,
+              _SummaryCard(
+                view: view,
+                money: money,
+                onFixOutstanding: () =>
+                    _editOutstanding(context, ref, card, symbol),
+              ),
+              AppGap.xl,
+              _ActionGrid(
+                hasBillDue: card.hasBillDue,
+                onPayBill: () => _showActivitySheet(
+                  context,
+                  ref,
+                  card: card,
+                  type: CreditCardActivityType.payment,
+                  symbol: symbol,
+                ),
+                onPurchase: () => _showActivitySheet(
+                  context,
+                  ref,
+                  card: card,
+                  type: CreditCardActivityType.purchase,
+                  symbol: symbol,
+                ),
+                onCashDraw: () => _showActivitySheet(
+                  context,
+                  ref,
+                  card: card,
+                  type: CreditCardActivityType.cashDraw,
+                  symbol: symbol,
+                ),
+                onCharges: () => _showActivitySheet(
+                  context,
+                  ref,
+                  card: card,
+                  type: CreditCardActivityType.charge,
+                  symbol: symbol,
                 ),
               ),
-              const SizedBox(height: 14),
-              Text('Activity', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _ActionChip(
-                    icon: Icons.shopping_bag_outlined,
-                    label: 'Purchase',
-                    color: context.outflowColor,
-                    onTap: () => _showActivitySheet(
-                      context,
-                      ref,
-                      card: card,
-                      type: CreditCardActivityType.purchase,
-                      symbol: symbol,
-                    ),
-                  ),
-                  _ActionChip(
-                    icon: Icons.south_west_rounded,
-                    label: 'Pay bill',
-                    color: context.inflowColor,
-                    onTap: () => _showActivitySheet(
-                      context,
-                      ref,
-                      card: card,
-                      type: CreditCardActivityType.payment,
-                      symbol: symbol,
-                    ),
-                  ),
-                  _ActionChip(
-                    icon: Icons.currency_exchange_rounded,
-                    label: 'Cash / rent draw',
-                    color: context.warningColor,
-                    onTap: () => _showActivitySheet(
-                      context,
-                      ref,
-                      card: card,
-                      type: CreditCardActivityType.cashDraw,
-                      symbol: symbol,
-                    ),
-                  ),
-                  _ActionChip(
-                    icon: Icons.receipt_long_outlined,
-                    label: 'Charges / tax',
-                    color: context.outflowColor,
-                    onTap: () => _showActivitySheet(
-                      context,
-                      ref,
-                      card: card,
-                      type: CreditCardActivityType.charge,
-                      symbol: symbol,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
               if (linkedRecords.isNotEmpty) ...[
-                Text(
-                  'Linked on this card',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 10),
+                AppGap.xl,
+                const AppSectionHeader(title: 'Linked on this card'),
+                AppGap.sm,
                 ...linkedRecords.map(
                   (record) => _LinkedLendTile(
                     record: record,
@@ -257,13 +174,15 @@ class CreditCardDetailScreen extends ConsumerWidget {
                     },
                   ),
                 ),
-                const SizedBox(height: 20),
               ],
-              Text('Activity', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 10),
+              AppGap.xl,
+              const AppSectionHeader(title: 'Activity'),
+              AppGap.sm,
               activities.when(
+                skipLoadingOnReload: true,
+                skipLoadingOnRefresh: true,
                 loading: () => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
+                  padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
                   child: ShimmerListTile(),
                 ),
                 error: (e, _) => AppErrorState(
@@ -275,9 +194,10 @@ class CreditCardDetailScreen extends ConsumerWidget {
                 ),
                 data: (list) {
                   if (list.isEmpty) {
-                    return CustomCard(
+                    return AppCard(
+                      elevation: AppCardElevation.flat,
                       child: Text(
-                        'No activity yet. Log purchases, payments, and cash-draws to see the salary ↔ card cycle.',
+                        'No activity yet. Log a purchase or payment to start the cycle.',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: context.textSecondary,
                         ),
@@ -322,31 +242,6 @@ class CreditCardDetailScreen extends ConsumerWidget {
     );
   }
 
-  Widget _kv(BuildContext context, String label, String value, {Color? color}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-            ),
-          ),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _deleteCard(
     BuildContext context,
     WidgetRef ref,
@@ -379,53 +274,74 @@ class CreditCardDetailScreen extends ConsumerWidget {
     final controller = TextEditingController(
       text: card.statementDueAmount.toStringAsFixed(0),
     );
+    var saving = false;
     await AppDialogManager.showBottomSheet(
       context,
       title: 'Update bill due',
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Amount billed on your latest statement.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            AppTextField(
-              controller: controller,
-              labelText: 'Bill / statement due',
-              prefixText: '$symbol ',
-              variant: AppTextFieldVariant.amount,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+      child: StatefulBuilder(
+        builder: (context, setState) {
+          return PopScope(
+            canPop: !saving,
+            child: AbsorbPointer(
+              absorbing: saving,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Amount billed on your latest statement.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      controller: controller,
+                      labelText: 'Bill / statement due',
+                      prefixText: '$symbol ',
+                      variant: AppTextFieldVariant.amount,
+                      autofocus: true,
+                      enabled: !saving,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    AnimatedButton(
+                      label: saving ? 'Saving…' : 'Save',
+                      isLoading: saving,
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              final amount =
+                                  double.tryParse(controller.text.trim()) ?? 0;
+                              setState(() => saving = true);
+                              final err = await ref
+                                  .read(creditCardControllerProvider)
+                                  .updateDueAmount(card.uuid, amount);
+                              if (!context.mounted) return;
+                              if (err != null) {
+                                setState(() => saving = false);
+                                await AppDialogManager.error(
+                                  context,
+                                  title: err,
+                                );
+                                return;
+                              }
+                              Navigator.pop(context);
+                            },
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
             ),
-            const SizedBox(height: 16),
-            AnimatedButton(
-              label: 'Save',
-              onPressed: () async {
-                final amount = double.tryParse(controller.text.trim()) ?? 0;
-                final err = await ref
-                    .read(creditCardControllerProvider)
-                    .updateDueAmount(card.uuid, amount);
-                if (!context.mounted) return;
-                if (err != null) {
-                  await AppDialogManager.error(context, title: err);
-                  return;
-                }
-                Navigator.pop(context);
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -439,53 +355,74 @@ class CreditCardDetailScreen extends ConsumerWidget {
     final controller = TextEditingController(
       text: card.outstandingBalance.toStringAsFixed(2),
     );
+    var saving = false;
     await AppDialogManager.showBottomSheet(
       context,
       title: 'Fix outstanding',
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Total owed on this card (Limit − Available).',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            AppTextField(
-              controller: controller,
-              labelText: 'Outstanding now',
-              prefixText: '$symbol ',
-              variant: AppTextFieldVariant.amount,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+      child: StatefulBuilder(
+        builder: (context, setState) {
+          return PopScope(
+            canPop: !saving,
+            child: AbsorbPointer(
+              absorbing: saving,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Total owed on this card (Limit − Available).',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      controller: controller,
+                      labelText: 'Outstanding now',
+                      prefixText: '$symbol ',
+                      variant: AppTextFieldVariant.amount,
+                      autofocus: true,
+                      enabled: !saving,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    AnimatedButton(
+                      label: saving ? 'Saving…' : 'Save',
+                      isLoading: saving,
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              final amount =
+                                  double.tryParse(controller.text.trim()) ?? 0;
+                              setState(() => saving = true);
+                              final err = await ref
+                                  .read(creditCardControllerProvider)
+                                  .updateOutstanding(card.uuid, amount);
+                              if (!context.mounted) return;
+                              if (err != null) {
+                                setState(() => saving = false);
+                                await AppDialogManager.error(
+                                  context,
+                                  title: err,
+                                );
+                                return;
+                              }
+                              Navigator.pop(context);
+                            },
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
             ),
-            const SizedBox(height: 16),
-            AnimatedButton(
-              label: 'Save',
-              onPressed: () async {
-                final amount = double.tryParse(controller.text.trim()) ?? 0;
-                final err = await ref
-                    .read(creditCardControllerProvider)
-                    .updateOutstanding(card.uuid, amount);
-                if (!context.mounted) return;
-                if (err != null) {
-                  await AppDialogManager.error(context, title: err);
-                  return;
-                }
-                Navigator.pop(context);
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -505,44 +442,334 @@ class CreditCardDetailScreen extends ConsumerWidget {
   }
 }
 
-class _ActionChip extends StatelessWidget {
-  const _ActionChip({
+class _ActionGrid extends StatelessWidget {
+  const _ActionGrid({
+    required this.hasBillDue,
+    required this.onPayBill,
+    required this.onPurchase,
+    required this.onCashDraw,
+    required this.onCharges,
+  });
+
+  final bool hasBillDue;
+  final VoidCallback onPayBill;
+  final VoidCallback onPurchase;
+  final VoidCallback onCashDraw;
+  final VoidCallback onCharges;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _ActionTile(
+                icon: Icons.south_west_rounded,
+                label: 'Pay bill',
+                color: context.inflowColor,
+                emphasized: hasBillDue,
+                onTap: onPayBill,
+              ),
+            ),
+            AppGap.hSm,
+            Expanded(
+              child: _ActionTile(
+                icon: Icons.shopping_bag_outlined,
+                label: 'Purchase',
+                color: context.outflowColor,
+                onTap: onPurchase,
+              ),
+            ),
+          ],
+        ),
+        AppGap.sm,
+        Row(
+          children: [
+            Expanded(
+              child: _ActionTile(
+                icon: Icons.currency_exchange_rounded,
+                label: 'Cash / rent',
+                color: context.warningColor,
+                onTap: onCashDraw,
+              ),
+            ),
+            AppGap.hSm,
+            Expanded(
+              child: _ActionTile(
+                icon: Icons.receipt_long_outlined,
+                label: 'Charges / tax',
+                color: context.outflowColor,
+                onTap: onCharges,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
     required this.icon,
     required this.label,
     required this.color,
     required this.onTap,
+    this.emphasized = false,
   });
 
   final IconData icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
+  final bool emphasized;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: color.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+    final fillAlpha = emphasized
+        ? (context.isDark ? 0.28 : 0.16)
+        : (context.isDark ? 0.16 : 0.08);
+    return AppCard(
+      onTap: onTap,
+      elevation: AppCardElevation.flat,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.md,
+      ),
+      color: color.withValues(alpha: fillAlpha),
+      borderColor: color.withValues(alpha: emphasized ? 0.55 : 0.22),
+      semanticLabel: label,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 22, color: color),
+          AppGap.xs,
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatementCard extends StatelessWidget {
+  const _StatementCard({
+    required this.view,
+    required this.money,
+    required this.onUpdateDue,
+  });
+
+  final CreditCardView view;
+  final CurrencyFormatter money;
+  final VoidCallback onUpdateDue;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = view.card;
+    final dueColor = card.isOverdue
+        ? context.outflowColor
+        : card.hasBillDue
+        ? context.warningColor
+        : card.billState == CreditCardBillState.paid
+        ? context.inflowColor
+        : context.textPrimary;
+    final dueValue = card.hasBillDue
+        ? money.format(card.statementDueAmount)
+        : card.billState == CreditCardBillState.paid
+        ? 'Paid'
+        : 'None';
+    final dateLabel = card.hasBillDue
+        ? (card.isOverdue
+              ? 'Overdue since'
+              : card.isDueToday
+              ? 'Due'
+              : 'Due on')
+        : 'Next due';
+    final dateValue = card.hasBillDue
+        ? (card.isDueToday ? 'Today' : AppDateUtils.full(card.billDueDate()))
+        : AppDateUtils.full(card.nextDueDate());
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSectionHeader(
+          title: 'Statement',
+          actionLabel: 'Update due',
+          onAction: onUpdateDue,
+        ),
+        AppGap.sm,
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
+              _FactRow(
+                label: 'Bill due',
+                value: dueValue,
+                color: dueColor,
+                emphasize: card.hasBillDue,
+              ),
+              _FactRow(
+                label: dateLabel,
+                value: dateValue,
+                color: card.hasBillDue ? dueColor : null,
+              ),
+              if (card.lastStatementTotal > 0)
+                _FactRow(
+                  label: 'Last statement',
+                  value: money.format(card.lastStatementTotal),
                 ),
+              _FactRow(
+                label: 'Cycle',
+                value:
+                    'Closes day ${card.statementDay} · Due day ${card.dueDay}',
+                last: true,
               ),
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.view,
+    required this.money,
+    required this.onFixOutstanding,
+  });
+
+  final CreditCardView view;
+  final CurrencyFormatter money;
+  final VoidCallback onFixOutstanding;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = view.card;
+    final util = view.utilization;
+    final percent = (util * 100).round();
+    final meterColor = utilizationColor(util, context);
+    final limitLabel = view.isShared
+        ? '${money.format(view.effectiveLimit)} shared'
+        : view.isShareablePending
+        ? '${money.format(card.creditLimit)} · shareable'
+        : money.format(card.creditLimit);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSectionHeader(
+          title: 'Summary',
+          actionLabel: 'Fix outstanding',
+          onAction: onFixOutstanding,
+        ),
+        AppGap.sm,
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _FactRow(
+                label: 'Outstanding',
+                value: money.format(card.outstandingBalance),
+                color: context.outflowColor,
+                emphasize: true,
+              ),
+              _FactRow(
+                label: 'Available',
+                value: money.format(view.available),
+                color: context.inflowColor,
+              ),
+              _FactRow(label: 'Limit', value: limitLabel),
+              if (view.isShared)
+                _FactRow(
+                  label: 'Pool used',
+                  value: money.format(view.groupOutstanding),
+                ),
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppMeter(
+                      value: util,
+                      color: meterColor,
+                      trackColor: context.borderColor,
+                      height: 6,
+                    ),
+                  ),
+                  AppGap.hSm,
+                  Text(
+                    '$percent% used',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: meterColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FactRow extends StatelessWidget {
+  const _FactRow({
+    required this.label,
+    required this.value,
+    this.color,
+    this.emphasize = false,
+    this.last = false,
+  });
+
+  final String label;
+  final String value;
+  final Color? color;
+  final bool emphasize;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : AppSpacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
+            ),
+          ),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style:
+                  (emphasize
+                          ? Theme.of(context).textTheme.titleMedium
+                          : Theme.of(context).textTheme.titleSmall)
+                      ?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -585,7 +812,7 @@ class _LinkedLendTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: CustomCard(
+      child: AppCard(
         onTap: onTap,
         padding: const EdgeInsets.all(14),
         child: Row(
@@ -664,7 +891,7 @@ class _ActivityTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: CustomCard(
+      child: AppCard(
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
@@ -860,131 +1087,140 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
     final limit = view?.effectiveLimit ?? widget.card.creditLimit;
     final afterAvailable = (limit - groupUsed).clamp(0.0, limit);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (widget.type == CreditCardActivityType.payment) ...[
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Log against salary'),
-              subtitle: Text(
-                'Creates a Bills expense',
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
+    return PopScope(
+      canPop: !_saving,
+      child: AbsorbPointer(
+        absorbing: _saving,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.type == CreditCardActivityType.payment) ...[
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Log against salary'),
+                  subtitle: Text(
+                    'Creates a Bills expense',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: context.textSecondary,
+                    ),
+                  ),
+                  value: _logAgainstSalary,
+                  onChanged: (v) => setState(() => _logAgainstSalary = v),
+                ),
+                if (_logAgainstSalary) ...[
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Paid via',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children:
+                        [
+                          PaymentMethod.cash,
+                          PaymentMethod.upi,
+                          PaymentMethod.bankTransfer,
+                        ].map((m) {
+                          return ChoiceChip(
+                            label: Text(paymentMethodLabel(m)),
+                            selected: _salaryPaymentMethod == m,
+                            onSelected: (_) =>
+                                setState(() => _salaryPaymentMethod = m),
+                          );
+                        }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ],
+              AppTextField(controller: _title, labelText: 'Title', dense: true),
+              const SizedBox(height: 10),
+              AppTextField(
+                controller: _amount,
+                labelText: widget.type == CreditCardActivityType.payment
+                    ? 'Paid amount'
+                    : 'Amount',
+                prefixText: '${widget.currencySymbol} ',
+                variant: AppTextFieldVariant.amount,
+                dense: true,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+                onChanged: (_) => setState(() {}),
               ),
-              value: _logAgainstSalary,
-              onChanged: (v) => setState(() => _logAgainstSalary = v),
-            ),
-            if (_logAgainstSalary) ...[
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerLeft,
+              if (showFee) ...[
+                const SizedBox(height: 10),
+                AppTextField(
+                  controller: _fee,
+                  labelText: 'Charges / tax / markup',
+                  prefixText: '${widget.currencySymbol} ',
+                  variant: AppTextFieldVariant.amount,
+                  dense: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                  ],
+                  onChanged: (_) => setState(() {}),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: context.backgroundColor,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: context.borderColor),
+                ),
                 child: Text(
-                  'Paid via',
-                  style: Theme.of(context).textTheme.labelMedium,
+                  'After this → Outstanding ${money.format(afterOutstanding)} · Available ${money.format(afterAvailable)}',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children:
-                    [
-                      PaymentMethod.cash,
-                      PaymentMethod.upi,
-                      PaymentMethod.bankTransfer,
-                    ].map((m) {
-                      return ChoiceChip(
-                        label: Text(paymentMethodLabel(m)),
-                        selected: _salaryPaymentMethod == m,
-                        onSelected: (_) =>
-                            setState(() => _salaryPaymentMethod = m),
-                      );
-                    }).toList(),
-              ),
               const SizedBox(height: 10),
-            ],
-          ],
-          AppTextField(controller: _title, labelText: 'Title', dense: true),
-          const SizedBox(height: 10),
-          AppTextField(
-            controller: _amount,
-            labelText: widget.type == CreditCardActivityType.payment
-                ? 'Paid amount'
-                : 'Amount',
-            prefixText: '${widget.currencySymbol} ',
-            variant: AppTextFieldVariant.amount,
-            dense: true,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-            ],
-            onChanged: (_) => setState(() {}),
-          ),
-          if (showFee) ...[
-            const SizedBox(height: 10),
-            AppTextField(
-              controller: _fee,
-              labelText: 'Charges / tax / markup',
-              prefixText: '${widget.currencySymbol} ',
-              variant: AppTextFieldVariant.amount,
-              dense: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(AppIcons.calendar),
+                title: Text(AppDateUtils.full(_date)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _date,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2035),
+                  );
+                  if (picked != null) setState(() => _date = picked);
+                },
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
-              onChanged: (_) => setState(() {}),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: context.backgroundColor,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: context.borderColor),
-            ),
-            child: Text(
-              'After this → Outstanding ${money.format(afterOutstanding)} · Available ${money.format(afterAvailable)}',
-              style: Theme.of(
-                context,
-              ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-            ),
+              AppTextField(
+                controller: _note,
+                labelText: 'Note (optional)',
+                dense: true,
+              ),
+              const SizedBox(height: 16),
+              AnimatedButton(
+                label: _saving ? 'Saving…' : 'Save',
+                isLoading: _saving,
+                onPressed: _saving ? null : _save,
+              ),
+              const SizedBox(height: 8),
+            ],
           ),
-          const SizedBox(height: 10),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(AppIcons.calendar),
-            title: Text(AppDateUtils.full(_date)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: _date,
-                firstDate: DateTime(2020),
-                lastDate: DateTime(2035),
-              );
-              if (picked != null) setState(() => _date = picked);
-            },
-          ),
-          AppTextField(
-            controller: _note,
-            labelText: 'Note (optional)',
-            dense: true,
-          ),
-          const SizedBox(height: 16),
-          AnimatedButton(
-            label: _saving ? 'Saving…' : 'Save',
-            onPressed: _saving ? null : _save,
-          ),
-          const SizedBox(height: 8),
-        ],
+        ),
       ),
     );
   }

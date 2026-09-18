@@ -129,412 +129,471 @@ class InvestmentsScreen extends ConsumerWidget {
     var sipPayDay = investment?.sipPayDay ?? DateTime.now().day.clamp(1, 28);
     var sipStatus = investment?.sipStatus ?? SipStatus.live;
     final currencySymbol = ref.read(currencySymbolProvider);
+    var saving = false;
+    var deleting = false;
 
     await AppDialogManager.showBottomSheet(
       context,
       title: isEdit ? 'Edit Investment' : 'Add Investment',
       child: StatefulBuilder(
         builder: (context, setState) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SegmentedButton<InvestmentType>(
-                  segments: InvestmentType.values
-                      .map(
-                        (t) => ButtonSegment(
-                          value: t,
-                          label: Text(investmentTypeLabel(t)),
+          return PopScope(
+            canPop: !saving && !deleting,
+            child: AbsorbPointer(
+              absorbing: saving || deleting,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SegmentedButton<InvestmentType>(
+                      segments: InvestmentType.values
+                          .map(
+                            (t) => ButtonSegment(
+                              value: t,
+                              label: Text(investmentTypeLabel(t)),
+                            ),
+                          )
+                          .toList(),
+                      selected: {type},
+                      onSelectionChanged: (s) => setState(() {
+                        type = s.first;
+                        if (type != InvestmentType.mutualFund) {
+                          plan = InvestmentPlan.oneTime;
+                        }
+                      }),
+                      style: ButtonStyle(
+                        backgroundColor: WidgetStateProperty.resolveWith((
+                          states,
+                        ) {
+                          if (states.contains(WidgetState.selected)) {
+                            return context.portfolioColor.withValues(
+                              alpha: 0.15,
+                            );
+                          }
+                          return null;
+                        }),
+                        foregroundColor: WidgetStateProperty.resolveWith((
+                          states,
+                        ) {
+                          if (states.contains(WidgetState.selected)) {
+                            return context.portfolioColor;
+                          }
+                          return context.textSecondary;
+                        }),
+                        side: WidgetStatePropertyAll(
+                          BorderSide(color: context.borderColor),
                         ),
-                      )
-                      .toList(),
-                  selected: {type},
-                  onSelectionChanged: (s) => setState(() {
-                    type = s.first;
-                    if (type != InvestmentType.mutualFund) {
-                      plan = InvestmentPlan.oneTime;
-                    }
-                  }),
-                  style: ButtonStyle(
-                    backgroundColor: WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.selected)) {
-                        return context.portfolioColor.withValues(alpha: 0.15);
-                      }
-                      return null;
-                    }),
-                    foregroundColor: WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.selected)) {
-                        return context.portfolioColor;
-                      }
-                      return context.textSecondary;
-                    }),
-                    side: WidgetStatePropertyAll(
-                      BorderSide(color: context.borderColor),
-                    ),
-                  ),
-                ),
-                if (type == InvestmentType.mutualFund) ...[
-                  const SizedBox(height: 16),
-                  SegmentedButton<InvestmentPlan>(
-                    segments: InvestmentPlan.values
-                        .map(
-                          (p) => ButtonSegment(
-                            value: p,
-                            label: Text(investmentPlanLabel(p)),
-                          ),
-                        )
-                        .toList(),
-                    selected: {plan},
-                    onSelectionChanged: (s) => setState(() => plan = s.first),
-                    style: ButtonStyle(
-                      backgroundColor: WidgetStateProperty.resolveWith((
-                        states,
-                      ) {
-                        if (states.contains(WidgetState.selected)) {
-                          return context.warningColor.withValues(alpha: 0.15);
-                        }
-                        return null;
-                      }),
-                      foregroundColor: WidgetStateProperty.resolveWith((
-                        states,
-                      ) {
-                        if (states.contains(WidgetState.selected)) {
-                          return context.warningColor;
-                        }
-                        return context.textSecondary;
-                      }),
-                      side: WidgetStatePropertyAll(
-                        BorderSide(color: context.borderColor),
                       ),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                AppTextField(
-                  controller: nameController,
-                  labelText: 'Name',
-                  icon: AppIcons.portfolio,
-                ),
-                const SizedBox(height: 12),
-                AppTextField(
-                  controller: investedController,
-                  variant: AppTextFieldVariant.amount,
-                  labelText: plan == InvestmentPlan.sip
-                      ? 'Invested till now'
-                      : 'Invested Amount',
-                  prefixText: '$currencySymbol ',
-                  icon: AppIcons.coins,
-                ),
-                const SizedBox(height: 12),
-                AppTextField(
-                  controller: currentController,
-                  variant: AppTextFieldVariant.amount,
-                  labelText: 'Current Value',
-                  prefixText: '$currencySymbol ',
-                  icon: AppIcons.trendingUp,
-                ),
-                const SizedBox(height: 12),
-                InkWell(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: plan == InvestmentPlan.sip
-                          ? sipStartDate
-                          : investedDate,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2035),
-                    );
-                    if (picked != null) {
-                      setState(() {
-                        if (plan == InvestmentPlan.sip) {
-                          sipStartDate = picked;
-                        } else {
-                          investedDate = picked;
-                        }
-                      });
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: context.borderColor),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          AppIcons.calendar,
-                          size: 18,
-                          color: context.textSecondary,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                plan == InvestmentPlan.sip
-                                    ? 'SIP Started On'
-                                    : 'Invested On',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: context.textSecondary),
+                    if (type == InvestmentType.mutualFund) ...[
+                      const SizedBox(height: 16),
+                      SegmentedButton<InvestmentPlan>(
+                        segments: InvestmentPlan.values
+                            .map(
+                              (p) => ButtonSegment(
+                                value: p,
+                                label: Text(investmentPlanLabel(p)),
                               ),
-                              Text(
-                                AppDateUtils.full(
-                                  plan == InvestmentPlan.sip
-                                      ? sipStartDate
-                                      : investedDate,
+                            )
+                            .toList(),
+                        selected: {plan},
+                        onSelectionChanged: (s) =>
+                            setState(() => plan = s.first),
+                        style: ButtonStyle(
+                          backgroundColor: WidgetStateProperty.resolveWith((
+                            states,
+                          ) {
+                            if (states.contains(WidgetState.selected)) {
+                              return context.warningColor.withValues(
+                                alpha: 0.15,
+                              );
+                            }
+                            return null;
+                          }),
+                          foregroundColor: WidgetStateProperty.resolveWith((
+                            states,
+                          ) {
+                            if (states.contains(WidgetState.selected)) {
+                              return context.warningColor;
+                            }
+                            return context.textSecondary;
+                          }),
+                          side: WidgetStatePropertyAll(
+                            BorderSide(color: context.borderColor),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      controller: nameController,
+                      labelText: 'Name',
+                      icon: AppIcons.portfolio,
+                    ),
+                    const SizedBox(height: 12),
+                    AppTextField(
+                      controller: investedController,
+                      variant: AppTextFieldVariant.amount,
+                      labelText: plan == InvestmentPlan.sip
+                          ? 'Invested till now'
+                          : 'Invested Amount',
+                      prefixText: '$currencySymbol ',
+                      icon: AppIcons.coins,
+                    ),
+                    const SizedBox(height: 12),
+                    AppTextField(
+                      controller: currentController,
+                      variant: AppTextFieldVariant.amount,
+                      labelText: 'Current Value',
+                      prefixText: '$currencySymbol ',
+                      icon: AppIcons.trendingUp,
+                    ),
+                    const SizedBox(height: 12),
+                    InkWell(
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: plan == InvestmentPlan.sip
+                              ? sipStartDate
+                              : investedDate,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime(2035),
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            if (plan == InvestmentPlan.sip) {
+                              sipStartDate = picked;
+                            } else {
+                              investedDate = picked;
+                            }
+                          });
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: context.borderColor),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              AppIcons.calendar,
+                              size: 18,
+                              color: context.textSecondary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    plan == InvestmentPlan.sip
+                                        ? 'SIP Started On'
+                                        : 'Invested On',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: context.textSecondary,
+                                        ),
+                                  ),
+                                  Text(
+                                    AppDateUtils.full(
+                                      plan == InvestmentPlan.sip
+                                          ? sipStartDate
+                                          : investedDate,
+                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right,
+                              color: context.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (plan == InvestmentPlan.sip) ...[
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        controller: sipAmountController,
+                        variant: AppTextFieldVariant.amount,
+                        labelText: 'Monthly SIP',
+                        prefixText: '$currencySymbol ',
+                        icon: Icons.repeat,
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'SIP status',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.textSecondary),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<SipStatus>(
+                        segments: SipStatus.values
+                            .map(
+                              (s) => ButtonSegment(
+                                value: s,
+                                label: Text(sipStatusLabel(s)),
+                              ),
+                            )
+                            .toList(),
+                        selected: {sipStatus},
+                        onSelectionChanged: (s) =>
+                            setState(() => sipStatus = s.first),
+                      ),
+                      const SizedBox(height: 12),
+                      InkWell(
+                        onTap: () async {
+                          final picked = await showAppOptionSheet<int>(
+                            context,
+                            title: 'Pay date (every month)',
+                            selected: sipPayDay,
+                            options: [
+                              for (var day = 1; day <= 28; day++)
+                                AppSheetOption(
+                                  value: day,
+                                  label: _sipPayDayLabel(day),
                                 ),
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.w600),
+                            ],
+                          );
+                          if (picked != null) {
+                            setState(() => sipPayDay = picked);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: context.borderColor),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                AppIcons.calendar,
+                                size: 18,
+                                color: context.textSecondary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Pay date',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: context.textSecondary,
+                                          ),
+                                    ),
+                                    Text(
+                                      _sipPayDayLabel(sipPayDay),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right,
+                                color: context.textSecondary,
                               ),
                             ],
                           ),
                         ),
-                        Icon(Icons.chevron_right, color: context.textSecondary),
-                      ],
-                    ),
-                  ),
-                ),
-                if (plan == InvestmentPlan.sip) ...[
-                  const SizedBox(height: 12),
-                  AppTextField(
-                    controller: sipAmountController,
-                    variant: AppTextFieldVariant.amount,
-                    labelText: 'Monthly SIP',
-                    prefixText: '$currencySymbol ',
-                    icon: Icons.repeat,
-                  ),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'SIP status',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.textSecondary,
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SegmentedButton<SipStatus>(
-                    segments: SipStatus.values
-                        .map(
-                          (s) => ButtonSegment(
-                            value: s,
-                            label: Text(sipStatusLabel(s)),
-                          ),
-                        )
-                        .toList(),
-                    selected: {sipStatus},
-                    onSelectionChanged: (s) =>
-                        setState(() => sipStatus = s.first),
-                  ),
-                  const SizedBox(height: 12),
-                  InkWell(
-                    onTap: () async {
-                      final picked = await showAppOptionSheet<int>(
-                        context,
-                        title: 'Pay date (every month)',
-                        selected: sipPayDay,
-                        options: [
-                          for (var day = 1; day <= 28; day++)
-                            AppSheetOption(
-                              value: day,
-                              label: _sipPayDayLabel(day),
-                            ),
-                        ],
-                      );
-                      if (picked != null) {
-                        setState(() => sipPayDay = picked);
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: context.borderColor),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            AppIcons.calendar,
-                            size: 18,
-                            color: context.textSecondary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Pay date',
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: context.textSecondary),
-                                ),
-                                Text(
-                                  _sipPayDayLabel(sipPayDay),
-                                  style: Theme.of(context).textTheme.titleSmall
-                                      ?.copyWith(fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right,
-                            color: context.textSecondary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                AnimatedButton(
-                  label: isEdit ? 'Save Changes' : 'Save Investment',
-                  onPressed: () async {
-                    final invested = double.tryParse(
-                      investedController.text.trim(),
-                    );
-                    final current = double.tryParse(
-                      currentController.text.trim(),
-                    );
-                    final sipAmount = double.tryParse(
-                      sipAmountController.text.trim(),
-                    );
-                    if (invested == null ||
-                        invested <= 0 ||
-                        current == null ||
-                        current < 0 ||
-                        (plan == InvestmentPlan.sip &&
-                            (sipAmount == null || sipAmount <= 0)) ||
-                        nameController.text.trim().isEmpty) {
-                      await AppDialogManager.error(
-                        context,
-                        title: 'Invalid Input',
-                        message: plan == InvestmentPlan.sip
-                            ? 'Enter valid name, invested till now, current value, and current SIP amount.'
-                            : 'Enter a valid name, invested amount, and current value.',
-                      );
-                      return;
-                    }
+                    ],
+                    const SizedBox(height: 20),
+                    AnimatedButton(
+                      label: saving
+                          ? 'Saving…'
+                          : isEdit
+                          ? 'Save Changes'
+                          : 'Save Investment',
+                      isLoading: saving,
+                      onPressed: saving || deleting
+                          ? null
+                          : () async {
+                              final invested = double.tryParse(
+                                investedController.text.trim(),
+                              );
+                              final current = double.tryParse(
+                                currentController.text.trim(),
+                              );
+                              final sipAmount = double.tryParse(
+                                sipAmountController.text.trim(),
+                              );
+                              if (invested == null ||
+                                  invested <= 0 ||
+                                  current == null ||
+                                  current < 0 ||
+                                  (plan == InvestmentPlan.sip &&
+                                      (sipAmount == null || sipAmount <= 0)) ||
+                                  nameController.text.trim().isEmpty) {
+                                await AppDialogManager.error(
+                                  context,
+                                  title: 'Invalid Input',
+                                  message: plan == InvestmentPlan.sip
+                                      ? 'Enter valid name, invested till now, current value, and current SIP amount.'
+                                      : 'Enter a valid name, invested amount, and current value.',
+                                );
+                                return;
+                              }
 
-                    final controller = ref.read(
-                      investmentControllerProvider.notifier,
-                    );
-                    final bool ok;
-                    if (isEdit) {
-                      ok = await controller.saveInvestment(
-                        investment.copyWith(
-                          name: nameController.text.trim(),
-                          type: type,
-                          plan: plan,
-                          investedAmount: invested,
-                          currentValue: current,
-                          investedDate: plan == InvestmentPlan.oneTime
-                              ? investedDate
-                              : null,
-                          sipStartDate: plan == InvestmentPlan.sip
-                              ? sipStartDate
-                              : null,
-                          sipPayDay: plan == InvestmentPlan.sip
-                              ? sipPayDay
-                              : null,
-                          currentSipAmount: plan == InvestmentPlan.sip
-                              ? sipAmount
-                              : null,
-                          sipStatus: plan == InvestmentPlan.sip
-                              ? sipStatus
-                              : SipStatus.live,
-                          clearInvestedDate: plan != InvestmentPlan.oneTime,
-                          clearSipStartDate: plan != InvestmentPlan.sip,
-                          clearSipPayDay: plan != InvestmentPlan.sip,
-                          clearCurrentSipAmount: plan != InvestmentPlan.sip,
-                          lastUpdated: DateTime.now(),
+                              setState(() => saving = true);
+                              final controller = ref.read(
+                                investmentControllerProvider.notifier,
+                              );
+                              final bool ok;
+                              if (isEdit) {
+                                ok = await controller.saveInvestment(
+                                  investment.copyWith(
+                                    name: nameController.text.trim(),
+                                    type: type,
+                                    plan: plan,
+                                    investedAmount: invested,
+                                    currentValue: current,
+                                    investedDate: plan == InvestmentPlan.oneTime
+                                        ? investedDate
+                                        : null,
+                                    sipStartDate: plan == InvestmentPlan.sip
+                                        ? sipStartDate
+                                        : null,
+                                    sipPayDay: plan == InvestmentPlan.sip
+                                        ? sipPayDay
+                                        : null,
+                                    currentSipAmount: plan == InvestmentPlan.sip
+                                        ? sipAmount
+                                        : null,
+                                    sipStatus: plan == InvestmentPlan.sip
+                                        ? sipStatus
+                                        : SipStatus.live,
+                                    clearInvestedDate:
+                                        plan != InvestmentPlan.oneTime,
+                                    clearSipStartDate:
+                                        plan != InvestmentPlan.sip,
+                                    clearSipPayDay: plan != InvestmentPlan.sip,
+                                    clearCurrentSipAmount:
+                                        plan != InvestmentPlan.sip,
+                                    lastUpdated: DateTime.now(),
+                                  ),
+                                );
+                              } else {
+                                ok = await controller.add(
+                                  name: nameController.text,
+                                  type: type,
+                                  plan: plan,
+                                  investedAmount: invested,
+                                  currentValue: current,
+                                  investedDate: plan == InvestmentPlan.oneTime
+                                      ? investedDate
+                                      : null,
+                                  sipStartDate: plan == InvestmentPlan.sip
+                                      ? sipStartDate
+                                      : null,
+                                  sipPayDay: plan == InvestmentPlan.sip
+                                      ? sipPayDay
+                                      : null,
+                                  currentSipAmount: plan == InvestmentPlan.sip
+                                      ? sipAmount
+                                      : null,
+                                  sipStatus: sipStatus,
+                                );
+                              }
+
+                              if (!context.mounted) return;
+                              if (ok) {
+                                Navigator.pop(context);
+                                await AppDialogManager.success(
+                                  context,
+                                  title: isEdit
+                                      ? 'Investment Updated'
+                                      : 'Investment Added',
+                                );
+                              } else {
+                                setState(() => saving = false);
+                                await AppDialogManager.error(
+                                  context,
+                                  title: 'Save Failed',
+                                );
+                              }
+                            },
+                    ),
+                    if (isEdit) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: saving || deleting
+                            ? null
+                            : () async {
+                                final confirmed = await AppDialogManager.confirm(
+                                  context,
+                                  title: 'Delete Investment?',
+                                  message:
+                                      '“${investment.name}” will be removed permanently.',
+                                  confirmLabel: 'Delete',
+                                );
+                                if (confirmed != true || !context.mounted) {
+                                  return;
+                                }
+
+                                setState(() => deleting = true);
+                                final ok = await ref
+                                    .read(investmentControllerProvider.notifier)
+                                    .delete(investment.uuid);
+                                if (!context.mounted) return;
+                                if (ok) {
+                                  Navigator.pop(context);
+                                  await AppDialogManager.success(
+                                    context,
+                                    title: 'Investment Deleted',
+                                  );
+                                } else {
+                                  setState(() => deleting = false);
+                                  await AppDialogManager.error(
+                                    context,
+                                    title: 'Delete Failed',
+                                  );
+                                }
+                              },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: context.outflowColor,
+                          side: BorderSide(color: context.outflowColor),
+                          minimumSize: const Size.fromHeight(48),
                         ),
-                      );
-                    } else {
-                      ok = await controller.add(
-                        name: nameController.text,
-                        type: type,
-                        plan: plan,
-                        investedAmount: invested,
-                        currentValue: current,
-                        investedDate: plan == InvestmentPlan.oneTime
-                            ? investedDate
-                            : null,
-                        sipStartDate: plan == InvestmentPlan.sip
-                            ? sipStartDate
-                            : null,
-                        sipPayDay: plan == InvestmentPlan.sip
-                            ? sipPayDay
-                            : null,
-                        currentSipAmount: plan == InvestmentPlan.sip
-                            ? sipAmount
-                            : null,
-                        sipStatus: sipStatus,
-                      );
-                    }
-
-                    if (!context.mounted) return;
-                    Navigator.pop(context);
-                    if (ok) {
-                      await AppDialogManager.success(
-                        context,
-                        title: isEdit
-                            ? 'Investment Updated'
-                            : 'Investment Added',
-                      );
-                    } else {
-                      await AppDialogManager.error(
-                        context,
-                        title: 'Save Failed',
-                      );
-                    }
-                  },
+                        child: deleting
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: context.outflowColor,
+                                ),
+                              )
+                            : const Text('Delete Investment'),
+                      ),
+                    ],
+                  ],
                 ),
-                if (isEdit) ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: () async {
-                      final confirmed = await AppDialogManager.confirm(
-                        context,
-                        title: 'Delete Investment?',
-                        message:
-                            '“${investment.name}” will be removed permanently.',
-                        confirmLabel: 'Delete',
-                      );
-                      if (confirmed != true || !context.mounted) return;
-
-                      final ok = await ref
-                          .read(investmentControllerProvider.notifier)
-                          .delete(investment.uuid);
-                      if (!context.mounted) return;
-                      Navigator.pop(context);
-                      if (ok) {
-                        await AppDialogManager.success(
-                          context,
-                          title: 'Investment Deleted',
-                        );
-                      } else {
-                        await AppDialogManager.error(
-                          context,
-                          title: 'Delete Failed',
-                        );
-                      }
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: context.outflowColor,
-                      side: BorderSide(color: context.outflowColor),
-                    ),
-                    child: const Text('Delete Investment'),
-                  ),
-                ],
-              ],
+              ),
             ),
           );
         },
@@ -556,49 +615,74 @@ class InvestmentsScreen extends ConsumerWidget {
       text: investment.currentValue.toStringAsFixed(0),
     );
     final currencySymbol = ref.read(currencySymbolProvider);
+    var saving = false;
 
     await AppDialogManager.showBottomSheet(
       context,
       title: 'Update ${investment.name}',
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppTextField(
-              controller: valueController,
-              autofocus: true,
-              variant: AppTextFieldVariant.amount,
-              labelText: 'Current Value',
-              prefixText: '$currencySymbol ',
-              icon: AppIcons.trendingUp,
+      child: StatefulBuilder(
+        builder: (context, setState) {
+          return PopScope(
+            canPop: !saving,
+            child: AbsorbPointer(
+              absorbing: saving,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppTextField(
+                      controller: valueController,
+                      autofocus: true,
+                      enabled: !saving,
+                      variant: AppTextFieldVariant.amount,
+                      labelText: 'Current Value',
+                      prefixText: '$currencySymbol ',
+                      icon: AppIcons.trendingUp,
+                    ),
+                    const SizedBox(height: 20),
+                    AnimatedButton(
+                      label: saving ? 'Saving…' : 'Update',
+                      isLoading: saving,
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              final value = double.tryParse(
+                                valueController.text.trim(),
+                              );
+                              if (value == null || value < 0) {
+                                await AppDialogManager.error(
+                                  context,
+                                  title: 'Invalid Value',
+                                );
+                                return;
+                              }
+                              setState(() => saving = true);
+                              final ok = await ref
+                                  .read(investmentControllerProvider.notifier)
+                                  .updateValue(investment, value);
+                              if (!context.mounted) return;
+                              if (ok) {
+                                Navigator.pop(context);
+                                await AppDialogManager.success(
+                                  context,
+                                  title: 'Value Updated',
+                                );
+                              } else {
+                                setState(() => saving = false);
+                                await AppDialogManager.error(
+                                  context,
+                                  title: 'Update Failed',
+                                );
+                              }
+                            },
+                    ),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: 20),
-            AnimatedButton(
-              label: 'Update',
-              onPressed: () async {
-                final value = double.tryParse(valueController.text.trim());
-                if (value == null || value < 0) {
-                  await AppDialogManager.error(context, title: 'Invalid Value');
-                  return;
-                }
-                final ok = await ref
-                    .read(investmentControllerProvider.notifier)
-                    .updateValue(investment, value);
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                if (ok) {
-                  await AppDialogManager.success(
-                    context,
-                    title: 'Value Updated',
-                  );
-                } else {
-                  await AppDialogManager.error(context, title: 'Update Failed');
-                }
-              },
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -617,6 +701,7 @@ class InvestmentsScreen extends ConsumerWidget {
     var paidOn = existing?.date ?? now;
     final currencySymbol = ref.read(currencySymbolProvider);
     final money = ref.read(currencyFormatterProvider);
+    var saving = false;
 
     await AppDialogManager.showBottomSheet(
       context,
@@ -633,96 +718,109 @@ class InvestmentsScreen extends ConsumerWidget {
               : typed - previous;
           final projectedCurrent = investment.currentValue + currentDelta;
 
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppTextField(
-                  controller: amountController,
-                  autofocus: true,
-                  variant: AppTextFieldVariant.amount,
-                  labelText: 'This month’s payment',
-                  prefixText: '$currencySymbol ',
-                  icon: Icons.repeat,
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Paid on'),
-                  subtitle: Text(AppDateUtils.full(paidOn)),
-                  trailing: const Icon(AppIcons.calendar),
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: paidOn,
-                      firstDate: DateTime(now.year, now.month, 1),
-                      lastDate: DateTime(now.year, now.month + 1, 0),
-                    );
-                    if (picked != null) setState(() => paidOn = picked);
-                  },
-                ),
-                if (typed > 0) ...[
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Invested ${money.format(investment.totalInvested)} → ${money.format(projectedInvested)}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.textSecondary,
-                      ),
+          return PopScope(
+            canPop: !saving,
+            child: AbsorbPointer(
+              absorbing: saving,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppTextField(
+                      controller: amountController,
+                      autofocus: true,
+                      variant: AppTextFieldVariant.amount,
+                      labelText: 'This month’s payment',
+                      prefixText: '$currencySymbol ',
+                      icon: Icons.repeat,
+                      onChanged: (_) => setState(() {}),
                     ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Current ${money.format(investment.currentValue)} → ${money.format(projectedCurrent < 0 ? 0 : projectedCurrent)}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                AnimatedButton(
-                  label: existing != null ? 'Update payment' : 'Record payment',
-                  onPressed: () async {
-                    final amount = double.tryParse(
-                      amountController.text.trim(),
-                    );
-                    if (amount == null || amount <= 0) {
-                      await AppDialogManager.error(
-                        context,
-                        title: 'Enter this month’s SIP amount',
-                      );
-                      return;
-                    }
-                    final ok = await ref
-                        .read(investmentControllerProvider.notifier)
-                        .recordSipPayment(
-                          investment,
-                          amount: amount,
-                          paidOn: paidOn,
+                    const SizedBox(height: 12),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Paid on'),
+                      subtitle: Text(AppDateUtils.full(paidOn)),
+                      trailing: const Icon(AppIcons.calendar),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: paidOn,
+                          firstDate: DateTime(now.year, now.month, 1),
+                          lastDate: DateTime(now.year, now.month + 1, 0),
                         );
-                    if (!context.mounted) return;
-                    Navigator.pop(context);
-                    if (ok) {
-                      await AppDialogManager.success(
-                        context,
-                        title: existing != null
-                            ? 'SIP payment updated'
-                            : 'SIP payment recorded',
-                      );
-                    } else {
-                      await AppDialogManager.error(
-                        context,
-                        title: 'Could not save SIP payment',
-                      );
-                    }
-                  },
+                        if (picked != null) setState(() => paidOn = picked);
+                      },
+                    ),
+                    if (typed > 0) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Invested ${money.format(investment.totalInvested)} → ${money.format(projectedInvested)}',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.textSecondary),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Current ${money.format(investment.currentValue)} → ${money.format(projectedCurrent < 0 ? 0 : projectedCurrent)}',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.textSecondary),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    AnimatedButton(
+                      label: saving
+                          ? 'Saving…'
+                          : existing != null
+                          ? 'Update payment'
+                          : 'Record payment',
+                      isLoading: saving,
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              final amount = double.tryParse(
+                                amountController.text.trim(),
+                              );
+                              if (amount == null || amount <= 0) {
+                                await AppDialogManager.error(
+                                  context,
+                                  title: 'Enter this month’s SIP amount',
+                                );
+                                return;
+                              }
+                              setState(() => saving = true);
+                              final ok = await ref
+                                  .read(investmentControllerProvider.notifier)
+                                  .recordSipPayment(
+                                    investment,
+                                    amount: amount,
+                                    paidOn: paidOn,
+                                  );
+                              if (!context.mounted) return;
+                              if (ok) {
+                                Navigator.pop(context);
+                                await AppDialogManager.success(
+                                  context,
+                                  title: existing != null
+                                      ? 'SIP payment updated'
+                                      : 'SIP payment recorded',
+                                );
+                              } else {
+                                setState(() => saving = false);
+                                await AppDialogManager.error(
+                                  context,
+                                  title: 'Could not save SIP payment',
+                                );
+                              }
+                            },
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           );
         },

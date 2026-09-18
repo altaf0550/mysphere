@@ -24,11 +24,11 @@ import 'package:mysphere/features/credit_cards/presentation/widgets/credit_card_
 /// Logical width of the phone the sheet is laid out for.
 const _phoneWidth = 390.0;
 
-/// Tall enough for every card in [cards] plus padding and the docked stats.
+/// Tall enough for every card in [cards] plus padding.
 const _sheetHeight = 1880.0;
 
-/// Height of a single-card preview (face + stats strip).
-const _cardHeight = 400.0;
+/// Height of a single-card preview (plastic with on-face stats).
+const _cardHeight = 320.0;
 
 /// Paint-time magnification, purely so the PNGs are legible when zoomed.
 const _zoom = 2.0;

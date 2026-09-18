@@ -28,6 +28,8 @@ class AnalyticsScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: analytics.when(
+          skipLoadingOnReload: true,
+          skipLoadingOnRefresh: true,
           loading: () => const AppListSkeleton(),
           error: (e, _) => AppErrorState(
             title: 'Could not load analytics',

@@ -106,10 +106,10 @@ class AppButton extends StatefulWidget {
 class _AppButtonState extends State<AppButton> {
   var _pressed = false;
 
-  bool get _enabled => widget.onPressed != null && !widget.isLoading;
+  bool get _interactive => widget.onPressed != null && !widget.isLoading;
 
   void _setPressed(bool value) {
-    if (!_enabled || _pressed == value) return;
+    if (!_interactive || _pressed == value) return;
     setState(() => _pressed = value);
   }
 
@@ -153,7 +153,9 @@ class _AppButtonState extends State<AppButton> {
     final Color foreground;
     final BoxBorder? border;
 
-    if (!_enabled) {
+    // Loading keeps the action color so the spinner is visible. Disabled is
+    // the only state that should wash out to gray.
+    if (!_interactive && !widget.isLoading) {
       background = filled ? context.borderColor : Colors.transparent;
       foreground = context.textSecondary;
       border = outlined ? Border.all(color: context.borderColor) : null;
@@ -215,7 +217,7 @@ class _AppButtonState extends State<AppButton> {
         color: background,
         border: border,
         borderRadius: BorderRadius.circular(_radius),
-        boxShadow: filled && _enabled
+        boxShadow: filled && (_interactive || widget.isLoading)
             ? [
                 BoxShadow(
                   color: accent.withValues(alpha: _pressed ? 0.12 : 0.26),
@@ -231,7 +233,7 @@ class _AppButtonState extends State<AppButton> {
     return Semantics(
       label: widget.semanticLabel,
       button: true,
-      enabled: _enabled,
+      enabled: _interactive,
       child: ExcludeSemantics(
         child: GestureDetector(
           onTapDown: (_) => _setPressed(true),
@@ -241,7 +243,7 @@ class _AppButtonState extends State<AppButton> {
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(_radius),
             child: InkWell(
-              onTap: _enabled ? widget.onPressed : null,
+              onTap: _interactive ? widget.onPressed : null,
               borderRadius: BorderRadius.circular(_radius),
               child: AnimatedScale(
                 scale: _pressed ? 0.97 : 1.0,

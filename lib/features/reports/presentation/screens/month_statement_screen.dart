@@ -53,6 +53,8 @@ class _MonthStatementScreenState extends ConsumerState<MonthStatementScreen> {
       ),
       body: SafeArea(
         child: statement.when(
+          skipLoadingOnReload: true,
+          skipLoadingOnRefresh: true,
           loading: () => const AppListSkeleton(),
           error: (e, _) => AppErrorState(
             title: 'Could not load this statement',

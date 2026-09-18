@@ -17,16 +17,27 @@ import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart
 import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
 import 'package:mysphere/features/lend/presentation/widgets/lend_remind_sheet.dart';
 
-class EmiScheduleScreen extends ConsumerWidget {
+class EmiScheduleScreen extends ConsumerStatefulWidget {
   const EmiScheduleScreen({super.key, required this.recordUuid});
 
   final String recordUuid;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<EmiScheduleScreen> createState() => _EmiScheduleScreenState();
+}
+
+class _EmiScheduleScreenState extends ConsumerState<EmiScheduleScreen> {
+  LendRecord? _lastRecord;
+
+  @override
+  Widget build(BuildContext context) {
     final records = ref.watch(lendRecordsProvider);
     return records.when(
-      loading: () => const Scaffold(body: AppListSkeleton()),
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
+      loading: () => _lastRecord == null
+          ? const Scaffold(body: AppListSkeleton())
+          : _EmiScheduleBody(record: _lastRecord!),
       error: (e, _) => Scaffold(
         appBar: AppBar(),
         body: AppErrorState(
@@ -36,17 +47,22 @@ class EmiScheduleScreen extends ConsumerWidget {
         ),
       ),
       data: (list) {
-        final record = list.cast<LendRecord?>().firstWhere(
-          (r) => r?.uuid == recordUuid,
-          orElse: () => null,
-        );
-        if (record == null || !record.hasEmiSchedule) {
-          return Scaffold(
-            appBar: AppBar(),
-            body: const Center(child: Text('EMI schedule not found')),
-          );
+        LendRecord? record;
+        for (final item in list) {
+          if (item.uuid == widget.recordUuid && item.hasEmiSchedule) {
+            record = item;
+            break;
+          }
         }
-        return _EmiScheduleBody(record: record);
+        if (record != null) _lastRecord = record;
+        final shown = record ?? _lastRecord;
+        if (shown == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) context.go('/lend');
+          });
+          return const Scaffold(body: SizedBox.shrink());
+        }
+        return _EmiScheduleBody(record: shown);
       },
     );
   }
@@ -85,7 +101,7 @@ class _EmiScheduleBody extends ConsumerWidget {
                 ref,
                 record: record,
               );
-              if (deleted && context.mounted) context.pop();
+              if (deleted && context.mounted) context.go('/lend');
             },
             icon: const Icon(Icons.edit_outlined),
           ),
@@ -154,8 +170,8 @@ class _EmiScheduleBody extends ConsumerWidget {
         .delete(record.uuid);
     if (!context.mounted) return;
     if (ok) {
-      context.pop();
       await AppDialogManager.success(context, title: 'EMI Deleted');
+      if (context.mounted) context.go('/lend');
     } else {
       await AppDialogManager.error(context, title: 'Delete Failed');
     }
@@ -191,6 +207,7 @@ class _EmiScheduleBody extends ConsumerWidget {
         emi.paidAmount > 0 && (emi.paidAmount - initialDue).abs() > 0.001
         ? _EmiPayMode.custom
         : _EmiPayMode.full;
+    var saving = false;
 
     void applyFullAmount() {
       final due = needToPay();
@@ -207,223 +224,238 @@ class _EmiScheduleBody extends ConsumerWidget {
       child: StatefulBuilder(
         builder: (context, setState) {
           final due = needToPay();
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _InfoRow(label: 'Base EMI', value: money.format(emi.baseEmi)),
-                _InfoRow(
-                  label: 'Due Date',
-                  value: AppDateUtils.full(emi.dueDate),
-                ),
-                const SizedBox(height: 16),
-                AppTextField(
-                  controller: addonController,
-                  variant: AppTextFieldVariant.amount,
-                  labelText: 'Add-on (penalty / extra)',
-                  prefixText: '$currencySymbol ',
-                  hintText: '0',
-                  icon: Icons.add_circle_outline,
-                  onChanged: (_) {
-                    setState(() {
-                      if (payMode == _EmiPayMode.full) applyFullAmount();
-                    });
-                  },
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Amount Paid',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _PayModeChip(
-                        selected: payMode == _EmiPayMode.full,
-                        title: 'Need to Pay',
-                        subtitle: money.format(due),
-                        accent: context.emiColor,
-                        onTap: () {
-                          setState(() {
-                            payMode = _EmiPayMode.full;
-                            applyFullAmount();
-                            FocusScope.of(context).unfocus();
-                          });
-                        },
+          return PopScope(
+            canPop: !saving,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _InfoRow(label: 'Base EMI', value: money.format(emi.baseEmi)),
+                  _InfoRow(
+                    label: 'Due Date',
+                    value: AppDateUtils.full(emi.dueDate),
+                  ),
+                  const SizedBox(height: 16),
+                  AppTextField(
+                    controller: addonController,
+                    variant: AppTextFieldVariant.amount,
+                    labelText: 'Add-on (penalty / extra)',
+                    prefixText: '$currencySymbol ',
+                    hintText: '0',
+                    icon: Icons.add_circle_outline,
+                    onChanged: (_) {
+                      setState(() {
+                        if (payMode == _EmiPayMode.full) applyFullAmount();
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Amount Paid',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _PayModeChip(
+                          selected: payMode == _EmiPayMode.full,
+                          title: 'Need to Pay',
+                          subtitle: money.format(due),
+                          accent: context.emiColor,
+                          onTap: () {
+                            setState(() {
+                              payMode = _EmiPayMode.full;
+                              applyFullAmount();
+                              FocusScope.of(context).unfocus();
+                            });
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _PayModeChip(
+                          selected: payMode == _EmiPayMode.custom,
+                          title: 'Custom',
+                          subtitle: 'Enter manually',
+                          accent: context.emiColor,
+                          onTap: () {
+                            setState(() {
+                              payMode = _EmiPayMode.custom;
+                              if (paidController.text.trim().isEmpty) {
+                                paidController.clear();
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  AppTextField(
+                    controller: paidController,
+                    variant: AppTextFieldVariant.amount,
+                    labelText: payMode == _EmiPayMode.full
+                        ? 'Paying full due'
+                        : 'Custom amount',
+                    prefixText: '$currencySymbol ',
+                    hintText: due.toStringAsFixed(0),
+                    icon: AppIcons.checkCircle,
+                    readOnly: payMode == _EmiPayMode.full,
+                    autofocus:
+                        payMode == _EmiPayMode.custom && emi.paidAmount == 0,
+                    onTap: payMode == _EmiPayMode.full
+                        ? () {
+                            setState(() {
+                              payMode = _EmiPayMode.custom;
+                            });
+                          }
+                        : null,
+                    onChanged: (_) {
+                      if (payMode == _EmiPayMode.full) {
+                        setState(() => payMode = _EmiPayMode.custom);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: paidDate,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2030),
+                      );
+                      if (picked != null) setState(() => paidDate = picked);
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: context.borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            AppIcons.calendar,
+                            size: 18,
+                            color: context.textSecondary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Paid Date',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: context.textSecondary),
+                                ),
+                                Text(
+                                  AppDateUtils.full(paidDate),
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right,
+                            color: context.textSecondary,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _PayModeChip(
-                        selected: payMode == _EmiPayMode.custom,
-                        title: 'Custom',
-                        subtitle: 'Enter manually',
-                        accent: context.emiColor,
-                        onTap: () {
-                          setState(() {
-                            payMode = _EmiPayMode.custom;
-                            if (paidController.text.trim().isEmpty) {
-                              paidController.clear();
-                            }
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                AppTextField(
-                  controller: paidController,
-                  variant: AppTextFieldVariant.amount,
-                  labelText: payMode == _EmiPayMode.full
-                      ? 'Paying full due'
-                      : 'Custom amount',
-                  prefixText: '$currencySymbol ',
-                  hintText: due.toStringAsFixed(0),
-                  icon: AppIcons.checkCircle,
-                  readOnly: payMode == _EmiPayMode.full,
-                  autofocus:
-                      payMode == _EmiPayMode.custom && emi.paidAmount == 0,
-                  onTap: payMode == _EmiPayMode.full
-                      ? () {
-                          setState(() {
-                            payMode = _EmiPayMode.custom;
-                          });
-                        }
-                      : null,
-                  onChanged: (_) {
-                    if (payMode == _EmiPayMode.full) {
-                      setState(() => payMode = _EmiPayMode.custom);
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                InkWell(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: paidDate,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2030),
-                    );
-                    if (picked != null) setState(() => paidDate = picked);
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: context.borderColor),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          AppIcons.calendar,
-                          size: 18,
+                  ),
+                  const SizedBox(height: 12),
+                  AppTextField(
+                    controller: noteController,
+                    labelText: 'Note (optional)',
+                    icon: Icons.edit_note_outlined,
+                    maxLines: 2,
+                  ),
+                  if (record.isLent) ...[
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Pass-through'),
+                      subtitle: Text(
+                        record.linkedBorrowedRecordId != null
+                            ? 'Goes to linked vendor · won’t change Available'
+                            : 'Not my money · won’t change Available',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: context.textSecondary,
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Paid Date',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: context.textSecondary),
-                              ),
-                              Text(
-                                AppDateUtils.full(paidDate),
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(Icons.chevron_right, color: context.textSecondary),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                AppTextField(
-                  controller: noteController,
-                  labelText: 'Note (optional)',
-                  icon: Icons.edit_note_outlined,
-                  maxLines: 2,
-                ),
-                if (record.isLent) ...[
-                  const SizedBox(height: 12),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Pass-through'),
-                    subtitle: Text(
-                      record.linkedBorrowedRecordId != null
-                          ? 'Goes to linked vendor · won’t change Available'
-                          : 'Not my money · won’t change Available',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.textSecondary,
                       ),
+                      value: passThrough,
+                      activeThumbColor: context.emiColor,
+                      onChanged: (v) => setState(() => passThrough = v),
                     ),
-                    value: passThrough,
-                    activeThumbColor: context.emiColor,
-                    onChanged: (v) => setState(() => passThrough = v),
+                  ],
+                  const SizedBox(height: 20),
+                  AnimatedButton(
+                    label: saving
+                        ? 'Saving…'
+                        : payMode == _EmiPayMode.full
+                        ? 'Pay ${money.format(due)}'
+                        : 'Save Payment',
+                    color: context.emiColor,
+                    isLoading: saving,
+                    onPressed: saving
+                        ? null
+                        : () async {
+                            final addon =
+                                double.tryParse(addonController.text.trim()) ??
+                                0;
+                            final paid = payMode == _EmiPayMode.full
+                                ? due
+                                : double.tryParse(paidController.text.trim()) ??
+                                      0;
+                            if (paid < 0) {
+                              await AppDialogManager.error(
+                                context,
+                                title: 'Invalid Amount',
+                                message: 'Paid amount cannot be negative.',
+                              );
+                              return;
+                            }
+                            setState(() => saving = true);
+                            final ok = await ref
+                                .read(lendControllerProvider.notifier)
+                                .recordEmiPayment(
+                                  record,
+                                  emi.number,
+                                  addonAmount: addon,
+                                  paidAmount: paid,
+                                  paidDate: paidDate,
+                                  note: noteController.text.trim(),
+                                  logAgainstSalary: !passThrough,
+                                  isPassThrough: passThrough,
+                                );
+                            if (!context.mounted) return;
+                            if (ok) {
+                              Navigator.pop(context);
+                              await AppDialogManager.success(
+                                context,
+                                title: 'EMI #${emi.number} Updated',
+                              );
+                            } else {
+                              setState(() => saving = false);
+                              await AppDialogManager.error(
+                                context,
+                                title: 'Save Failed',
+                              );
+                            }
+                          },
                   ),
                 ],
-                const SizedBox(height: 20),
-                AnimatedButton(
-                  label: payMode == _EmiPayMode.full
-                      ? 'Pay ${money.format(due)}'
-                      : 'Save Payment',
-                  color: context.emiColor,
-                  onPressed: () async {
-                    final addon =
-                        double.tryParse(addonController.text.trim()) ?? 0;
-                    final paid = payMode == _EmiPayMode.full
-                        ? due
-                        : double.tryParse(paidController.text.trim()) ?? 0;
-                    if (paid < 0) {
-                      await AppDialogManager.error(
-                        context,
-                        title: 'Invalid Amount',
-                        message: 'Paid amount cannot be negative.',
-                      );
-                      return;
-                    }
-                    final ok = await ref
-                        .read(lendControllerProvider.notifier)
-                        .recordEmiPayment(
-                          record,
-                          emi.number,
-                          addonAmount: addon,
-                          paidAmount: paid,
-                          paidDate: paidDate,
-                          note: noteController.text.trim(),
-                          logAgainstSalary: !passThrough,
-                          isPassThrough: passThrough,
-                        );
-                    if (!context.mounted) return;
-                    Navigator.pop(context);
-                    if (ok) {
-                      await AppDialogManager.success(
-                        context,
-                        title: 'EMI #${emi.number} Updated',
-                      );
-                    } else {
-                      await AppDialogManager.error(
-                        context,
-                        title: 'Save Failed',
-                      );
-                    }
-                  },
-                ),
-              ],
+              ),
             ),
           );
         },

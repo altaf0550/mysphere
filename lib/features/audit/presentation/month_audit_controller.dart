@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mysphere/core/errors/failure.dart';
+import 'package:mysphere/core/utils/async_loading.dart';
 import 'package:mysphere/core/pdf/pdf_file_share.dart';
 import 'package:mysphere/core/providers/repository_providers.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
@@ -137,11 +138,11 @@ final monthAuditProvider = Provider<AsyncValue<MonthAudit>>((ref) {
   final profile = ref.watch(profileProvider);
   const builder = MonthAuditBuilder();
 
-  if (dashboard.isLoading ||
-      txns.isLoading ||
-      lends.isLoading ||
-      cards.isLoading ||
-      activities.isLoading) {
+  if (isInitialAsyncLoading(dashboard) ||
+      isInitialAsyncLoading(txns) ||
+      isInitialAsyncLoading(lends) ||
+      isInitialAsyncLoading(cards) ||
+      isInitialAsyncLoading(activities)) {
     return const AsyncValue.loading();
   }
 

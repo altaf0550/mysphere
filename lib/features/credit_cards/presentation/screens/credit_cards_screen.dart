@@ -99,23 +99,62 @@ class _CardList extends StatelessWidget {
       children: [
         _OverviewStrip(data: data, money: money),
         AppGap.xl,
-        const AppSectionHeader(title: 'Your cards'),
-        AppGap.sm,
-        ...AppStagger.children(
-          data.views.map((view) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-              child: CreditCardPlastic(
-                view: view,
-                money: money,
-                heroTag: creditCardHeroTag(view.card.uuid),
-                onTap: () => context.push('/credit-cards/${view.card.uuid}'),
-              ),
-            );
-          }),
-        ),
+        ..._groupedCards(context),
       ],
     );
+  }
+
+  List<Widget> _groupedCards(BuildContext context) {
+    final due = data.views
+        .where((v) => v.card.billState == CreditCardBillState.due)
+        .toList();
+    final paid = data.views
+        .where((v) => v.card.billState == CreditCardBillState.paid)
+        .toList();
+    final none = data.views
+        .where((v) => v.card.billState == CreditCardBillState.none)
+        .toList();
+    final sections = <({String title, List<CreditCardView> cards})>[
+      if (due.isNotEmpty) (title: 'Due', cards: due),
+      if (paid.isNotEmpty) (title: 'Paid', cards: paid),
+      if (none.isNotEmpty) (title: 'No due', cards: none),
+    ];
+
+    final out = <Widget>[];
+    var stagger = 0;
+    for (final section in sections) {
+      out
+        ..add(
+          AppSectionHeader(
+            title: section.title,
+            trailing: Text(
+              '${section.cards.length}',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: context.textSecondary,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        )
+        ..add(AppGap.sm)
+        ..addAll(
+          AppStagger.children([
+            for (final view in section.cards)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                child: CreditCardPlastic(
+                  view: view,
+                  money: money,
+                  heroTag: creditCardHeroTag(view.card.uuid),
+                  onTap: () => context.push('/credit-cards/${view.card.uuid}'),
+                ),
+              ),
+          ], startIndex: stagger),
+        );
+      stagger += section.cards.length;
+    }
+    return out;
   }
 }
 
@@ -127,6 +166,16 @@ class _OverviewStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dueCards = data.views
+        .where((v) => v.card.billState == CreditCardBillState.due)
+        .toList();
+    final overdueCount = dueCards.where((v) => v.card.isOverdue).length;
+    final dueCaption = dueCards.isEmpty
+        ? null
+        : overdueCount > 0
+        ? '${_cardsLabel(dueCards.length)} · overdue'
+        : _cardsLabel(dueCards.length);
+
     // ListView children get unbounded height. Stretching the row would pass
     // infinite height into AppGap and the stat cards and crash layout.
     return IntrinsicHeight(
@@ -145,7 +194,10 @@ class _OverviewStrip extends StatelessWidget {
             child: _Stat(
               label: 'Total due',
               value: money.formatTrim(data.totalDue),
-              color: context.warningColor,
+              caption: dueCaption,
+              color: overdueCount > 0
+                  ? context.outflowColor
+                  : context.warningColor,
             ),
           ),
           AppGap.hSm,
@@ -162,12 +214,20 @@ class _OverviewStrip extends StatelessWidget {
   }
 }
 
+String _cardsLabel(int count) => count == 1 ? '1 card' : '$count cards';
+
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value, required this.color});
+  const _Stat({
+    required this.label,
+    required this.value,
+    required this.color,
+    this.caption,
+  });
 
   final String label;
   final String value;
   final Color color;
+  final String? caption;
 
   @override
   Widget build(BuildContext context) {
@@ -177,7 +237,7 @@ class _Stat extends StatelessWidget {
       elevation: AppCardElevation.flat,
       color: color.withValues(alpha: context.isDark ? 0.14 : 0.08),
       borderColor: color.withValues(alpha: 0.2),
-      semanticLabel: '$label $value',
+      semanticLabel: [label, value, ?caption].join(' '),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -204,6 +264,18 @@ class _Stat extends StatelessWidget {
               ),
             ),
           ),
+          if (caption != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              caption!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -376,221 +448,229 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
         .where((c) => c.uuid != widget.existing?.uuid)
         .toList();
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        0,
-        AppSpacing.lg,
-        AppSpacing.xs,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Last 6 digits only. Shared limit caps linked cards together.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
+    return PopScope(
+      canPop: !_saving,
+      child: AbsorbPointer(
+        absorbing: _saving,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.xs,
           ),
-          AppGap.md,
-          const AppSectionHeader(title: 'Bank'),
-          AppGap.xs,
-          BankBrandPicker(
-            selectedBankName: _bank.text,
-            onSelected: (brand) => setState(() {
-              _bank.text = brand.name;
-              // A bank's own colour looks better than a leftover swatch from
-              // whichever bank was picked before.
-              _bankFocus.unfocus();
-            }),
-            onOtherSelected: () {
-              setState(() => _bank.clear());
-              _bankFocus.requestFocus();
-            },
-          ),
-          AppGap.xs,
-          AppTextField(
-            controller: _bank,
-            focusNode: _bankFocus,
-            labelText: 'Bank name',
-            dense: true,
-            textCapitalization: TextCapitalization.words,
-            helperText: _bankHelper(),
-            onChanged: (_) => setState(() {}),
-          ),
-          AppGap.sm,
-          AppTextField(
-            controller: _nickname,
-            labelText: 'Nickname (optional)',
-            hintText: 'e.g. Axis Ace',
-            dense: true,
-            textCapitalization: TextCapitalization.words,
-          ),
-          AppGap.sm,
-          AppTextField(
-            controller: _digits,
-            labelText: 'Last 6 digits',
-            hintText: '123456',
-            dense: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(6),
-            ],
-            onChanged: (_) => setState(() {}),
-          ),
-          AppGap.md,
-          const AppSectionHeader(title: 'Network'),
-          AppGap.xs,
-          NetworkBrandPicker(
-            selected: _network,
-            onSelected: (n) => setState(() => _network = n),
-          ),
-          AppGap.md,
-          AppTextField(
-            controller: _limit,
-            labelText: 'Card limit',
-            prefixText: '${widget.currencySymbol} ',
-            variant: AppTextFieldVariant.amount,
-            dense: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-            ],
-          ),
-          AppGap.sm,
-          Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: AppTextField(
-                  controller: _outstanding,
-                  labelText: 'Outstanding now',
-                  prefixText: '${widget.currencySymbol} ',
-                  variant: AppTextFieldVariant.amount,
-                  dense: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                  ],
-                ),
-              ),
-              AppGap.hSm,
-              Expanded(
-                child: AppTextField(
-                  controller: _dueAmount,
-                  labelText: 'Bill / statement due',
-                  prefixText: '${widget.currencySymbol} ',
-                  variant: AppTextFieldVariant.amount,
-                  dense: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          AppGap.md,
-          Row(
-            children: [
-              Expanded(
-                child: _DayPicker(
-                  label: 'Statement day',
-                  value: _statementDay,
-                  onChanged: (v) => setState(() => _statementDay = v),
-                ),
-              ),
-              AppGap.hSm,
-              Expanded(
-                child: _DayPicker(
-                  label: 'Due day',
-                  value: _dueDay,
-                  onChanged: (v) => setState(() => _dueDay = v),
-                ),
-              ),
-            ],
-          ),
-          AppGap.sm,
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Shared limit'),
-            subtitle: Text(
-              otherCards.isEmpty
-                  ? 'Mark shareable until another card is added'
-                  : 'Link another card or leave unmapped',
-              style: Theme.of(
-                context,
-              ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
-            ),
-            value: _sharedEnabled,
-            onChanged: (v) => setState(() {
-              _sharedEnabled = v;
-              if (!v) {
-                _linkToCardId = null;
-              } else if (_sharedPoolLimit.text.isEmpty &&
-                  _limit.text.trim().isNotEmpty) {
-                _sharedPoolLimit.text = _limit.text.trim();
-              }
-            }),
-          ),
-          if (_sharedEnabled) ...[
-            AppTextField(
-              controller: _sharedPoolLimit,
-              labelText: 'Shared pool limit',
-              prefixText: '${widget.currencySymbol} ',
-              variant: AppTextFieldVariant.amount,
-              dense: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
-            ),
-            AppGap.sm,
-            const AppSectionHeader(title: 'Link with'),
-            AppGap.xs,
-            if (otherCards.isEmpty)
               Text(
-                'No other cards yet.',
+                'Last 6 digits only. Shared limit caps linked cards together.',
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-              )
-            else
-              Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  AppChip(
-                    label: 'None',
-                    selected: _linkToCardId == null,
-                    onTap: () => setState(() => _linkToCardId = null),
-                  ),
-                  ...otherCards.map((c) {
-                    return AppChip(
-                      label: c.displayName,
-                      selected: _linkToCardId == c.uuid,
-                      onTap: () => setState(() => _linkToCardId = c.uuid),
-                    );
-                  }),
+              ),
+              AppGap.md,
+              const AppSectionHeader(title: 'Bank'),
+              AppGap.xs,
+              BankBrandPicker(
+                selectedBankName: _bank.text,
+                onSelected: (brand) => setState(() {
+                  _bank.text = brand.name;
+                  // A bank's own colour looks better than a leftover swatch from
+                  // whichever bank was picked before.
+                  _bankFocus.unfocus();
+                }),
+                onOtherSelected: () {
+                  setState(() => _bank.clear());
+                  _bankFocus.requestFocus();
+                },
+              ),
+              AppGap.xs,
+              AppTextField(
+                controller: _bank,
+                focusNode: _bankFocus,
+                labelText: 'Bank name',
+                dense: true,
+                textCapitalization: TextCapitalization.words,
+                helperText: _bankHelper(),
+                onChanged: (_) => setState(() {}),
+              ),
+              AppGap.sm,
+              AppTextField(
+                controller: _nickname,
+                labelText: 'Nickname (optional)',
+                hintText: 'e.g. Axis Ace',
+                dense: true,
+                textCapitalization: TextCapitalization.words,
+              ),
+              AppGap.sm,
+              AppTextField(
+                controller: _digits,
+                labelText: 'Last 6 digits',
+                hintText: '123456',
+                dense: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(6),
+                ],
+                onChanged: (_) => setState(() {}),
+              ),
+              AppGap.md,
+              const AppSectionHeader(title: 'Network'),
+              AppGap.xs,
+              NetworkBrandPicker(
+                selected: _network,
+                onSelected: (n) => setState(() => _network = n),
+              ),
+              AppGap.md,
+              AppTextField(
+                controller: _limit,
+                labelText: 'Card limit',
+                prefixText: '${widget.currencySymbol} ',
+                variant: AppTextFieldVariant.amount,
+                dense: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                 ],
               ),
-          ],
-          AppGap.md,
-          AppButton(
-            label: widget.existing == null ? 'Save card' : 'Save changes',
-            isLoading: _saving,
-            onPressed: _saving ? null : _save,
+              AppGap.sm,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: AppTextField(
+                      controller: _outstanding,
+                      labelText: 'Outstanding now',
+                      prefixText: '${widget.currencySymbol} ',
+                      variant: AppTextFieldVariant.amount,
+                      dense: true,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ],
+                    ),
+                  ),
+                  AppGap.hSm,
+                  Expanded(
+                    child: AppTextField(
+                      controller: _dueAmount,
+                      labelText: 'Bill / statement due',
+                      prefixText: '${widget.currencySymbol} ',
+                      variant: AppTextFieldVariant.amount,
+                      dense: true,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              AppGap.md,
+              Row(
+                children: [
+                  Expanded(
+                    child: _DayPicker(
+                      label: 'Statement day',
+                      value: _statementDay,
+                      onChanged: (v) => setState(() => _statementDay = v),
+                    ),
+                  ),
+                  AppGap.hSm,
+                  Expanded(
+                    child: _DayPicker(
+                      label: 'Due day',
+                      value: _dueDay,
+                      onChanged: (v) => setState(() => _dueDay = v),
+                    ),
+                  ),
+                ],
+              ),
+              AppGap.sm,
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Shared limit'),
+                subtitle: Text(
+                  otherCards.isEmpty
+                      ? 'Mark shareable until another card is added'
+                      : 'Link another card or leave unmapped',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: context.textSecondary,
+                  ),
+                ),
+                value: _sharedEnabled,
+                onChanged: (v) => setState(() {
+                  _sharedEnabled = v;
+                  if (!v) {
+                    _linkToCardId = null;
+                  } else if (_sharedPoolLimit.text.isEmpty &&
+                      _limit.text.trim().isNotEmpty) {
+                    _sharedPoolLimit.text = _limit.text.trim();
+                  }
+                }),
+              ),
+              if (_sharedEnabled) ...[
+                AppTextField(
+                  controller: _sharedPoolLimit,
+                  labelText: 'Shared pool limit',
+                  prefixText: '${widget.currencySymbol} ',
+                  variant: AppTextFieldVariant.amount,
+                  dense: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                  ],
+                ),
+                AppGap.sm,
+                const AppSectionHeader(title: 'Link with'),
+                AppGap.xs,
+                if (otherCards.isEmpty)
+                  Text(
+                    'No other cards yet.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.textSecondary,
+                    ),
+                  )
+                else
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      AppChip(
+                        label: 'None',
+                        selected: _linkToCardId == null,
+                        onTap: () => setState(() => _linkToCardId = null),
+                      ),
+                      ...otherCards.map((c) {
+                        return AppChip(
+                          label: c.displayName,
+                          selected: _linkToCardId == c.uuid,
+                          onTap: () => setState(() => _linkToCardId = c.uuid),
+                        );
+                      }),
+                    ],
+                  ),
+              ],
+              AppGap.md,
+              AppButton(
+                label: widget.existing == null ? 'Save card' : 'Save changes',
+                isLoading: _saving,
+                onPressed: _saving ? null : _save,
+              ),
+              AppGap.xs,
+            ],
           ),
-          AppGap.xs,
-        ],
+        ),
       ),
     );
   }

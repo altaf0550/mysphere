@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/providers/repository_providers.dart';
+import 'package:mysphere/core/utils/async_loading.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
@@ -23,7 +24,7 @@ final creditCardsOverviewProvider = Provider<AsyncValue<CreditCardsOverview>>((
 ) {
   final cards = ref.watch(creditCardsProvider);
   final groups = ref.watch(creditLimitGroupsProvider);
-  if (cards.isLoading || groups.isLoading) {
+  if (isInitialAsyncLoading(cards) || isInitialAsyncLoading(groups)) {
     return const AsyncValue.loading();
   }
   if (cards.hasError) {

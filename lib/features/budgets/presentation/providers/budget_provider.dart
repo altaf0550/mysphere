@@ -4,6 +4,7 @@ import 'package:mysphere/core/providers/repository_providers.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
+import 'package:mysphere/core/utils/async_loading.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 
 final categoryBudgetsProvider = StreamProvider<List<CategoryBudget>>((ref) {
@@ -38,7 +39,9 @@ final monthBudgetViewProvider = Provider<AsyncValue<MonthBudgetView>>((ref) {
   final savings = ref.watch(budgetSavingsProvider);
   final month = ref.watch(selectedMonthProvider);
 
-  if (dashboard.isLoading || period.isLoading || savings.isLoading) {
+  if (isInitialAsyncLoading(dashboard) ||
+      isInitialAsyncLoading(period) ||
+      isInitialAsyncLoading(savings)) {
     return const AsyncValue.loading();
   }
   if (dashboard.hasError) {

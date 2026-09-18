@@ -38,6 +38,8 @@ class HomeScreen extends ConsumerWidget {
       body: SafeArea(
         child: AppPageWidth(
           child: dashboard.when(
+            skipLoadingOnReload: true,
+            skipLoadingOnRefresh: true,
             loading: () => _HomeLoadingSkeleton(profile: profile, month: month),
             error: (e, _) => AppErrorState(
               title: 'Could not load your dashboard',

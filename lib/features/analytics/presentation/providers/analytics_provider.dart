@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
 import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
+import 'package:mysphere/core/utils/async_loading.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
 
 class AnalyticsData {
@@ -61,7 +62,9 @@ final analyticsProvider = Provider<AsyncValue<AnalyticsData>>((ref) {
   final lends = ref.watch(lendRecordsProvider);
   final discipline = ref.watch(categoryDisciplineProvider);
 
-  if (dashboard.isLoading || lends.isLoading || discipline.isLoading) {
+  if (isInitialAsyncLoading(dashboard) ||
+      isInitialAsyncLoading(lends) ||
+      isInitialAsyncLoading(discipline)) {
     return const AsyncValue.loading();
   }
   if (dashboard.hasError) {

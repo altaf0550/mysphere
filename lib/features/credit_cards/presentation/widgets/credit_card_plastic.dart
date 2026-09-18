@@ -14,9 +14,8 @@ import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart'
 /// Hero tag for the card with this id, so the list and the detail screen agree.
 String creditCardHeroTag(String cardUuid) => 'credit-card-$cardUuid';
 
-/// A real-plastic credit card: ID-1 proportions, bank-coloured texture, chip,
-/// number, name and network mark. App numbers (outstanding, due) sit in a
-/// docked strip under the face — they are not printed on the plastic.
+/// A real-plastic credit card. Outstanding, utilisation and the bill sit on
+/// the face so the wallet is one object, not a card taped to a stats sheet.
 class CreditCardPlastic extends StatelessWidget {
   const CreditCardPlastic({
     super.key,
@@ -32,7 +31,8 @@ class CreditCardPlastic extends StatelessWidget {
   final VoidCallback? onTap;
   final String? heroTag;
 
-  /// Detail already spells the figures out below, so it turns the strip off.
+  /// List paints figures on the plastic. Detail turns this off because the
+  /// same numbers are spelled out under the face.
   final bool showStats;
 
   @override
@@ -45,8 +45,8 @@ class CreditCardPlastic extends StatelessWidget {
       view: view,
       brand: brand,
       palette: palette,
-      elevated: !showStats,
-      docked: showStats,
+      elevated: true,
+      reserveFooter: showStats,
     );
 
     if (heroTag != null) {
@@ -59,10 +59,32 @@ class CreditCardPlastic extends StatelessWidget {
     }
 
     final content = showStats
-        ? _WalletCard(
-            face: face,
-            panel: _StatsStrip(view: view, money: money),
-            shadowColor: palette.shadowColor,
+        ? Stack(
+            clipBehavior: Clip.none,
+            children: [
+              face,
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        textScaler: MediaQuery.textScalerOf(
+                          context,
+                        ).clamp(maxScaleFactor: 1.15),
+                      ),
+                      child: _OnCardDetails(
+                        view: view,
+                        money: money,
+                        onCard: palette.onCard,
+                        onCardMuted: palette.onCardMuted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           )
         : face;
 
@@ -75,9 +97,15 @@ class CreditCardPlastic extends StatelessWidget {
 
   String _semanticLabel(CreditCard card, BankBrand brand) {
     final network = networkBrandFor(card.network).label;
+    final due = switch (card.billState) {
+      CreditCardBillState.due =>
+        '${money.format(card.statementDueAmount)} due ${AppDateUtils.dayMonth(card.billDueDate())}',
+      CreditCardBillState.paid => 'bill paid',
+      CreditCardBillState.none => 'no bill due',
+    };
     return '${card.displayName}, $network card from ${brand.name}, '
         'outstanding ${money.format(view.cardOutstanding)}, '
-        'available ${money.format(view.available)}';
+        '$due, available ${money.format(view.available)}';
   }
 }
 
@@ -177,7 +205,7 @@ class _PlasticFace extends StatelessWidget {
     required this.brand,
     required this.palette,
     required this.elevated,
-    required this.docked,
+    required this.reserveFooter,
   });
 
   final CreditCardView view;
@@ -185,16 +213,14 @@ class _PlasticFace extends StatelessWidget {
   final _CardPalette palette;
   final bool elevated;
 
-  /// Square where the stats strip meets the face, rounded everywhere else.
-  final bool docked;
+  /// Leave the bottom of the face clear so outstanding / due can sit on it.
+  final bool reserveFooter;
 
   @override
   Widget build(BuildContext context) {
     final card = view.card;
     final motif = motifForBrand(brand);
-    final radius = docked
-        ? const BorderRadius.vertical(top: Radius.circular(AppRadius.xxl))
-        : AppRadius.brXxl;
+    final radius = AppRadius.brXxl;
 
     return AspectRatio(
       aspectRatio: AppSize.cardAspectRatio,
@@ -227,6 +253,8 @@ class _PlasticFace extends StatelessWidget {
               final dueLabel =
                   '${due.month.toString().padLeft(2, '0')}/${(due.year % 100).toString().padLeft(2, '0')}';
               final logoH = (h * 0.125).clamp(20.0, 24.0);
+              final chipTop = reserveFooter ? h * 0.22 : h * 0.32;
+              final numberTop = reserveFooter ? h * 0.40 : h * 0.52;
 
               return Stack(
                 children: [
@@ -252,19 +280,20 @@ class _PlasticFace extends StatelessWidget {
                     ),
                   ),
                   const Positioned.fill(child: CardSheen(opacity: 0.82)),
-                  // A dark lip on the far edge so the face reads as a slab of
-                  // plastic, not a flat fill.
                   Positioned(
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    height: h * 0.045,
-                    child: const DecoratedBox(
+                    height: reserveFooter ? h * 0.52 : h * 0.045,
+                    child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0x00000000), Color(0x59000000)],
+                          colors: [
+                            const Color(0x00000000),
+                            Color(reserveFooter ? 0xB3000000 : 0x59000000),
+                          ],
                         ),
                       ),
                     ),
@@ -328,12 +357,12 @@ class _PlasticFace extends StatelessWidget {
                     ),
                   Positioned(
                     left: pad,
-                    top: h * 0.32,
+                    top: chipTop,
                     child: EmvChip(width: w * 0.092),
                   ),
                   Positioned(
                     left: pad + w * 0.115,
-                    top: h * 0.335,
+                    top: chipTop + h * 0.015,
                     child: ContactlessGlyph(
                       size: h * 0.095,
                       color: palette.onCard.withValues(alpha: 0.8),
@@ -341,62 +370,73 @@ class _PlasticFace extends StatelessWidget {
                   ),
                   Positioned(
                     left: pad,
-                    right: pad,
-                    top: h * 0.52,
+                    right: reserveFooter ? w * 0.26 : pad,
+                    top: numberTop,
                     child: _EmbossedNumber(
                       value: card.maskedNumber,
                       color: palette.onCard,
                     ),
                   ),
-                  Positioned(
-                    left: pad,
-                    bottom: h * 0.07,
-                    right: w * 0.26,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'VALID THRU  $dueLabel',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: palette.onCardMuted,
-                                letterSpacing: 0.7,
-                                fontSize: (h * 0.052).clamp(8.0, 10.0),
-                                height: 1.1,
-                              ),
-                        ),
-                        SizedBox(height: h * 0.01),
-                        Text(
-                          ((card.nickname ?? '').trim().isNotEmpty
-                                  ? brand.name
-                                  : card.faceName)
-                              .toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelLarge
-                              ?.copyWith(
-                                color: palette.onCard,
-                                letterSpacing: 1.4,
-                                fontWeight: FontWeight.w600,
-                                height: 1.1,
-                                fontSize: (h * 0.07).clamp(10.0, 13.0),
-                              ),
-                        ),
-                      ],
+                  if (!reserveFooter) ...[
+                    Positioned(
+                      left: pad,
+                      bottom: h * 0.07,
+                      right: w * 0.26,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'VALID THRU  $dueLabel',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: palette.onCardMuted,
+                                  letterSpacing: 0.7,
+                                  fontSize: (h * 0.052).clamp(8.0, 10.0),
+                                  height: 1.1,
+                                ),
+                          ),
+                          SizedBox(height: h * 0.01),
+                          Text(
+                            ((card.nickname ?? '').trim().isNotEmpty
+                                    ? brand.name
+                                    : card.faceName)
+                                .toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(
+                                  color: palette.onCard,
+                                  letterSpacing: 1.4,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.1,
+                                  fontSize: (h * 0.07).clamp(10.0, 13.0),
+                                ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Positioned(
-                    right: pad,
-                    bottom: h * 0.065,
-                    child: NetworkLogo(
-                      network: card.network,
-                      onDark: true,
-                      scale: (h / 230).clamp(0.78, 1.0),
+                    Positioned(
+                      right: pad,
+                      bottom: h * 0.065,
+                      child: NetworkLogo(
+                        network: card.network,
+                        onDark: true,
+                        scale: (h / 230).clamp(0.78, 1.0),
+                      ),
                     ),
-                  ),
+                  ] else
+                    Positioned(
+                      right: pad,
+                      top: numberTop - 2,
+                      child: NetworkLogo(
+                        network: card.network,
+                        onDark: true,
+                        scale: (h / 250).clamp(0.7, 0.92),
+                      ),
+                    ),
                 ],
               );
             },
@@ -445,55 +485,20 @@ class _EmbossedNumber extends StatelessWidget {
   }
 }
 
-class _WalletCard extends StatelessWidget {
-  const _WalletCard({
-    required this.face,
-    required this.panel,
-    required this.shadowColor,
+/// Outstanding, utilisation and the bill, printed on the plastic rather than
+/// taped underneath it.
+class _OnCardDetails extends StatelessWidget {
+  const _OnCardDetails({
+    required this.view,
+    required this.money,
+    required this.onCard,
+    required this.onCardMuted,
   });
-
-  final Widget face;
-  final Widget panel;
-  final Color shadowColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: AppRadius.brXxl,
-        boxShadow: [
-          BoxShadow(
-            color: shadowColor.withValues(alpha: 0.16),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-          BoxShadow(
-            color: shadowColor.withValues(alpha: 0.28),
-            blurRadius: 20,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: AppRadius.brXxl,
-        child: ColoredBox(
-          color: context.surfaceElevatedColor,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [face, panel],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatsStrip extends StatelessWidget {
-  const _StatsStrip({required this.view, required this.money});
 
   final CreditCardView view;
   final CurrencyFormatter money;
+  final Color onCard;
+  final Color onCardMuted;
 
   @override
   Widget build(BuildContext context) {
@@ -502,110 +507,223 @@ class _StatsStrip extends StatelessWidget {
     final percent = (util * 100).round();
     final meterColor = utilizationColor(util, context);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.xs,
-        AppSpacing.md,
-        AppSpacing.sm,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0x61000000),
+        borderRadius: AppRadius.brLg,
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        view.isShared ? 'This card' : 'Outstanding',
+                        style: theme.labelSmall?.copyWith(
+                          color: onCardMuted,
+                          fontSize: 10,
+                          height: 1.1,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          money.formatTrim(view.cardOutstanding),
+                          style: theme.titleMedium?.copyWith(
+                            color: onCard,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                            height: 1.1,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                AppGap.hSm,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      view.isShared ? 'This card' : 'Outstanding',
+                      '$percent% used',
                       style: theme.labelSmall?.copyWith(
-                        color: context.textSecondary,
+                        color: meterColor,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 10,
+                        height: 1.1,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        money.formatTrim(view.cardOutstanding),
-                        style: theme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.4,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                    Text(
+                      '${money.formatTrim(view.available)} left',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.labelLarge?.copyWith(
+                        color: onCard,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                        height: 1.1,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            AppMeter(
+              value: util,
+              color: meterColor,
+              trackColor: Colors.white.withValues(alpha: 0.22),
+              height: 4,
+            ),
+            const SizedBox(height: 6),
+            _OnCardBill(view: view, money: money, muted: onCardMuted),
+            if (view.isShared) ...[
+              const SizedBox(height: 4),
+              Text(
+                '${view.siblingCount} cards pooled',
+                style: theme.labelSmall?.copyWith(
+                  color: onCardMuted,
+                  fontSize: 10,
+                  height: 1.1,
+                ),
               ),
-              AppGap.hSm,
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '$percent% used',
-                    style: theme.labelSmall?.copyWith(color: meterColor),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${money.formatTrim(view.available)} left',
-                    style: theme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OnCardBill extends StatelessWidget {
+  const _OnCardBill({
+    required this.view,
+    required this.money,
+    required this.muted,
+  });
+
+  final CreditCardView view;
+  final CurrencyFormatter money;
+  final Color muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = view.card;
+    final theme = Theme.of(context).textTheme;
+    final date = card.billDueDate();
+
+    if (card.billState == CreditCardBillState.due) {
+      final overdue = card.isOverdue;
+      final color = overdue ? context.outflowColor : context.warningColor;
+      final when = overdue
+          ? 'Overdue · ${AppDateUtils.dayMonth(date)}'
+          : card.isDueToday
+          ? 'Due today'
+          : card.daysUntilBillDue() <= 5
+          ? 'Due ${AppDateUtils.dayMonth(date)} · ${card.daysUntilBillDue()}d'
+          : 'Due ${AppDateUtils.dayMonth(date)}';
+      return Semantics(
+        label: '${money.format(card.statementDueAmount)} $when',
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.22),
+            borderRadius: AppRadius.brMd,
+            border: Border.all(color: color.withValues(alpha: 0.45)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            child: Row(
+              children: [
+                Icon(
+                  overdue ? Icons.error_outline_rounded : Icons.event_outlined,
+                  size: 14,
+                  color: color,
+                ),
+                AppGap.hXxs,
+                Expanded(
+                  child: Text(
+                    money.formatTrim(card.statementDueAmount),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.titleSmall?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      height: 1.1,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppMeter(
-            value: util,
-            color: meterColor,
-            trackColor: context.borderColor,
-            height: 6,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Icon(
-                Icons.event_outlined,
-                size: 14,
-                color: view.card.isDueSoon
-                    ? context.warningColor
-                    : context.textSecondary,
-              ),
-              AppGap.hXxs,
-              Expanded(
-                child: Text(
-                  '${money.formatTrim(view.card.statementDueAmount)} due '
-                  '${AppDateUtils.dayMonth(view.card.nextDueDate())}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.bodySmall?.copyWith(
-                    color: view.card.isDueSoon
-                        ? context.warningColor
-                        : context.textSecondary,
-                    fontWeight: view.card.isDueSoon
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                  ),
                 ),
-              ),
-              if (view.isShared)
                 Text(
-                  '${view.siblingCount} cards pooled',
-                  style: theme.labelSmall?.copyWith(
-                    color: context.textSecondary,
+                  when,
+                  style: theme.labelMedium?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
                   ),
                 ),
-            ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (card.billState == CreditCardBillState.paid) {
+      return Row(
+        children: [
+          Icon(
+            Icons.check_circle_outline_rounded,
+            size: 14,
+            color: context.inflowColor,
+          ),
+          AppGap.hXxs,
+          Text(
+            'Paid',
+            style: theme.labelLarge?.copyWith(
+              color: context.inflowColor,
+              fontWeight: FontWeight.w700,
+              height: 1.1,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            'Next ${AppDateUtils.dayMonth(card.nextDueDate())}',
+            style: theme.bodySmall?.copyWith(color: muted, height: 1.1),
           ),
         ],
-      ),
+      );
+    }
+
+    return Row(
+      children: [
+        Icon(Icons.event_outlined, size: 14, color: muted),
+        AppGap.hXxs,
+        Text(
+          'No bill due',
+          style: theme.bodySmall?.copyWith(color: muted, height: 1.1),
+        ),
+        const Spacer(),
+        Text(
+          'Due day ${card.dueDay}',
+          style: theme.bodySmall?.copyWith(color: muted, height: 1.1),
+        ),
+      ],
     );
   }
 }

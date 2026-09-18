@@ -199,4 +199,132 @@ void main() {
       expect(financeRoundOffSuggestions(50), isEmpty);
     });
   });
+
+  group('principal vs interest receipts', () {
+    final start = DateTime(2026, 1, 1);
+    final day20 = DateTime(2026, 1, 21);
+
+    test('paying the whole principal leaves only pending interest', () {
+      final payments = replayFinancePayments(
+        originalPrincipal: 200000,
+        ratePerHundredPerMonth: 3,
+        startDate: start,
+        payments: [
+          FinancePayment(
+            uuid: 'p1',
+            date: day20,
+            amount: 200000,
+            applyTo: FinancePaymentApplyTo.principal,
+          ),
+        ],
+      );
+
+      expect(payments.first.principalPortion, 200000);
+      expect(payments.first.interestPortion, 0);
+      expect(payments.first.principalAfter, 0);
+      expect(payments.first.unpaidInterestAfter, 4000);
+
+      final later = snapshotFinanceLedger(
+        originalPrincipal: 200000,
+        ratePerHundredPerMonth: 3,
+        startDate: start,
+        payments: payments,
+        asOf: DateTime(2026, 3, 1),
+      );
+      expect(later.principalCleared, isTrue);
+      expect(later.interestOnlyRemaining, isTrue);
+      expect(later.accruedInterest, 0);
+      expect(later.pendingInterest, 4000);
+      expect(later.amountDue, 4000);
+      expect(later.isSettled, isFalse);
+    });
+
+    test(
+      'partial principal reduces the base; later interest uses what is left',
+      () {
+        final payments = replayFinancePayments(
+          originalPrincipal: 200000,
+          ratePerHundredPerMonth: 3,
+          startDate: start,
+          payments: [
+            FinancePayment(
+              uuid: 'p1',
+              date: day20,
+              amount: 50000,
+              applyTo: FinancePaymentApplyTo.principal,
+            ),
+            FinancePayment(
+              uuid: 'p2',
+              date: DateTime(2026, 2, 5),
+              amount: 6250,
+              applyTo: FinancePaymentApplyTo.interest,
+            ),
+          ],
+        );
+
+        expect(payments.first.principalPortion, 50000);
+        expect(payments.first.principalAfter, 150000);
+        expect(payments.first.unpaidInterestAfter, 4000);
+
+        // 15 days on 1,50,000: 150000 * 0.03 * (15/30) = 2250
+        // plus unpaid 4000 = 6250 interest due, paid in full.
+        expect(payments.last.interestPortion, 6250);
+        expect(payments.last.principalPortion, 0);
+        expect(payments.last.principalAfter, 150000);
+        expect(payments.last.unpaidInterestAfter, 0);
+      },
+    );
+
+    test('interest-only payment does not cut principal', () {
+      final payments = replayFinancePayments(
+        originalPrincipal: 200000,
+        ratePerHundredPerMonth: 3,
+        startDate: start,
+        payments: [
+          FinancePayment(
+            uuid: 'p1',
+            date: day20,
+            amount: 4000,
+            applyTo: FinancePaymentApplyTo.interest,
+          ),
+        ],
+      );
+
+      expect(payments.first.interestPortion, 4000);
+      expect(payments.first.principalPortion, 0);
+      expect(payments.first.principalAfter, 200000);
+      expect(payments.first.unpaidInterestAfter, 0);
+    });
+
+    test('principal leftover can still clear pending interest', () {
+      final payments = replayFinancePayments(
+        originalPrincipal: 200000,
+        ratePerHundredPerMonth: 3,
+        startDate: start,
+        payments: [
+          FinancePayment(
+            uuid: 'p1',
+            date: day20,
+            amount: 204000,
+            applyTo: FinancePaymentApplyTo.principal,
+          ),
+        ],
+      );
+
+      expect(payments.first.principalPortion, 200000);
+      expect(payments.first.interestPortion, 4000);
+      expect(payments.first.principalAfter, 0);
+      expect(payments.first.unpaidInterestAfter, 0);
+
+      final later = snapshotFinanceLedger(
+        originalPrincipal: 200000,
+        ratePerHundredPerMonth: 3,
+        startDate: start,
+        payments: payments,
+        asOf: DateTime(2026, 3, 1),
+      );
+      expect(later.isSettled, isTrue);
+      expect(later.accruedInterest, 0);
+    });
+  });
 }
