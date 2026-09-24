@@ -16,6 +16,7 @@ import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
 import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
+import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/providers/transaction_provider.dart';
 
@@ -39,7 +40,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   late String _categoryId;
   late DateTime _date;
   late PaymentMethod _paymentMethod;
+  late SpendFrom _spendFrom;
   String? _creditCardId;
+  String? _savingsHoldingId;
   bool _isLoading = false;
 
   bool get _isEdit => widget.existing != null;
@@ -53,7 +56,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _categoryId = existing.categoryId;
       _date = existing.date;
       _paymentMethod = existing.paymentMethod;
+      _spendFrom = existing.spendFrom;
       _creditCardId = existing.creditCardId;
+      _savingsHoldingId = existing.savingsHoldingId;
       _titleController.text = existing.title;
       _amountController.text = existing.amount.toStringAsFixed(
         existing.amount == existing.amount.roundToDouble() ? 0 : 2,
@@ -68,6 +73,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           : AppCategories.expense.first.id;
       _date = DateTime.now();
       _paymentMethod = PaymentMethod.cash;
+      _spendFrom = SpendFrom.salary;
     }
   }
 
@@ -89,11 +95,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       orElse: () => categories.first,
     )!;
     final currencySymbol = ref.watch(currencySymbolProvider);
+    ref.watch(investmentsProvider);
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        title: Text(_isEdit ? 'Edit Transaction' : 'Add Transaction'),
+        title: Text(_isEdit ? 'Edit Record' : 'Add Record'),
         actions: [
           if (_isEdit)
             IconButton(
@@ -121,6 +128,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 );
                 if (!stillValid) {
                   _categoryId = nextCategories.first.id;
+                }
+                if (t != TransactionType.expense) {
+                  _spendFrom = SpendFrom.salary;
+                  _savingsHoldingId = null;
                 }
               }),
             ),
@@ -172,6 +183,32 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 onTap: _showCreditCardSheet,
               ),
             ],
+            if (_type == TransactionType.expense &&
+                _paymentMethod != PaymentMethod.card) ...[
+              const SizedBox(height: 12),
+              _ActionTile(
+                icon: AppIcons.wallet,
+                label: 'Paid from',
+                value: spendFromLabel(_spendFrom),
+                onTap: _showSpendFromSheet,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                spendFromHint(_spendFrom),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
+              ),
+              if (_spendFrom == SpendFrom.savings) ...[
+                const SizedBox(height: 12),
+                _ActionTile(
+                  icon: AppIcons.piggyBank,
+                  label: 'Savings pot',
+                  value: _selectedSavingsLabel(),
+                  onTap: _showSavingsHoldingSheet,
+                ),
+              ],
+            ],
             const SizedBox(height: 12),
             Row(
               children: [
@@ -208,7 +245,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         child: AnimatedButton(
-          label: _isEdit ? 'Save Changes' : 'Save Transaction',
+          label: _isEdit ? 'Save Changes' : 'Save Record',
           isLoading: _isLoading,
           onPressed: _save,
           color: context.inflowColor,
@@ -264,6 +301,71 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     if (picked != null) setState(() => _creditCardId = picked);
   }
 
+  String _selectedSavingsLabel() {
+    final holdings = (ref.read(investmentsProvider).valueOrNull ?? const [])
+        .where((i) => i.isSavings)
+        .toList();
+    final money = ref.read(currencyFormatterProvider);
+    for (final h in holdings) {
+      if (h.uuid == _savingsHoldingId) {
+        return '${h.name} · ${money.format(h.currentValue)}';
+      }
+    }
+    return 'Select savings';
+  }
+
+  Future<void> _showSpendFromSheet() async {
+    final picked = await showAppOptionSheet<SpendFrom>(
+      context,
+      title: 'Paid from',
+      selected: _spendFrom,
+      options: [
+        for (final source in SpendFrom.values)
+          AppSheetOption(
+            value: source,
+            label: spendFromLabel(source),
+            subtitle: spendFromHint(source),
+          ),
+      ],
+    );
+    if (picked != null) {
+      setState(() {
+        _spendFrom = picked;
+        if (picked != SpendFrom.savings) _savingsHoldingId = null;
+      });
+    }
+  }
+
+  Future<void> _showSavingsHoldingSheet() async {
+    final holdings = (ref.read(investmentsProvider).valueOrNull ?? const [])
+        .where((i) => i.isSavings)
+        .toList();
+    if (holdings.isEmpty) {
+      await AppDialogManager.error(
+        context,
+        title: 'No savings yet',
+        message: 'Add a cash or bank / Post Office savings pot first.',
+      );
+      return;
+    }
+    final money = ref.read(currencyFormatterProvider);
+    final picked = await showAppOptionSheet<String>(
+      context,
+      title: 'Savings pot',
+      selected: _savingsHoldingId,
+      options: [
+        for (final h in holdings)
+          AppSheetOption(
+            value: h.uuid,
+            label: h.name,
+            subtitle:
+                '${savingsPlaceLabel(h.savingsPlace ?? SavingsPlace.bank)} · ${money.format(h.currentValue)}',
+          ),
+      ],
+    );
+    if (picked != null) setState(() => _savingsHoldingId = picked);
+  }
+
   Future<void> _showPaymentMethodSheet() async {
     final picked = await showAppOptionSheet<PaymentMethod>(
       context,
@@ -277,7 +379,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     if (picked != null) {
       setState(() {
         _paymentMethod = picked;
-        if (picked != PaymentMethod.card) _creditCardId = null;
+        if (picked != PaymentMethod.card) {
+          _creditCardId = null;
+        } else {
+          _spendFrom = SpendFrom.salary;
+          _savingsHoldingId = null;
+        }
       });
     }
   }
@@ -351,6 +458,38 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       );
       return;
     }
+    if (_type == TransactionType.expense &&
+        _paymentMethod != PaymentMethod.card &&
+        _spendFrom == SpendFrom.savings) {
+      if (_savingsHoldingId == null || _savingsHoldingId!.isEmpty) {
+        await AppDialogManager.error(
+          context,
+          title: 'Select savings',
+          message: 'Choose the cash or bank pot this spend comes from.',
+        );
+        return;
+      }
+      final holdings = ref.read(investmentsProvider).valueOrNull ?? const [];
+      for (final h in holdings) {
+        if (h.uuid != _savingsHoldingId || !h.isSavings) continue;
+        var available = h.currentValue;
+        final existing = widget.existing;
+        if (existing != null &&
+            existing.spendFrom == SpendFrom.savings &&
+            existing.savingsHoldingId == h.uuid) {
+          available += existing.amount;
+        }
+        if (amount > available + 0.001) {
+          final money = ref.read(currencyFormatterProvider);
+          await AppDialogManager.error(
+            context,
+            title: 'Not enough savings',
+            message: '${h.name} has ${money.format(available)}.',
+          );
+          return;
+        }
+      }
+    }
 
     setState(() => _isLoading = true);
     final controller = ref.read(transactionControllerProvider.notifier);
@@ -370,6 +509,17 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               ? _creditCardId
               : null,
           clearCreditCardId: _paymentMethod != PaymentMethod.card,
+          spendFrom: _type == TransactionType.expense
+              ? _spendFrom
+              : SpendFrom.salary,
+          savingsHoldingId:
+              _type == TransactionType.expense &&
+                  _spendFrom == SpendFrom.savings
+              ? _savingsHoldingId
+              : null,
+          clearSavingsHoldingId:
+              _type != TransactionType.expense ||
+              _spendFrom != SpendFrom.savings,
         ),
       );
     } else {
@@ -382,6 +532,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         note: note.isEmpty ? null : note,
         paymentMethod: _paymentMethod,
         creditCardId: _creditCardId,
+        spendFrom: _spendFrom,
+        savingsHoldingId: _savingsHoldingId,
       );
     }
     if (!mounted) return;
@@ -391,10 +543,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       await AppDialogManager.success(
         context,
         title: _isEdit
-            ? 'Transaction Updated'
+            ? 'Record Updated'
             : _type == TransactionType.income
-            ? 'Income Added Successfully'
-            : 'Expense Added Successfully',
+            ? 'Income Added'
+            : 'Expense Added',
       );
       if (mounted) context.pop();
     } else {
@@ -409,7 +561,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   Future<void> _delete() async {
     final confirmed = await AppDialogManager.confirm(
       context,
-      title: 'Delete Transaction?',
+      title: 'Delete record?',
       message: 'This action cannot be undone.',
       confirmLabel: 'Delete',
     );
@@ -423,7 +575,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     setState(() => _isLoading = false);
 
     if (ok) {
-      await AppDialogManager.success(context, title: 'Transaction Deleted');
+      await AppDialogManager.success(context, title: 'Record deleted');
       if (mounted) context.pop();
     } else {
       await AppDialogManager.error(

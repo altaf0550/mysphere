@@ -38,9 +38,17 @@ enum FinanceRepaymentStyle {
 
 enum FinanceInstallmentStatus { pending, partial, paid, overdue }
 
-enum InvestmentType { mutualFund, stock, chitFund }
+enum InvestmentType { mutualFund, stock, chitFund, savings }
 
 enum InvestmentPlan { oneTime, sip }
+
+/// Where a [InvestmentType.savings] holding lives.
+enum SavingsPlace { cash, bank }
+
+enum SavingsMovement { deposit, withdraw, setBalance }
+
+/// Where an expense is funded from.
+enum SpendFrom { salary, savings, passThrough }
 
 /// Whether a SIP is still deducting / scheduled.
 enum SipStatus { live, stopped }

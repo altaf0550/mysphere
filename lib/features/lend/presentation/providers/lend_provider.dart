@@ -1258,21 +1258,26 @@ class InvestmentController extends AsyncNotifier<void> {
     int? sipPayDay,
     double? currentSipAmount,
     SipStatus sipStatus = SipStatus.live,
+    SavingsPlace? savingsPlace,
   }) async {
     if (name.trim().isEmpty || investedAmount <= 0) return false;
+    final isSavings = type == InvestmentType.savings;
     final investment = Investment(
       uuid: const Uuid().v4(),
       name: name.trim(),
       type: type,
-      plan: plan,
+      plan: isSavings ? InvestmentPlan.oneTime : plan,
       investedAmount: investedAmount,
-      currentValue: currentValue,
+      currentValue: isSavings ? investedAmount : currentValue,
       lastUpdated: DateTime.now(),
       investedDate: investedDate,
       sipStartDate: sipStartDate,
       sipPayDay: sipPayDay,
       currentSipAmount: currentSipAmount,
       sipStatus: plan == InvestmentPlan.sip ? sipStatus : SipStatus.live,
+      savingsPlace: type == InvestmentType.savings
+          ? (savingsPlace ?? SavingsPlace.bank)
+          : null,
     );
     final result = await ref.read(investmentRepositoryProvider).add(investment);
     return result.isRight();
@@ -1366,12 +1371,16 @@ class InvestmentController extends AsyncNotifier<void> {
         'sip_${latest.uuid}_${paidDate.year}_${paidDate.month.toString().padLeft(2, '0')}';
     final txn = Transaction(
       uuid: txnId,
-      title: 'SIP · ${latest.name}',
+      title: latest.isSavings
+          ? 'Deposit · ${latest.name}'
+          : 'SIP · ${latest.name}',
       amount: amount,
       type: TransactionType.expense,
       categoryId: 'other_expense',
       date: paidDate,
-      paymentMethod: PaymentMethod.bankTransfer,
+      paymentMethod: latest.savingsPlace == SavingsPlace.cash
+          ? PaymentMethod.cash
+          : PaymentMethod.bankTransfer,
       investmentId: latest.uuid,
     );
     final txnRepo = ref.read(transactionRepositoryProvider);
@@ -1386,6 +1395,48 @@ class InvestmentController extends AsyncNotifier<void> {
       await txnRepo.add(txn);
     }
 
+    return true;
+  }
+
+  /// Add, withdraw, or set the live balance on a cash / bank savings holding.
+  Future<bool> recordSavingsMovement(
+    Investment investment, {
+    required SavingsMovement kind,
+    required double amount,
+    DateTime? date,
+  }) async {
+    if (!investment.isSavings || investment.isSip || amount < 0) return false;
+    if (kind != SavingsMovement.setBalance && amount <= 0) return false;
+
+    final when = date ?? DateTime.now();
+    final updated = investment.applySavingsMovement(
+      kind: kind,
+      amount: amount,
+      lastUpdated: when,
+    );
+    final result = await ref.read(investmentRepositoryProvider).update(updated);
+    if (!result.isRight()) return false;
+
+    if (kind != SavingsMovement.deposit) return true;
+
+    final createdThisMonth =
+        investment.investedDate != null &&
+        investment.isSameMonth(investment.investedDate!, when);
+    if (createdThisMonth) return true;
+
+    final txn = Transaction(
+      uuid: const Uuid().v4(),
+      title: 'Savings · ${investment.name}',
+      amount: amount,
+      type: TransactionType.expense,
+      categoryId: 'other_expense',
+      date: DateTime(when.year, when.month, when.day, 12),
+      paymentMethod: investment.savingsPlace == SavingsPlace.cash
+          ? PaymentMethod.cash
+          : PaymentMethod.bankTransfer,
+      investmentId: investment.uuid,
+    );
+    await ref.read(transactionRepositoryProvider).add(txn);
     return true;
   }
 

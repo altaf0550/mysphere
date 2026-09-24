@@ -172,7 +172,7 @@ class MonthAuditPdf {
             ),
           ],
           pw.SizedBox(height: 18),
-          _sectionTitle(fonts, 'Transactions — In and Out'),
+          _sectionTitle(fonts, 'Records — In and Out'),
           pw.SizedBox(height: 8),
           if (audit.transactions.isEmpty)
             pw.Text(

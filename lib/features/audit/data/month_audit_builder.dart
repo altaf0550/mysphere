@@ -233,6 +233,8 @@ class MonthAuditBuilder {
       return t.category?.name ?? 'Income';
     }
     if (t.paymentMethod == PaymentMethod.card) return 'Card swipe';
+    if (t.spendFrom == SpendFrom.passThrough) return 'Pass-through';
+    if (t.spendFrom == SpendFrom.savings) return 'From savings';
     if (t.investmentId != null && t.investmentId!.isNotEmpty) return 'Invested';
     if (t.lendRecordId != null && t.lendRecordId!.isNotEmpty) {
       if (t.title.toLowerCase().startsWith('given')) return 'Given';

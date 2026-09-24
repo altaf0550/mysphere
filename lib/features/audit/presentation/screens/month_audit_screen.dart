@@ -289,7 +289,7 @@ class _AuditBody extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 18),
-        _SectionTitle(title: 'Transactions — In and Out'),
+        _SectionTitle(title: 'Records — In and Out'),
         const SizedBox(height: 8),
         if (audit.transactions.isEmpty)
           CustomCard(

@@ -7,6 +7,9 @@ Future<DateTime?> showMonthYearPicker({
   required DateTime initialMonth,
   required DateTime firstDate,
   required DateTime lastDate,
+
+  /// When set, only these year-months (and the current month) can be picked.
+  Set<DateTime>? availableMonths,
 }) {
   return AppDialogManager.showBottomSheet<DateTime>(
     context,
@@ -15,6 +18,9 @@ Future<DateTime?> showMonthYearPicker({
       initialMonth: DateTime(initialMonth.year, initialMonth.month),
       firstDate: DateTime(firstDate.year, firstDate.month),
       lastDate: DateTime(lastDate.year, lastDate.month),
+      availableMonths: availableMonths
+          ?.map((m) => DateTime(m.year, m.month))
+          .toSet(),
     ),
   );
 }
@@ -24,11 +30,13 @@ class _MonthYearPickerSheet extends StatefulWidget {
     required this.initialMonth,
     required this.firstDate,
     required this.lastDate,
+    this.availableMonths,
   });
 
   final DateTime initialMonth;
   final DateTime firstDate;
   final DateTime lastDate;
+  final Set<DateTime>? availableMonths;
 
   @override
   State<_MonthYearPickerSheet> createState() => _MonthYearPickerSheetState();
@@ -65,13 +73,31 @@ class _MonthYearPickerSheetState extends State<_MonthYearPickerSheet> {
     final value = DateTime(_year, month);
     final first = DateTime(widget.firstDate.year, widget.firstDate.month);
     final last = DateTime(widget.lastDate.year, widget.lastDate.month);
-    return !value.isBefore(first) && !value.isAfter(last);
+    if (value.isBefore(first) || value.isAfter(last)) return false;
+    final available = widget.availableMonths;
+    if (available == null || available.isEmpty) return true;
+    final now = DateTime.now();
+    if (value.year == now.year && value.month == now.month) return true;
+    return available.contains(value);
+  }
+
+  Set<int> get _yearsWithData {
+    final available = widget.availableMonths;
+    if (available == null || available.isEmpty) {
+      return {
+        for (var y = widget.firstDate.year; y <= widget.lastDate.year; y++) y,
+      };
+    }
+    final years = available.map((m) => m.year).toSet();
+    years.add(DateTime.now().year);
+    return years;
   }
 
   @override
   Widget build(BuildContext context) {
-    final canPrev = _year > widget.firstDate.year;
-    final canNext = _year < widget.lastDate.year;
+    final years = _yearsWithData.toList()..sort();
+    final canPrev = years.any((y) => y < _year);
+    final canNext = years.any((y) => y > _year);
     final now = DateTime.now();
     final accent = context.portfolioColor;
 
@@ -83,7 +109,11 @@ class _MonthYearPickerSheetState extends State<_MonthYearPickerSheet> {
           Row(
             children: [
               IconButton(
-                onPressed: canPrev ? () => setState(() => _year -= 1) : null,
+                onPressed: canPrev
+                    ? () => setState(() {
+                        _year = years.lastWhere((y) => y < _year);
+                      })
+                    : null,
                 icon: const Icon(Icons.chevron_left_rounded),
               ),
               Expanded(
@@ -96,7 +126,11 @@ class _MonthYearPickerSheetState extends State<_MonthYearPickerSheet> {
                 ),
               ),
               IconButton(
-                onPressed: canNext ? () => setState(() => _year += 1) : null,
+                onPressed: canNext
+                    ? () => setState(() {
+                        _year = years.firstWhere((y) => y > _year);
+                      })
+                    : null,
                 icon: const Icon(Icons.chevron_right_rounded),
               ),
             ],

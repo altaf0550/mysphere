@@ -41,11 +41,50 @@ String investmentTypeLabel(InvestmentType type) => switch (type) {
   InvestmentType.mutualFund => 'Mutual Fund',
   InvestmentType.stock => 'Stock',
   InvestmentType.chitFund => 'Chit Fund',
+  InvestmentType.savings => 'Savings',
 };
 
 String investmentPlanLabel(InvestmentPlan plan) => switch (plan) {
   InvestmentPlan.oneTime => 'One Time',
   InvestmentPlan.sip => 'SIP',
+};
+
+String investmentPlanLabelFor({
+  required InvestmentType type,
+  required InvestmentPlan plan,
+}) {
+  if (type == InvestmentType.savings && plan == InvestmentPlan.sip) {
+    return 'Monthly';
+  }
+  return investmentPlanLabel(plan);
+}
+
+String savingsPlaceLabel(SavingsPlace place) => switch (place) {
+  SavingsPlace.cash => 'Cash in hand',
+  SavingsPlace.bank => 'Bank / Post office',
+};
+
+String savingsPlaceShortLabel(SavingsPlace place) => switch (place) {
+  SavingsPlace.cash => 'Cash',
+  SavingsPlace.bank => 'Bank / PO',
+};
+
+String savingsMovementLabel(SavingsMovement kind) => switch (kind) {
+  SavingsMovement.deposit => 'Add money',
+  SavingsMovement.withdraw => 'Withdraw',
+  SavingsMovement.setBalance => 'Set balance',
+};
+
+String spendFromLabel(SpendFrom source) => switch (source) {
+  SpendFrom.salary => 'Salary',
+  SpendFrom.savings => 'Savings',
+  SpendFrom.passThrough => 'Pass-through',
+};
+
+String spendFromHint(SpendFrom source) => switch (source) {
+  SpendFrom.salary => 'Uses this month’s available.',
+  SpendFrom.savings => 'Comes out of cash / bank / Post Office savings.',
+  SpendFrom.passThrough => 'Not your money — Available stays the same.',
 };
 
 String sipStatusLabel(SipStatus status) => switch (status) {

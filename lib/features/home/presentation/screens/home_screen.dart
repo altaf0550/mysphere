@@ -73,7 +73,7 @@ class HomeScreen extends ConsumerWidget {
                             thisMonthSaved: summary.sinkingOutflow,
                           ),
                           AppSectionHeader(
-                            title: 'Recent Transactions',
+                            title: 'Recent records',
                             actionLabel: 'View all',
                             onAction: () => context.go('/transactions'),
                           ),
@@ -381,7 +381,7 @@ class _HomeLoadingSkeleton extends StatelessWidget {
                 ),
                 AppGap.xl,
                 Text(
-                  'Recent Transactions',
+                  'Recent records',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 AppGap.sm,

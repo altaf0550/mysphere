@@ -381,7 +381,7 @@ const _faqs = <_FaqItem>[
         'month end audit pdf download report statement passbook credit debit balance august september october close',
     answer: [
       _FaqParagraph(
-        'Open **Reports** from Profile, Settings, or Analytics. Transactions also has a **Statement** icon.',
+        'Open **Reports** from Profile, Settings, or Analytics. Records also has a **Statement** icon.',
       ),
       _FaqBulletList([
         '**Statement** lists every transaction from the 1st to the last entry, with credit, debit, and a running balance. Open **View** or download the PDF.',
@@ -578,6 +578,33 @@ const _faqs = <_FaqItem>[
       _FaqGuide(
         'If you delete and recreate an SIP, only the **current active investment** should affect outflow.',
       ),
+    ],
+  ),
+  _FaqItem(
+    question: 'Can I track cash or Post Office savings?',
+    searchText:
+        'savings cash in hand bank post office rd deposit investment add',
+    answer: [
+      _FaqParagraph(
+        'Yes. On **Portfolio → Add**, pick **Savings**, then **Cash** or **Bank / Post office**. Enter the amount. Add more later and the pot just totals up — ₹10,000 then ₹5,000 shows ₹15,000.',
+      ),
+      _FaqGuide(
+        'When you spend from that pot, choose **Paid from → Savings** on the expense. The pot goes down by the same amount.',
+      ),
+    ],
+  ),
+  _FaqItem(
+    question: 'What does Paid from mean on an expense?',
+    searchText: 'paid from salary savings pass through passon spend source',
+    answer: [
+      _FaqParagraph(
+        'Every cash / UPI / bank expense asks **where the money came from**.',
+      ),
+      _FaqBulletList([
+        '**Salary** uses this month’s Available. This is the usual case.',
+        '**Savings** takes the amount out of a cash or bank / Post Office pot. Available does not change.',
+        '**Pass-through** is someone else’s money moving through you. Available does not change. EMI already has this too.',
+      ]),
     ],
   ),
   _FaqItem(

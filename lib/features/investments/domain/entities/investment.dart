@@ -47,6 +47,7 @@ class Investment {
     this.currentSipAmount,
     this.sipStatus = SipStatus.live,
     this.sipPayments = const [],
+    this.savingsPlace,
     this.id,
   });
 
@@ -71,6 +72,9 @@ class Investment {
   final SipStatus sipStatus;
   final List<SipPayment> sipPayments;
 
+  /// Cash in hand vs bank / post office. Only set for [InvestmentType.savings].
+  final SavingsPlace? savingsPlace;
+
   /// Same as [investedAmount] — kept for call sites.
   double get totalInvested => investedAmount;
 
@@ -83,6 +87,7 @@ class Investment {
   bool get isProfit => gainLoss >= 0;
   bool get isSip => plan == InvestmentPlan.sip;
   bool get isSipLive => isSip && sipStatus == SipStatus.live;
+  bool get isSavings => type == InvestmentType.savings;
 
   bool isSameMonth(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month;
@@ -140,6 +145,33 @@ class Investment {
     );
   }
 
+  /// Add, take out, or set the current savings balance.
+  Investment applySavingsMovement({
+    required SavingsMovement kind,
+    required double amount,
+    DateTime? lastUpdated,
+  }) {
+    final now = lastUpdated ?? DateTime.now();
+    switch (kind) {
+      case SavingsMovement.deposit:
+        return copyWith(
+          investedAmount: investedAmount + amount,
+          currentValue: currentValue + amount,
+          lastUpdated: now,
+        );
+      case SavingsMovement.withdraw:
+        final nextSaved = investedAmount - amount;
+        final nextCurrent = currentValue - amount;
+        return copyWith(
+          investedAmount: nextSaved < 0 ? 0 : nextSaved,
+          currentValue: nextCurrent < 0 ? 0 : nextCurrent,
+          lastUpdated: now,
+        );
+      case SavingsMovement.setBalance:
+        return copyWith(currentValue: amount, lastUpdated: now);
+    }
+  }
+
   Investment copyWith({
     String? name,
     InvestmentType? type,
@@ -153,10 +185,12 @@ class Investment {
     double? currentSipAmount,
     SipStatus? sipStatus,
     List<SipPayment>? sipPayments,
+    SavingsPlace? savingsPlace,
     bool clearInvestedDate = false,
     bool clearSipStartDate = false,
     bool clearSipPayDay = false,
     bool clearCurrentSipAmount = false,
+    bool clearSavingsPlace = false,
   }) {
     return Investment(
       id: id,
@@ -179,6 +213,9 @@ class Investment {
           : (currentSipAmount ?? this.currentSipAmount),
       sipStatus: sipStatus ?? this.sipStatus,
       sipPayments: sipPayments ?? this.sipPayments,
+      savingsPlace: clearSavingsPlace
+          ? null
+          : (savingsPlace ?? this.savingsPlace),
     );
   }
 }

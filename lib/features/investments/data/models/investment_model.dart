@@ -15,12 +15,14 @@ Map<String, dynamic> investmentToMap({
   double? currentSipAmount,
   SipStatus sipStatus = SipStatus.live,
   List<SipPayment> sipPayments = const [],
+  SavingsPlace? savingsPlace,
 }) {
   return {
     'uuid': uuid,
     'name': name,
     'type': type.name,
     'plan': plan.name,
+    if (savingsPlace != null) 'savingsPlace': savingsPlace.name,
     'investedAmount': investedAmount,
     'currentValue': currentValue,
     'lastUpdated': lastUpdated.toIso8601String(),
@@ -84,8 +86,23 @@ List<SipPayment> parseSipPayments(dynamic raw) {
   return out;
 }
 
-InvestmentType parseInvestmentType(String value) =>
-    InvestmentType.values.byName(value);
+InvestmentType parseInvestmentType(String? value) {
+  if (value == null || value.isEmpty) return InvestmentType.mutualFund;
+  try {
+    return InvestmentType.values.byName(value);
+  } catch (_) {
+    return InvestmentType.mutualFund;
+  }
+}
+
+SavingsPlace? parseSavingsPlace(String? value) {
+  if (value == null || value.isEmpty) return null;
+  try {
+    return SavingsPlace.values.byName(value);
+  } catch (_) {
+    return null;
+  }
+}
 
 InvestmentPlan parseInvestmentPlan(String? value) {
   if (value == null || value.isEmpty) return InvestmentPlan.oneTime;

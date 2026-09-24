@@ -517,6 +517,8 @@ class DashboardRepositoryImpl implements DashboardRepository {
     creditCardId: m['creditCardId'] as String?,
     lendRecordId: m['lendRecordId'] as String?,
     investmentId: m['investmentId'] as String?,
+    spendFrom: parseSpendFrom(m['spendFrom'] as String?),
+    savingsHoldingId: m['savingsHoldingId'] as String?,
   );
 
   LendRecord _lendFromMap(Map<String, dynamic> m) {
@@ -599,6 +601,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
     currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
     sipStatus: parseSipStatus(m['sipStatus'] as String?),
     sipPayments: parseSipPayments(m['sipPayments']),
+    savingsPlace: parseSavingsPlace(m['savingsPlace'] as String?),
   );
 
   Future<void> _migrateLocalIfNeeded() async {

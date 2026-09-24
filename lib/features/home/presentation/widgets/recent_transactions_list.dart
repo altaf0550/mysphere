@@ -21,7 +21,7 @@ class RecentTransactionsList extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Center(
           child: Text(
-            'No transactions yet. Tap + to add one.',
+            'No records yet. Tap + to add one.',
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),

@@ -21,15 +21,32 @@ class InvestmentCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final color = investment.isProfit
-        ? context.inflowColor
-        : context.outflowColor;
+    final color = investment.isSavings
+        ? context.portfolioColor
+        : (investment.isProfit ? context.inflowColor : context.outflowColor);
     final money = ref.watch(currencyFormatterProvider);
     final icon = switch (investment.type) {
       InvestmentType.mutualFund => Icons.pie_chart_outline,
       InvestmentType.stock => Icons.show_chart,
       InvestmentType.chitFund => Icons.groups_outlined,
+      InvestmentType.savings => switch (investment.savingsPlace) {
+        SavingsPlace.cash => Icons.payments_outlined,
+        SavingsPlace.bank || null => Icons.account_balance_outlined,
+      },
     };
+    final typeLine = investment.isSavings
+        ? [
+            'Savings',
+            if (investment.savingsPlace != null)
+              savingsPlaceShortLabel(investment.savingsPlace!),
+          ].join(' · ')
+        : [
+            investmentTypeLabel(investment.type),
+            investmentPlanLabelFor(
+              type: investment.type,
+              plan: investment.plan,
+            ),
+          ].join(' · ');
 
     return Material(
       color: Colors.transparent,
@@ -68,7 +85,7 @@ class InvestmentCard extends ConsumerWidget {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
-                          '${investmentTypeLabel(investment.type)} · ${investmentPlanLabel(investment.plan)}',
+                          typeLine,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.textSecondary),
                         ),
@@ -83,13 +100,15 @@ class InvestmentCard extends ConsumerWidget {
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
-                      Text(
-                        '${investment.isProfit ? '+' : ''}${investment.gainLossPercent.toStringAsFixed(1)}%',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: color,
-                          fontWeight: FontWeight.w600,
+                      if (!investment.isSavings)
+                        Text(
+                          '${investment.isProfit ? '+' : ''}${investment.gainLossPercent.toStringAsFixed(1)}%',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: color,
+                                fontWeight: FontWeight.w600,
+                              ),
                         ),
-                      ),
                     ],
                   ),
                 ],
@@ -98,37 +117,39 @@ class InvestmentCard extends ConsumerWidget {
               Row(
                 children: [
                   _Metric(
-                    label: 'Invested',
+                    label: investment.isSavings ? 'Saved' : 'Invested',
                     value: money.format(investment.totalInvested),
                   ),
-                  const SizedBox(width: 24),
-                  if (investment.plan == InvestmentPlan.sip) ...[
-                    _Metric(
-                      label: investment.hasPaymentInMonth(DateTime.now())
-                          ? 'Paid this month'
-                          : (investment.isSipLive
-                                ? 'Monthly SIP'
-                                : 'SIP Stopped'),
-                      value: money.format(
-                        investment.hasPaymentInMonth(DateTime.now())
-                            ? investment.sipPaidInMonth(DateTime.now())
-                            : (investment.currentSipAmount ?? 0),
-                      ),
-                    ),
+                  if (!investment.isSavings) ...[
                     const SizedBox(width: 24),
+                    if (investment.plan == InvestmentPlan.sip) ...[
+                      _Metric(
+                        label: investment.hasPaymentInMonth(DateTime.now())
+                            ? 'Paid this month'
+                            : (investment.isSipLive
+                                  ? 'Monthly SIP'
+                                  : 'SIP Stopped'),
+                        value: money.format(
+                          investment.hasPaymentInMonth(DateTime.now())
+                              ? investment.sipPaidInMonth(DateTime.now())
+                              : (investment.currentSipAmount ?? 0),
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                    ],
+                    _Metric(
+                      label: 'Gain/Loss',
+                      value: money.format(investment.gainLoss),
+                      color: color,
+                    ),
                   ],
-                  _Metric(
-                    label: 'Gain/Loss',
-                    value: money.format(investment.gainLoss),
-                    color: color,
-                  ),
                   const Spacer(),
                   Text(
                     investment.plan == InvestmentPlan.sip
                         ? investment.sipPayDay != null
                               ? 'Pay day ${investment.sipPayDay}'
-                              : 'SIP ${AppDateUtils.dayMonth(investment.sipStartDate ?? investment.lastUpdated)}'
-                        : 'Invested ${AppDateUtils.dayMonth(investment.investedDate ?? investment.lastUpdated)}',
+                              : '${investment.isSavings ? 'Since' : 'SIP'} ${AppDateUtils.dayMonth(investment.sipStartDate ?? investment.lastUpdated)}'
+                        : '${investment.isSavings ? 'Saved' : 'Invested'} ${AppDateUtils.dayMonth(investment.investedDate ?? investment.lastUpdated)}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: context.textSecondary,
                     ),
@@ -144,9 +165,13 @@ class InvestmentCard extends ConsumerWidget {
                     child: Text(
                       investment.plan == InvestmentPlan.sip
                           ? (investment.hasPaymentInMonth(DateTime.now())
-                                ? 'Update SIP'
-                                : 'Record SIP')
-                          : 'Update',
+                                ? (investment.isSavings
+                                      ? 'Update deposit'
+                                      : 'Update SIP')
+                                : (investment.isSavings
+                                      ? 'Record deposit'
+                                      : 'Record SIP'))
+                          : (investment.isSavings ? 'Add money' : 'Update'),
                     ),
                   ),
                 ),

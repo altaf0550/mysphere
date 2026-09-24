@@ -145,6 +145,7 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
     currentSipAmount: (m['currentSipAmount'] as num?)?.toDouble(),
     sipStatus: parseSipStatus(m['sipStatus'] as String?),
     sipPayments: parseSipPayments(m['sipPayments']),
+    savingsPlace: parseSavingsPlace(m['savingsPlace'] as String?),
   );
 
   Map<String, dynamic> _toMap(Investment investment) => investmentToMap(
@@ -161,5 +162,6 @@ class InvestmentRepositoryImpl implements InvestmentRepository {
     currentSipAmount: investment.currentSipAmount,
     sipStatus: investment.sipStatus,
     sipPayments: investment.sipPayments,
+    savingsPlace: investment.savingsPlace,
   );
 }

@@ -13,6 +13,8 @@ class Transaction {
     this.creditCardId,
     this.lendRecordId,
     this.investmentId,
+    this.spendFrom = SpendFrom.salary,
+    this.savingsHoldingId,
     this.id,
   });
 
@@ -35,11 +37,20 @@ class Transaction {
   /// Optional link to a portfolio SIP / investment cash outflow.
   final String? investmentId;
 
+  /// Salary (default), a savings pot, or pass-through money.
+  final SpendFrom spendFrom;
+
+  /// Which savings holding funded this spend. Set when [spendFrom] is savings.
+  final String? savingsHoldingId;
+
   bool get isIncome => type == TransactionType.income;
 
   /// Card charges raise outstanding; salary envelopes only for cash/UPI/bank.
+  /// Savings and pass-through spends do not touch this month’s salary.
   bool get hitsSalaryBudget =>
-      type == TransactionType.expense && paymentMethod != PaymentMethod.card;
+      type == TransactionType.expense &&
+      paymentMethod != PaymentMethod.card &&
+      spendFrom == SpendFrom.salary;
 
   CategoryItem? get category => AppCategories.findById(categoryId);
 
@@ -54,10 +65,13 @@ class Transaction {
     String? creditCardId,
     String? lendRecordId,
     String? investmentId,
+    SpendFrom? spendFrom,
+    String? savingsHoldingId,
     bool clearNote = false,
     bool clearCreditCardId = false,
     bool clearLendRecordId = false,
     bool clearInvestmentId = false,
+    bool clearSavingsHoldingId = false,
   }) {
     return Transaction(
       id: id,
@@ -78,6 +92,10 @@ class Transaction {
       investmentId: clearInvestmentId
           ? null
           : (investmentId ?? this.investmentId),
+      spendFrom: spendFrom ?? this.spendFrom,
+      savingsHoldingId: clearSavingsHoldingId
+          ? null
+          : (savingsHoldingId ?? this.savingsHoldingId),
     );
   }
 }

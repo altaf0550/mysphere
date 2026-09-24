@@ -12,6 +12,8 @@ Map<String, dynamic> transactionToMap({
   String? creditCardId,
   String? lendRecordId,
   String? investmentId,
+  SpendFrom spendFrom = SpendFrom.salary,
+  String? savingsHoldingId,
 }) {
   return {
     'uuid': uuid,
@@ -25,6 +27,8 @@ Map<String, dynamic> transactionToMap({
     if (creditCardId != null) 'creditCardId': creditCardId,
     if (lendRecordId != null) 'lendRecordId': lendRecordId,
     if (investmentId != null) 'investmentId': investmentId,
+    'spendFrom': spendFrom.name,
+    if (savingsHoldingId != null) 'savingsHoldingId': savingsHoldingId,
   };
 }
 
@@ -33,3 +37,12 @@ TransactionType parseTransactionType(String value) =>
 
 PaymentMethod parsePaymentMethod(String value) =>
     PaymentMethod.values.byName(value);
+
+SpendFrom parseSpendFrom(String? value) {
+  if (value == null || value.isEmpty) return SpendFrom.salary;
+  try {
+    return SpendFrom.values.byName(value);
+  } catch (_) {
+    return SpendFrom.salary;
+  }
+}

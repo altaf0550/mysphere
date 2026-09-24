@@ -47,7 +47,7 @@ class InvestmentsScreen extends ConsumerWidget {
             icon: AppIcons.portfolio,
             title: 'No investments tracked',
             message:
-                'Add mutual funds, stocks, or chit funds to track your portfolio.',
+                'Add mutual funds, stocks, chit funds, or cash / bank savings (Post Office too).',
             actionLabel: 'Add investment',
             actionIcon: AppIcons.add,
             onAction: () => _showInvestmentSheet(context, ref),
@@ -124,6 +124,7 @@ class InvestmentsScreen extends ConsumerWidget {
     );
     var type = investment?.type ?? InvestmentType.mutualFund;
     var plan = investment?.plan ?? InvestmentPlan.oneTime;
+    var savingsPlace = investment?.savingsPlace ?? SavingsPlace.bank;
     var investedDate = investment?.investedDate ?? DateTime.now();
     var sipStartDate = investment?.sipStartDate ?? DateTime.now();
     var sipPayDay = investment?.sipPayDay ?? DateTime.now().day.clamp(1, 28);
@@ -146,46 +147,49 @@ class InvestmentsScreen extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SegmentedButton<InvestmentType>(
-                      segments: InvestmentType.values
-                          .map(
-                            (t) => ButtonSegment(
-                              value: t,
-                              label: Text(investmentTypeLabel(t)),
-                            ),
-                          )
-                          .toList(),
-                      selected: {type},
-                      onSelectionChanged: (s) => setState(() {
-                        type = s.first;
-                        if (type != InvestmentType.mutualFund) {
-                          plan = InvestmentPlan.oneTime;
-                        }
-                      }),
-                      style: ButtonStyle(
-                        backgroundColor: WidgetStateProperty.resolveWith((
-                          states,
-                        ) {
-                          if (states.contains(WidgetState.selected)) {
-                            return context.portfolioColor.withValues(
-                              alpha: 0.15,
-                            );
-                          }
-                          return null;
-                        }),
-                        foregroundColor: WidgetStateProperty.resolveWith((
-                          states,
-                        ) {
-                          if (states.contains(WidgetState.selected)) {
-                            return context.portfolioColor;
-                          }
-                          return context.textSecondary;
-                        }),
-                        side: WidgetStatePropertyAll(
-                          BorderSide(color: context.borderColor),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: InvestmentType.values.map((t) {
+                        return ChoiceChip(
+                          label: Text(investmentTypeLabel(t)),
+                          selected: type == t,
+                          onSelected: (_) => setState(() {
+                            type = t;
+                            if (t != InvestmentType.mutualFund) {
+                              plan = InvestmentPlan.oneTime;
+                            }
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                    if (type == InvestmentType.savings) ...[
+                      const SizedBox(height: 12),
+                      SegmentedButton<SavingsPlace>(
+                        segments: SavingsPlace.values
+                            .map(
+                              (p) => ButtonSegment(
+                                value: p,
+                                label: Text(savingsPlaceShortLabel(p)),
+                              ),
+                            )
+                            .toList(),
+                        selected: {savingsPlace},
+                        onSelectionChanged: (s) =>
+                            setState(() => savingsPlace = s.first),
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          savingsPlace == SavingsPlace.cash
+                              ? 'Cash you keep at home or in hand.'
+                              : 'Bank, Post Office SB / RD, or any deposit account.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.textSecondary),
                         ),
                       ),
-                    ),
+                    ],
                     if (type == InvestmentType.mutualFund) ...[
                       const SizedBox(height: 16),
                       SegmentedButton<InvestmentPlan>(
@@ -193,7 +197,9 @@ class InvestmentsScreen extends ConsumerWidget {
                             .map(
                               (p) => ButtonSegment(
                                 value: p,
-                                label: Text(investmentPlanLabel(p)),
+                                label: Text(
+                                  investmentPlanLabelFor(type: type, plan: p),
+                                ),
                               ),
                             )
                             .toList(),
@@ -229,26 +235,37 @@ class InvestmentsScreen extends ConsumerWidget {
                     AppTextField(
                       controller: nameController,
                       labelText: 'Name',
-                      icon: AppIcons.portfolio,
+                      hintText: type == InvestmentType.savings
+                          ? (savingsPlace == SavingsPlace.cash
+                                ? 'e.g. Home cash'
+                                : 'e.g. Post Office RD')
+                          : null,
+                      icon: type == InvestmentType.savings
+                          ? AppIcons.piggyBank
+                          : AppIcons.portfolio,
                     ),
                     const SizedBox(height: 12),
                     AppTextField(
                       controller: investedController,
                       variant: AppTextFieldVariant.amount,
-                      labelText: plan == InvestmentPlan.sip
-                          ? 'Invested till now'
-                          : 'Invested Amount',
+                      labelText: type == InvestmentType.savings
+                          ? 'Amount'
+                          : (plan == InvestmentPlan.sip
+                                ? 'Invested till now'
+                                : 'Invested Amount'),
                       prefixText: '$currencySymbol ',
                       icon: AppIcons.coins,
                     ),
-                    const SizedBox(height: 12),
-                    AppTextField(
-                      controller: currentController,
-                      variant: AppTextFieldVariant.amount,
-                      labelText: 'Current Value',
-                      prefixText: '$currencySymbol ',
-                      icon: AppIcons.trendingUp,
-                    ),
+                    if (type != InvestmentType.savings) ...[
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        controller: currentController,
+                        variant: AppTextFieldVariant.amount,
+                        labelText: 'Current Value',
+                        prefixText: '$currencySymbol ',
+                        icon: AppIcons.trendingUp,
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     InkWell(
                       onTap: () async {
@@ -292,8 +309,12 @@ class InvestmentsScreen extends ConsumerWidget {
                                 children: [
                                   Text(
                                     plan == InvestmentPlan.sip
-                                        ? 'SIP Started On'
-                                        : 'Invested On',
+                                        ? (type == InvestmentType.savings
+                                              ? 'Monthly since'
+                                              : 'SIP Started On')
+                                        : (type == InvestmentType.savings
+                                              ? 'Saved on'
+                                              : 'Invested On'),
                                     style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(
                                           color: context.textSecondary,
@@ -326,7 +347,9 @@ class InvestmentsScreen extends ConsumerWidget {
                       AppTextField(
                         controller: sipAmountController,
                         variant: AppTextFieldVariant.amount,
-                        labelText: 'Monthly SIP',
+                        labelText: type == InvestmentType.savings
+                            ? 'Monthly deposit'
+                            : 'Monthly SIP',
                         prefixText: '$currencySymbol ',
                         icon: Icons.repeat,
                       ),
@@ -334,7 +357,9 @@ class InvestmentsScreen extends ConsumerWidget {
                       Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          'SIP status',
+                          type == InvestmentType.savings
+                              ? 'Deposit status'
+                              : 'SIP status',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.textSecondary),
                         ),
@@ -436,9 +461,13 @@ class InvestmentsScreen extends ConsumerWidget {
                               final invested = double.tryParse(
                                 investedController.text.trim(),
                               );
-                              final current = double.tryParse(
+                              var current = double.tryParse(
                                 currentController.text.trim(),
                               );
+                              if (type == InvestmentType.savings &&
+                                  invested != null) {
+                                current = invested;
+                              }
                               final sipAmount = double.tryParse(
                                 sipAmountController.text.trim(),
                               );
@@ -452,9 +481,11 @@ class InvestmentsScreen extends ConsumerWidget {
                                 await AppDialogManager.error(
                                   context,
                                   title: 'Invalid Input',
-                                  message: plan == InvestmentPlan.sip
-                                      ? 'Enter valid name, invested till now, current value, and current SIP amount.'
-                                      : 'Enter a valid name, invested amount, and current value.',
+                                  message: type == InvestmentType.savings
+                                      ? 'Enter a name and the amount you are saving.'
+                                      : (plan == InvestmentPlan.sip
+                                            ? 'Enter valid name, invested till now, current value, and current SIP amount.'
+                                            : 'Enter a valid name, invested amount, and current value.'),
                                 );
                                 return;
                               }
@@ -494,6 +525,11 @@ class InvestmentsScreen extends ConsumerWidget {
                                     clearSipPayDay: plan != InvestmentPlan.sip,
                                     clearCurrentSipAmount:
                                         plan != InvestmentPlan.sip,
+                                    savingsPlace: type == InvestmentType.savings
+                                        ? savingsPlace
+                                        : null,
+                                    clearSavingsPlace:
+                                        type != InvestmentType.savings,
                                     lastUpdated: DateTime.now(),
                                   ),
                                 );
@@ -504,6 +540,9 @@ class InvestmentsScreen extends ConsumerWidget {
                                   plan: plan,
                                   investedAmount: invested,
                                   currentValue: current,
+                                  savingsPlace: type == InvestmentType.savings
+                                      ? savingsPlace
+                                      : null,
                                   investedDate: plan == InvestmentPlan.oneTime
                                       ? investedDate
                                       : null,
@@ -610,6 +649,10 @@ class InvestmentsScreen extends ConsumerWidget {
       await _showSipPaymentSheet(context, ref, investment);
       return;
     }
+    if (investment.isSavings) {
+      await _showSavingsAdjustSheet(context, ref, investment);
+      return;
+    }
 
     final valueController = TextEditingController(
       text: investment.currentValue.toStringAsFixed(0),
@@ -687,6 +730,131 @@ class InvestmentsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _showSavingsAdjustSheet(
+    BuildContext context,
+    WidgetRef ref,
+    Investment investment,
+  ) async {
+    final amountController = TextEditingController();
+    final currencySymbol = ref.read(currencySymbolProvider);
+    final money = ref.read(currencyFormatterProvider);
+    var saving = false;
+    var addedOn = DateTime.now();
+
+    await AppDialogManager.showBottomSheet(
+      context,
+      title: 'Add to ${investment.name}',
+      child: StatefulBuilder(
+        builder: (context, setState) {
+          final typed = double.tryParse(amountController.text.trim()) ?? 0;
+          final nextTotal = investment.currentValue + (typed > 0 ? typed : 0);
+          return PopScope(
+            canPop: !saving,
+            child: AbsorbPointer(
+              absorbing: saving,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${savingsPlaceLabel(investment.savingsPlace ?? SavingsPlace.bank)} · Saved ${money.format(investment.currentValue)}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      controller: amountController,
+                      autofocus: true,
+                      enabled: !saving,
+                      variant: AppTextFieldVariant.amount,
+                      labelText: 'Add amount',
+                      prefixText: '$currencySymbol ',
+                      icon: AppIcons.coins,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    if (typed > 0) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Total ${money.format(investment.currentValue)} → ${money.format(nextTotal)}',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.textSecondary),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Date'),
+                      subtitle: Text(AppDateUtils.full(addedOn)),
+                      trailing: const Icon(AppIcons.calendar),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: addedOn,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime.now(),
+                        );
+                        if (picked != null) {
+                          setState(() => addedOn = picked);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    AnimatedButton(
+                      label: saving ? 'Saving…' : 'Add money',
+                      isLoading: saving,
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              final amount = double.tryParse(
+                                amountController.text.trim(),
+                              );
+                              if (amount == null || amount <= 0) {
+                                await AppDialogManager.error(
+                                  context,
+                                  title: 'Enter the amount to add',
+                                );
+                                return;
+                              }
+                              setState(() => saving = true);
+                              final ok = await ref
+                                  .read(investmentControllerProvider.notifier)
+                                  .recordSavingsMovement(
+                                    investment,
+                                    kind: SavingsMovement.deposit,
+                                    amount: amount,
+                                    date: addedOn,
+                                  );
+                              if (!context.mounted) return;
+                              if (ok) {
+                                Navigator.pop(context);
+                                await AppDialogManager.success(
+                                  context,
+                                  title: 'Saved ${money.format(nextTotal)}',
+                                );
+                              } else {
+                                setState(() => saving = false);
+                                await AppDialogManager.error(
+                                  context,
+                                  title: 'Could not add savings',
+                                );
+                              }
+                            },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _showSipPaymentSheet(
     BuildContext context,
     WidgetRef ref,
@@ -702,10 +870,15 @@ class InvestmentsScreen extends ConsumerWidget {
     final currencySymbol = ref.read(currencySymbolProvider);
     final money = ref.read(currencyFormatterProvider);
     var saving = false;
+    final isSavings = investment.isSavings;
 
     await AppDialogManager.showBottomSheet(
       context,
-      title: existing != null ? 'Update this month’s SIP' : 'This month’s SIP',
+      title: existing != null
+          ? (isSavings
+                ? 'Update this month’s deposit'
+                : 'Update this month’s SIP')
+          : (isSavings ? 'This month’s deposit' : 'This month’s SIP'),
       child: StatefulBuilder(
         builder: (context, setState) {
           final typed = double.tryParse(amountController.text.trim()) ?? 0;
@@ -731,7 +904,9 @@ class InvestmentsScreen extends ConsumerWidget {
                       controller: amountController,
                       autofocus: true,
                       variant: AppTextFieldVariant.amount,
-                      labelText: 'This month’s payment',
+                      labelText: isSavings
+                          ? 'This month’s deposit'
+                          : 'This month’s payment',
                       prefixText: '$currencySymbol ',
                       icon: Icons.repeat,
                       onChanged: (_) => setState(() {}),
@@ -776,8 +951,8 @@ class InvestmentsScreen extends ConsumerWidget {
                       label: saving
                           ? 'Saving…'
                           : existing != null
-                          ? 'Update payment'
-                          : 'Record payment',
+                          ? (isSavings ? 'Update deposit' : 'Update payment')
+                          : (isSavings ? 'Record deposit' : 'Record payment'),
                       isLoading: saving,
                       onPressed: saving
                           ? null
@@ -788,7 +963,9 @@ class InvestmentsScreen extends ConsumerWidget {
                               if (amount == null || amount <= 0) {
                                 await AppDialogManager.error(
                                   context,
-                                  title: 'Enter this month’s SIP amount',
+                                  title: isSavings
+                                      ? 'Enter this month’s deposit'
+                                      : 'Enter this month’s SIP amount',
                                 );
                                 return;
                               }
@@ -806,14 +983,20 @@ class InvestmentsScreen extends ConsumerWidget {
                                 await AppDialogManager.success(
                                   context,
                                   title: existing != null
-                                      ? 'SIP payment updated'
-                                      : 'SIP payment recorded',
+                                      ? (isSavings
+                                            ? 'Deposit updated'
+                                            : 'SIP payment updated')
+                                      : (isSavings
+                                            ? 'Deposit recorded'
+                                            : 'SIP payment recorded'),
                                 );
                               } else {
                                 setState(() => saving = false);
                                 await AppDialogManager.error(
                                   context,
-                                  title: 'Could not save SIP payment',
+                                  title: isSavings
+                                      ? 'Could not save deposit'
+                                      : 'Could not save SIP payment',
                                 );
                               }
                             },
