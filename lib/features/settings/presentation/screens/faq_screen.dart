@@ -494,8 +494,27 @@ const _faqs = <_FaqItem>[
       ),
       _FaqBulletList([
         'If a person repays cash, that can increase Available.',
-        'If a payment is marked as **pass-through**, it may not change Available.',
+        'If a payment is **pass-through**, Available stays the same. It is not salary income.',
       ]),
+    ],
+  ),
+  _FaqItem(
+    question: 'I converted a card purchase to EMI. What should I add?',
+    searchText:
+        'card purchase convert emi swipe bank auto debit pass through lent borrowed',
+    answer: [
+      _FaqParagraph(
+        'Stay on the **card**. Convert that swipe to **EMI** — do not add a second purchase, and do not use **Card purchase** in Split & Lend.',
+      ),
+      _FaqBulletList([
+        '**Card purchase** in Split & Lend is a one-time swipe for someone, with no monthly plan.',
+        '**EMI** is the monthly schedule after the bank converts the swipe.',
+        'If you bought it for yourself, that EMI sits inside the card statement. **Pay bill** is the cash out and marks the EMI paid.',
+        'If you bought it for someone else, turn on **Bought for someone else**. Collect what they pay you. That covers their part of this card and does not change Available. **Pay bill** still settles the card EMI inside the statement.',
+      ]),
+      _FaqGuide(
+        'Collect what they owe you. Pay bill pays the card, and that EMI is inside the bill. Their money and that slice of the bill stay off Available.',
+      ),
     ],
   ),
   _FaqItem(
@@ -503,7 +522,7 @@ const _faqs = <_FaqItem>[
     searchText: 'emi lend borrowed pay receive schedule installments',
     answer: [
       _FaqParagraph(
-        'EMI records create a **schedule of installments**. You can then mark each installment as paid or received.',
+        'EMI records create a **schedule of installments**. Cash and vendor EMIs are marked as each one is paid or received. A card EMI is marked when you **Pay bill** on that card.',
       ),
       _FaqBulletList([
         'A **lent EMI** usually means someone owes you in installments.',
@@ -519,11 +538,12 @@ const _faqs = <_FaqItem>[
         'A **pass-through** EMI payment is money that moves **through you but not for you**.',
       ),
       _FaqBulletList([
-        'Example: Balu pays you, and you forward that same payment to a vendor.',
-        'In this case, the payment should **not change Available** because it is not your usable money.',
+        'Example: Chand pays you for a TV, and that same amount is the EMI on your card.',
+        'Collect it from them. It covers their part of the card. Available does not change.',
+        'Pay the card with **Pay bill**. That slice is inside the statement, not a second salary expense.',
       ]),
       _FaqGuide(
-        'Turn on **Pass-through** when the money is only being routed through you.',
+        'Record what they paid you as pass-through, or convert the swipe with **Bought for someone else** so the pair is already linked.',
       ),
     ],
   ),
@@ -539,7 +559,7 @@ const _faqs = <_FaqItem>[
         'The **borrowed EMI** is the vendor you still have to pay.',
       ]),
       _FaqGuide(
-        'Linking helps both records move together during pass-through payments.',
+        'Linking keeps the pair together. Collect from them, and the card statement pays the bank side.',
       ),
     ],
   ),

@@ -15,10 +15,12 @@ import 'package:mysphere/core/widgets/app_shimmer.dart';
 import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
+import 'package:mysphere/features/credit_cards/domain/card_linked_lend.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/lend/domain/entities/emi_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
+import 'package:mysphere/features/lend/domain/lend_list_entries.dart';
 import 'package:mysphere/features/lend/domain/whatsapp_phone.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
 import 'package:mysphere/features/lend/presentation/widgets/emi_setup_section.dart';
@@ -55,9 +57,21 @@ class _LendBorrowScreenState extends ConsumerState<LendBorrowScreen> {
     super.dispose();
   }
 
+  void _openLendRecord(LendRecord record) {
+    if (record.hasEmiSchedule) {
+      context.push('/lend/emi/${record.uuid}');
+    } else if (record.hasFinanceTracking) {
+      context.push('/lend/finance/${record.uuid}');
+    } else {
+      showLendRecordSheet(context, ref, record: record);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final records = ref.watch(filteredLendRecordsProvider);
+    final allRecords =
+        ref.watch(lendRecordsProvider).valueOrNull ?? const <LendRecord>[];
     final filter = ref.watch(lendFilterProvider);
     final searchQuery = ref.watch(lendSearchQueryProvider);
     final hasActiveSearch = searchQuery.isNotEmpty;
@@ -150,6 +164,7 @@ class _LendBorrowScreenState extends ConsumerState<LendBorrowScreen> {
                           : () => showLendRecordSheet(context, ref),
                     );
                   }
+                  final entries = groupLinkedLendRecords(list);
                   return ListView.builder(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.lg,
@@ -157,24 +172,26 @@ class _LendBorrowScreenState extends ConsumerState<LendBorrowScreen> {
                       AppSpacing.lg,
                       AppSpacing.scrollBottom,
                     ),
-                    itemCount: list.length,
+                    itemCount: entries.length,
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     itemBuilder: (context, index) {
-                      final record = list[index];
+                      final entry = entries[index];
+                      final record = entry.record;
+                      final vendor = entry.linkedVendor;
                       return AppStagger.item(
                         index: index,
                         child: LendRecordTile(
                           record: record,
-                          onTap: () {
-                            if (record.hasEmiSchedule) {
-                              context.push('/lend/emi/${record.uuid}');
-                            } else if (record.hasFinanceTracking) {
-                              context.push('/lend/finance/${record.uuid}');
-                            } else {
-                              showLendRecordSheet(context, ref, record: record);
-                            }
-                          },
+                          linkedVendor: vendor,
+                          passThroughCaption: passThroughCaption(
+                            record,
+                            allRecords,
+                          ),
+                          onTap: () => _openLendRecord(record),
+                          onLinkedTap: vendor == null
+                              ? null
+                              : () => _openLendRecord(vendor),
                           onEdit: () =>
                               showLendRecordSheet(context, ref, record: record),
                           onRemind: record.canRemind
@@ -222,6 +239,16 @@ class _LendBorrowScreenState extends ConsumerState<LendBorrowScreen> {
     WidgetRef ref,
     LendRecord record,
   ) async {
+    if (!record.isLent && record.hasLinkedCard && record.hasEmiSchedule) {
+      await AppDialogManager.success(
+        context,
+        title: 'Included in the card bill',
+        message:
+            'This EMI is tracked here. The amount is paid when you pay the card statement.',
+      );
+      return;
+    }
+
     final amountController = TextEditingController(
       text: record.isEmi && record.monthlyEmiAmount != null
           ? record.monthlyEmiAmount!.toStringAsFixed(0)
@@ -245,7 +272,14 @@ class _LendBorrowScreenState extends ConsumerState<LendBorrowScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Payment from ${record.personName}',
+                      record.isLent &&
+                              (record.hasLinkedCard ||
+                                  (record.linkedBorrowedRecordId != null &&
+                                      record
+                                          .linkedBorrowedRecordId!
+                                          .isNotEmpty))
+                          ? 'Collect from ${record.personName}. It covers their part of the card. Available stays the same.'
+                          : 'Payment from ${record.personName}',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: context.textSecondary,
                       ),
@@ -368,7 +402,7 @@ Future<bool> showLendRecordSheet(
                     selected: {direction},
                     onSelectionChanged: (s) => setState(() {
                       direction = s.first;
-                      if (direction != LendDirection.borrowed) {
+                      if (!showsCreditCardLink(direction, kind)) {
                         creditCardId = null;
                       }
                     }),
@@ -407,8 +441,7 @@ Future<bool> showLendRecordSheet(
                     selected: {kind},
                     onSelectionChanged: (s) => setState(() {
                       kind = s.first;
-                      if (kind != LendRecordKind.emi &&
-                          kind != LendRecordKind.cardPurchase) {
+                      if (!showsCreditCardLink(direction, kind)) {
                         creditCardId = null;
                       }
                     }),
@@ -445,6 +478,13 @@ Future<bool> showLendRecordSheet(
                       side: WidgetStatePropertyAll(
                         BorderSide(color: context.borderColor),
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    lendKindHint(kind),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -559,11 +599,19 @@ Future<bool> showLendRecordSheet(
                               (r) =>
                                   !r.isLent &&
                                   r.hasEmiSchedule &&
-                                  r.uuid != record?.uuid,
+                                  r.uuid != record?.uuid &&
+                                  (creditCardId == null ||
+                                      creditCardId!.isEmpty ||
+                                      r.creditCardId == creditCardId),
                             )
                             .toList();
+                        final vendorValue =
+                            vendors.any((r) => r.uuid == linkedBorrowedRecordId)
+                            ? linkedBorrowedRecordId
+                            : null;
                         return DropdownButtonFormField<String?>(
-                          initialValue: linkedBorrowedRecordId,
+                          key: ValueKey('$creditCardId-$vendorValue'),
+                          initialValue: vendorValue,
                           decoration: InputDecoration(
                             labelText: 'Pays to vendor EMI',
                             border: OutlineInputBorder(
@@ -628,9 +676,7 @@ Future<bool> showLendRecordSheet(
                           : () => setState(() => dueDate = null),
                     ),
                   ],
-                  if (direction == LendDirection.borrowed &&
-                      (kind == LendRecordKind.emi ||
-                          kind == LendRecordKind.cardPurchase)) ...[
+                  if (showsCreditCardLink(direction, kind)) ...[
                     const SizedBox(height: 14),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -666,8 +712,28 @@ Future<bool> showLendRecordSheet(
                               (c) => ChoiceChip(
                                 label: Text(c.displayName),
                                 selected: creditCardId == c.uuid,
-                                onSelected: (_) =>
-                                    setState(() => creditCardId = c.uuid),
+                                onSelected: (_) => setState(() {
+                                  creditCardId = c.uuid;
+                                  if (direction == LendDirection.lent &&
+                                      kind == LendRecordKind.emi) {
+                                    final records =
+                                        ref
+                                            .read(lendRecordsProvider)
+                                            .valueOrNull ??
+                                        const <LendRecord>[];
+                                    final kept = vendorOnSameCard(
+                                      cardId: c.uuid,
+                                      vendorId: linkedBorrowedRecordId,
+                                      records: records,
+                                    );
+                                    linkedBorrowedRecordId =
+                                        kept ??
+                                        soleBorrowedEmiOnCard(
+                                          cardId: c.uuid,
+                                          records: records,
+                                        );
+                                  }
+                                }),
                               ),
                             ),
                           ],
@@ -731,6 +797,22 @@ Future<bool> showLendRecordSheet(
                               final startDate =
                                   emiSetupKey.currentState?.startDate ??
                                   DateTime.now();
+                              final known =
+                                  ref.read(lendRecordsProvider).valueOrNull ??
+                                  const <LendRecord>[];
+                              final cardToStore = storedCreditCardId(
+                                direction: direction,
+                                kind: kind,
+                                creditCardId: creditCardId,
+                              );
+                              final vendorToStore =
+                                  direction == LendDirection.lent
+                                  ? vendorOnSameCard(
+                                      cardId: cardToStore,
+                                      vendorId: linkedBorrowedRecordId,
+                                      records: known,
+                                    )
+                                  : null;
 
                               if (isEdit) {
                                 ok = await controller.saveRecord(
@@ -752,13 +834,11 @@ Future<bool> showLendRecordSheet(
                                         : itemController.text.trim(),
                                     monthlyEmiAmount: setup.monthlyEmi,
                                     totalInstallments: setup.installments,
-                                    creditCardId: creditCardId,
-                                    clearCreditCardId: creditCardId == null,
-                                    linkedBorrowedRecordId:
-                                        linkedBorrowedRecordId,
+                                    creditCardId: cardToStore,
+                                    clearCreditCardId: cardToStore == null,
+                                    linkedBorrowedRecordId: vendorToStore,
                                     clearLinkedBorrowedRecordId:
-                                        linkedBorrowedRecordId == null ||
-                                        direction != LendDirection.lent,
+                                        vendorToStore == null,
                                     clearItemName: itemController.text
                                         .trim()
                                         .isEmpty,
@@ -770,29 +850,32 @@ Future<bool> showLendRecordSheet(
                                   startDate: startDate,
                                 );
                               } else {
-                                ok = await controller.add(
-                                  personName: nameController.text,
-                                  totalAmount: setup.totalAmount,
-                                  direction: direction,
-                                  kind: kind,
-                                  startDate: startDate,
-                                  note: descriptionOrNull,
-                                  dueDate: dueDate,
-                                  contactPhone: contactPhone,
-                                  itemName: itemController.text.trim().isEmpty
-                                      ? null
-                                      : itemController.text.trim(),
-                                  monthlyEmiAmount: setup.monthlyEmi,
-                                  totalInstallments: setup.installments,
-                                  installmentAmounts: setup.installmentAmounts,
-                                  principalAmount: null,
-                                  interestRatePerHundred: null,
-                                  financeTenureMonths: null,
-                                  financeRepaymentStyle: null,
-                                  creditCardId: creditCardId,
-                                  linkedBorrowedRecordId:
-                                      linkedBorrowedRecordId,
-                                );
+                                ok =
+                                    (await controller.add(
+                                      personName: nameController.text,
+                                      totalAmount: setup.totalAmount,
+                                      direction: direction,
+                                      kind: kind,
+                                      startDate: startDate,
+                                      note: descriptionOrNull,
+                                      dueDate: dueDate,
+                                      contactPhone: contactPhone,
+                                      itemName:
+                                          itemController.text.trim().isEmpty
+                                          ? null
+                                          : itemController.text.trim(),
+                                      monthlyEmiAmount: setup.monthlyEmi,
+                                      totalInstallments: setup.installments,
+                                      installmentAmounts:
+                                          setup.installmentAmounts,
+                                      principalAmount: null,
+                                      interestRatePerHundred: null,
+                                      financeTenureMonths: null,
+                                      financeRepaymentStyle: null,
+                                      creditCardId: cardToStore,
+                                      linkedBorrowedRecordId: vendorToStore,
+                                    )) !=
+                                    null;
                               }
                             } else if (kind == LendRecordKind.finance) {
                               final setup =
@@ -853,26 +936,29 @@ Future<bool> showLendRecordSheet(
                                   startDate: startDate,
                                 );
                               } else {
-                                ok = await controller.add(
-                                  personName: nameController.text,
-                                  totalAmount: totalAmount,
-                                  direction: direction,
-                                  kind: kind,
-                                  startDate: startDate,
-                                  note: descriptionOrNull,
-                                  dueDate: null,
-                                  contactPhone: contactPhone,
-                                  itemName: itemController.text.trim().isEmpty
-                                      ? null
-                                      : itemController.text.trim(),
-                                  principalAmount: setup.principalAmount,
-                                  interestRatePerHundred:
-                                      setup.ratePerHundredPerMonth,
-                                  financeTenureMonths: setup.tenureMonths,
-                                  financeRepaymentStyle: setup.style,
-                                  monthlyEmiAmount: null,
-                                  totalInstallments: null,
-                                );
+                                ok =
+                                    (await controller.add(
+                                      personName: nameController.text,
+                                      totalAmount: totalAmount,
+                                      direction: direction,
+                                      kind: kind,
+                                      startDate: startDate,
+                                      note: descriptionOrNull,
+                                      dueDate: null,
+                                      contactPhone: contactPhone,
+                                      itemName:
+                                          itemController.text.trim().isEmpty
+                                          ? null
+                                          : itemController.text.trim(),
+                                      principalAmount: setup.principalAmount,
+                                      interestRatePerHundred:
+                                          setup.ratePerHundredPerMonth,
+                                      financeTenureMonths: setup.tenureMonths,
+                                      financeRepaymentStyle: setup.style,
+                                      monthlyEmiAmount: null,
+                                      totalInstallments: null,
+                                    )) !=
+                                    null;
                               }
                             } else {
                               final amount = double.tryParse(
@@ -938,23 +1024,26 @@ Future<bool> showLendRecordSheet(
                                   ),
                                 );
                               } else {
-                                ok = await controller.add(
-                                  personName: nameController.text,
-                                  totalAmount: amount,
-                                  direction: direction,
-                                  kind: kind,
-                                  startDate: takenGivenDate,
-                                  note: descriptionOrNull,
-                                  dueDate: dueDate,
-                                  contactPhone: contactPhone,
-                                  itemName: itemController.text.trim().isEmpty
-                                      ? null
-                                      : itemController.text.trim(),
-                                  creditCardId:
-                                      kind == LendRecordKind.cardPurchase
-                                      ? creditCardId
-                                      : null,
-                                );
+                                ok =
+                                    (await controller.add(
+                                      personName: nameController.text,
+                                      totalAmount: amount,
+                                      direction: direction,
+                                      kind: kind,
+                                      startDate: takenGivenDate,
+                                      note: descriptionOrNull,
+                                      dueDate: dueDate,
+                                      contactPhone: contactPhone,
+                                      itemName:
+                                          itemController.text.trim().isEmpty
+                                          ? null
+                                          : itemController.text.trim(),
+                                      creditCardId:
+                                          kind == LendRecordKind.cardPurchase
+                                          ? creditCardId
+                                          : null,
+                                    )) !=
+                                    null;
                               }
                             }
 

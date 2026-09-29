@@ -331,6 +331,7 @@ class CreditCardActivity {
     this.linkedTransactionUuid,
     this.linkedLendRecordId,
     this.affectsStatementDue = true,
+    this.userSpendAmount,
   });
 
   final String uuid;
@@ -344,9 +345,18 @@ class CreditCardActivity {
   final String? linkedTransactionUuid;
   final String? linkedLendRecordId;
 
-  /// Bill payments reduce statement due; EMI principal pays do not.
+  /// Bill payments reduce statement due; a separate EMI pay does not.
   final bool affectsStatementDue;
+
+  /// How much of [amount] is the user's spend. Pass-through inside a
+  /// statement is omitted. Null keeps the older rule: the whole payment counts.
+  final double? userSpendAmount;
   final DateTime createdAt;
+
+  bool get isLinkedToLend {
+    final id = linkedLendRecordId;
+    return id != null && id.isNotEmpty;
+  }
 
   double get outstandingDelta {
     return switch (type) {
@@ -371,6 +381,7 @@ class CreditCardActivity {
       'linkedTransactionUuid': linkedTransactionUuid,
     if (linkedLendRecordId != null) 'linkedLendRecordId': linkedLendRecordId,
     'affectsStatementDue': affectsStatementDue,
+    if (userSpendAmount != null) 'userSpendAmount': userSpendAmount,
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -395,9 +406,36 @@ class CreditCardActivity {
       affectsStatementDue:
           map['affectsStatementDue'] as bool? ??
           (type == CreditCardActivityType.payment),
+      userSpendAmount: (map['userSpendAmount'] as num?)?.toDouble(),
       createdAt: map['createdAt'] is String
           ? DateTime.parse(map['createdAt'] as String)
           : DateTime.now(),
+    );
+  }
+
+  CreditCardActivity copyWith({
+    String? title,
+    String? note,
+    String? linkedLendRecordId,
+    bool clearNote = false,
+    bool clearLinkedLendRecordId = false,
+  }) {
+    return CreditCardActivity(
+      uuid: uuid,
+      cardId: cardId,
+      type: type,
+      amount: amount,
+      feeAmount: feeAmount,
+      title: title ?? this.title,
+      date: date,
+      createdAt: createdAt,
+      note: clearNote ? null : (note ?? this.note),
+      linkedTransactionUuid: linkedTransactionUuid,
+      linkedLendRecordId: clearLinkedLendRecordId
+          ? null
+          : (linkedLendRecordId ?? this.linkedLendRecordId),
+      affectsStatementDue: affectsStatementDue,
+      userSpendAmount: userSpendAmount,
     );
   }
 }

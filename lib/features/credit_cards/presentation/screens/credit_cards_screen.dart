@@ -20,6 +20,7 @@ import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/credit_cards/presentation/widgets/bank_brand_picker.dart';
+import 'package:mysphere/features/credit_cards/presentation/widgets/credit_card_deck.dart';
 import 'package:mysphere/features/credit_cards/presentation/widgets/credit_card_plastic.dart';
 
 class CreditCardsScreen extends ConsumerWidget {
@@ -64,7 +65,31 @@ class CreditCardsScreen extends ConsumerWidget {
                       currencySymbol: symbol,
                     ),
                   ),
-                  data: (data) => _CardList(data: data, money: money),
+                  data: (data) {
+                    final mode = ref.watch(creditCardListModeProvider);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            AppSpacing.md,
+                            AppSpacing.xs,
+                            AppSpacing.md,
+                            0,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: _CardViewToggle(),
+                          ),
+                        ),
+                        Expanded(
+                          child: mode == CreditCardListMode.stack
+                              ? _CardStack(data: data, money: money)
+                              : _CardList(data: data, money: money),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
@@ -155,6 +180,65 @@ class _CardList extends StatelessWidget {
       stagger += section.cards.length;
     }
     return out;
+  }
+}
+
+class _CardViewToggle extends ConsumerWidget {
+  const _CardViewToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(creditCardListModeProvider);
+    return SegmentedButton<CreditCardListMode>(
+      showSelectedIcon: false,
+      style: const ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        ),
+      ),
+      segments: const [
+        ButtonSegment(
+          value: CreditCardListMode.list,
+          label: Text('List'),
+          tooltip: 'Show cards in a list',
+        ),
+        ButtonSegment(
+          value: CreditCardListMode.stack,
+          label: Text('Stack'),
+          tooltip: 'Show cards as a stack',
+        ),
+      ],
+      selected: {mode},
+      onSelectionChanged: (selection) {
+        ref.read(creditCardListModeProvider.notifier).state = selection.first;
+      },
+    );
+  }
+}
+
+class _CardStack extends StatelessWidget {
+  const _CardStack({required this.data, required this.money});
+
+  final CreditCardsOverview data;
+  final CurrencyFormatter money;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.scrollBottom + AppSpacing.lg,
+      ),
+      children: [
+        _OverviewStrip(data: data, money: money),
+        AppGap.xl,
+        CreditCardDeck(views: data.views, money: money),
+      ],
+    );
   }
 }
 

@@ -17,6 +17,27 @@ import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart
 import 'package:mysphere/features/lend/presentation/screens/lend_borrow_screen.dart';
 import 'package:mysphere/features/lend/presentation/widgets/lend_remind_sheet.dart';
 
+String? _statementEmiNote(LendRecord record, List<LendRecord> all) {
+  if (record.isLent) {
+    final linked = record.linkedBorrowedRecordId;
+    final hasVendor = linked != null && linked.isNotEmpty;
+    if (!record.hasLinkedCard && !hasVendor) return null;
+    if (record.hasLinkedCard) {
+      return 'Collect from ${record.personName}. It covers their part of the card. Available stays the same.';
+    }
+    var name = 'their EMI';
+    for (final other in all) {
+      if (other.uuid == linked) {
+        name = other.personName;
+        break;
+      }
+    }
+    return 'Collect from ${record.personName}. It covers their part of $name. Available stays the same.';
+  }
+  if (!record.hasLinkedCard) return null;
+  return 'This EMI is tracked here. The amount is paid when you pay the card statement.';
+}
+
 class EmiScheduleScreen extends ConsumerStatefulWidget {
   const EmiScheduleScreen({super.key, required this.recordUuid});
 
@@ -78,6 +99,9 @@ class _EmiScheduleBody extends ConsumerWidget {
     final money = ref.watch(currencyFormatterProvider);
     final accent = record.isLent ? context.inflowColor : context.outflowColor;
     final nextDue = record.nextDueInstallment;
+    final all =
+        ref.watch(lendRecordsProvider).valueOrNull ?? const <LendRecord>[];
+    final statementNote = _statementEmiNote(record, all);
 
     return Scaffold(
       appBar: AppBar(
@@ -119,6 +143,15 @@ class _EmiScheduleBody extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
               children: [
                 _HeaderCard(record: record, accent: accent, money: money),
+                if (statementNote != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    statementNote,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.textSecondary,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 if (nextDue != null) ...[
                   _NextDueBanner(
@@ -141,7 +174,13 @@ class _EmiScheduleBody extends ConsumerWidget {
                   (emi) => _InstallmentRow(
                     emi: emi,
                     money: money,
-                    onTap: () => _showPaymentSheet(context, ref, record, emi),
+                    onTap: () {
+                      if (!record.isLent && record.hasLinkedCard) {
+                        _showIncludedInStatement(context, statementNote);
+                        return;
+                      }
+                      _showPaymentSheet(context, ref, record, emi);
+                    },
                   ),
                 ),
               ],
@@ -177,6 +216,19 @@ class _EmiScheduleBody extends ConsumerWidget {
     }
   }
 
+  Future<void> _showIncludedInStatement(
+    BuildContext context,
+    String? note,
+  ) async {
+    await AppDialogManager.success(
+      context,
+      title: 'Included in the card bill',
+      message:
+          note ??
+          'This EMI is tracked here. The amount is paid when you pay the card statement.',
+    );
+  }
+
   Future<void> _showPaymentSheet(
     BuildContext context,
     WidgetRef ref,
@@ -193,9 +245,12 @@ class _EmiScheduleBody extends ConsumerWidget {
     );
     var paidDate = emi.paidDate ?? DateTime.now();
     final noteController = TextEditingController(text: emi.note ?? '');
-    var passThrough =
-        emi.isPassThrough ||
-        (record.isLent && record.linkedBorrowedRecordId != null);
+    final coversCard =
+        record.isLent &&
+        (record.hasLinkedCard ||
+            (record.linkedBorrowedRecordId != null &&
+                record.linkedBorrowedRecordId!.isNotEmpty));
+    var passThrough = emi.isPassThrough || coversCard;
 
     double needToPay() {
       final addon = double.tryParse(addonController.text.trim()) ?? 0;
@@ -386,8 +441,8 @@ class _EmiScheduleBody extends ConsumerWidget {
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Pass-through'),
                       subtitle: Text(
-                        record.linkedBorrowedRecordId != null
-                            ? 'Goes to linked vendor · won’t change Available'
+                        coversCard
+                            ? 'Collect and forward. Covers their part of the card. Available stays the same.'
                             : 'Not my money · won’t change Available',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: context.textSecondary,
@@ -395,7 +450,9 @@ class _EmiScheduleBody extends ConsumerWidget {
                       ),
                       value: passThrough,
                       activeThumbColor: context.emiColor,
-                      onChanged: (v) => setState(() => passThrough = v),
+                      onChanged: coversCard
+                          ? null
+                          : (v) => setState(() => passThrough = v),
                     ),
                   ],
                   const SizedBox(height: 20),
@@ -441,9 +498,15 @@ class _EmiScheduleBody extends ConsumerWidget {
                             if (!context.mounted) return;
                             if (ok) {
                               Navigator.pop(context);
+                              final forwarded = passThrough && coversCard;
                               await AppDialogManager.success(
                                 context,
-                                title: 'EMI #${emi.number} Updated',
+                                title: forwarded
+                                    ? 'Collected'
+                                    : 'EMI #${emi.number} Updated',
+                                message: forwarded
+                                    ? 'This covers their part of the card. Available stays the same.'
+                                    : null,
                               );
                             } else {
                               setState(() => saving = false);
@@ -882,6 +945,15 @@ class _InstallmentRow extends StatelessWidget {
                   if (emi.isPassThrough && emi.paidAmount > 0) ...[
                     Text(
                       ' · Pass-through',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: context.emiColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ] else if (emi.settledWithStatement &&
+                      emi.paidAmount > 0) ...[
+                    Text(
+                      ' · In statement',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: context.emiColor,
                         fontWeight: FontWeight.w700,

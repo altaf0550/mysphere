@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
@@ -13,7 +14,10 @@ class LendRecordTile extends ConsumerWidget {
   const LendRecordTile({
     super.key,
     required this.record,
+    this.linkedVendor,
+    this.passThroughCaption,
     this.onTap,
+    this.onLinkedTap,
     this.onEdit,
     this.onRemind,
     this.onRecordPayment,
@@ -21,7 +25,10 @@ class LendRecordTile extends ConsumerWidget {
   });
 
   final LendRecord record;
+  final LendRecord? linkedVendor;
+  final String? passThroughCaption;
   final VoidCallback? onTap;
+  final VoidCallback? onLinkedTap;
   final VoidCallback? onEdit;
   final VoidCallback? onRemind;
   final VoidCallback? onRecordPayment;
@@ -36,15 +43,24 @@ class LendRecordTile extends ConsumerWidget {
         record.status != LendStatus.settled && onRecordPayment != null;
     final showRemind = onRemind != null;
     final showActions = onEdit != null || onViewSchedule != null || showRemind;
+    final vendor = linkedVendor;
+    final isPair = vendor != null;
+    final title =
+        isPair && record.itemName != null && record.itemName!.trim().isNotEmpty
+        ? record.itemName!.trim()
+        : record.personName;
 
     final subtitleParts = <String>[
-      record.isLent ? 'Owes you' : 'You owe',
-      lendKindLabel(record.kind),
-      AppDateUtils.dayMonth(record.date),
+      if (vendor != null)
+        '${record.personName} pays you · you pay ${vendor.personName}'
+      else ...[
+        record.isLent ? 'Owes you' : 'You owe',
+        if (record.itemName != null && record.itemName!.trim().isNotEmpty)
+          record.itemName!.trim(),
+        lendKindLabel(record.kind),
+        AppDateUtils.dayMonth(record.date),
+      ],
     ];
-    if (record.itemName != null && record.itemName!.trim().isNotEmpty) {
-      subtitleParts.insert(1, record.itemName!.trim());
-    }
 
     return Material(
       color: Colors.transparent,
@@ -87,7 +103,7 @@ class LendRecordTile extends ConsumerWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                record.personName,
+                                title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.titleSmall
@@ -95,7 +111,10 @@ class LendRecordTile extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            _StatusChip(status: record.status),
+                            if (isPair)
+                              _PassThroughChip()
+                            else
+                              _StatusChip(status: record.status),
                           ],
                         ),
                         const SizedBox(height: 2),
@@ -106,6 +125,19 @@ class LendRecordTile extends ConsumerWidget {
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.textSecondary),
                         ),
+                        if (!isPair && passThroughCaption != null) ...[
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            passThroughCaption!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: context.emiColor,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ],
                         if (record.description != null) ...[
                           const SizedBox(height: 4),
                           Text(
@@ -122,62 +154,103 @@ class LendRecordTile extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          record.status == LendStatus.settled
-                              ? 'Settled'
-                              : record.isFinance
-                              ? (record.financeLedger?.interestOnlyRemaining ==
-                                        true
-                                    ? 'Interest to collect'
-                                    : 'Payable till today')
-                              : 'Remaining',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: context.textSecondary,
-                                letterSpacing: 0.2,
-                              ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          money.format(
-                            record.status == LendStatus.settled
-                                ? record.totalAmount
-                                : record.remaining,
-                          ),
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                color: accent,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ],
-                    ),
+              if (vendor != null) ...[
+                _PairLeg(
+                  name: record.personName,
+                  label: 'Owes you',
+                  amount: money.format(
+                    record.status == LendStatus.settled
+                        ? record.totalAmount
+                        : record.remaining,
                   ),
-                  if (showPay)
-                    AppButton(
+                  color: context.inflowColor,
+                  onTap: onTap,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                _PairLeg(
+                  name: vendor.personName,
+                  label: 'You owe',
+                  amount: money.format(
+                    vendor.status == LendStatus.settled
+                        ? vendor.totalAmount
+                        : vendor.remaining,
+                  ),
+                  color: context.outflowColor,
+                  onTap: onLinkedTap,
+                ),
+                if (showPay) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: AppButton(
                       label: 'Pay',
                       icon: Icons.payments_outlined,
                       size: AppButtonSize.small,
                       fullWidth: false,
-                      color: record.isFinance ? context.warningColor : accent,
+                      color: accent,
                       onPressed: onRecordPayment,
-                    )
-                  else
-                    Text(
-                      'Total ${money.format(record.totalAmount)}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.textSecondary,
+                    ),
+                  ),
+                ],
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            record.status == LendStatus.settled
+                                ? 'Settled'
+                                : record.isFinance
+                                ? (record
+                                              .financeLedger
+                                              ?.interestOnlyRemaining ==
+                                          true
+                                      ? 'Interest to collect'
+                                      : 'Payable till today')
+                                : 'Remaining',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: context.textSecondary,
+                                  letterSpacing: 0.2,
+                                ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            money.format(
+                              record.status == LendStatus.settled
+                                  ? record.totalAmount
+                                  : record.remaining,
+                            ),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  color: accent,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
-              ),
+                    if (showPay)
+                      AppButton(
+                        label: 'Pay',
+                        icon: Icons.payments_outlined,
+                        size: AppButtonSize.small,
+                        fullWidth: false,
+                        color: record.isFinance ? context.warningColor : accent,
+                        onPressed: onRecordPayment,
+                      )
+                    else
+                      Text(
+                        'Total ${money.format(record.totalAmount)}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
               if (record.status != LendStatus.settled) ...[
                 const SizedBox(height: 10),
                 ClipRRect(
@@ -437,6 +510,92 @@ class _ActionLink extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [Icon(icon, size: 15), const SizedBox(width: 4), Text(label)],
+      ),
+    );
+  }
+}
+
+class _PairLeg extends StatelessWidget {
+  const _PairLeg({
+    required this.name,
+    required this.label,
+    required this.amount,
+    required this.color,
+    this.onTap,
+  });
+
+  final String name;
+  final String label;
+  final String amount;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 10,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                amount,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PassThroughChip extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: context.emiColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        'Pass-through',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: context.emiColor,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

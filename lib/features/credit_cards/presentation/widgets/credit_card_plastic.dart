@@ -9,6 +9,7 @@ import 'package:mysphere/core/brand/card_face_motif.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
+import 'package:mysphere/features/credit_cards/domain/credit_utilization.dart';
 import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
 
 /// Hero tag for the card with this id, so the list and the detail screen agree.
@@ -24,6 +25,7 @@ class CreditCardPlastic extends StatelessWidget {
     this.onTap,
     this.heroTag,
     this.showStats = true,
+    this.elevated = true,
   });
 
   final CreditCardView view;
@@ -35,6 +37,10 @@ class CreditCardPlastic extends StatelessWidget {
   /// same numbers are spelled out under the face.
   final bool showStats;
 
+  /// Deck paints its own halo outside the swipe layers. List and detail keep
+  /// the shadow on the plastic.
+  final bool elevated;
+
   @override
   Widget build(BuildContext context) {
     final card = view.card;
@@ -45,7 +51,7 @@ class CreditCardPlastic extends StatelessWidget {
       view: view,
       brand: brand,
       palette: palette,
-      elevated: true,
+      elevated: elevated,
       reserveFooter: showStats,
     );
 
@@ -103,10 +109,43 @@ class CreditCardPlastic extends StatelessWidget {
       CreditCardBillState.paid => 'bill paid',
       CreditCardBillState.none => 'no bill due',
     };
+    final reminder = creditUtilizationReminder(
+      utilization: view.utilization,
+      effectiveLimit: view.effectiveLimit,
+    );
+    final usage = reminder == null ? '' : ', $reminder';
     return '${card.displayName}, $network card from ${brand.name}, '
         'outstanding ${money.format(view.cardOutstanding)}, '
-        '$due, available ${money.format(view.available)}';
+        '$due, available ${money.format(view.available)}$usage';
   }
+}
+
+/// Base colour of the plastic's drop shadow (the card colour, else the brand).
+Color creditCardShadowColor(CreditCard card) {
+  if (card.colorHex != null) return Color(card.colorHex!);
+  return resolveBankBrand(card.bankName).primary;
+}
+
+/// Halo under the plastic. [strength] scales both alphas so a deck can fade
+/// the blur by recoloring it. Wrapping the same blur in [Opacity] or a
+/// [ColorFilter] re-rasterizes the mask every frame and the halo flickers.
+List<BoxShadow> creditCardFaceShadows(
+  Color shadowColor, {
+  double strength = 1,
+}) {
+  final t = strength.clamp(0.0, 1.0);
+  return [
+    BoxShadow(
+      color: shadowColor.withValues(alpha: 0.18 * t),
+      blurRadius: 8,
+      offset: const Offset(0, 3),
+    ),
+    BoxShadow(
+      color: shadowColor.withValues(alpha: 0.32 * t),
+      blurRadius: 22,
+      offset: const Offset(0, 14),
+    ),
+  ];
 }
 
 class _CardPalette {
@@ -228,18 +267,7 @@ class _PlasticFace extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: radius,
           boxShadow: elevated
-              ? [
-                  BoxShadow(
-                    color: palette.shadowColor.withValues(alpha: 0.18),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                  BoxShadow(
-                    color: palette.shadowColor.withValues(alpha: 0.32),
-                    blurRadius: 22,
-                    offset: const Offset(0, 14),
-                  ),
-                ]
+              ? creditCardFaceShadows(palette.shadowColor)
               : null,
         ),
         child: ClipRRect(
@@ -504,7 +532,10 @@ class _OnCardDetails extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
     final util = view.utilization;
-    final percent = (util * 100).round();
+    final reminder = creditUtilizationReminder(
+      utilization: util,
+      effectiveLimit: view.effectiveLimit,
+    );
     final meterColor = utilizationColor(util, context);
 
     return DecoratedBox(
@@ -557,16 +588,20 @@ class _OnCardDetails extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      '$percent% used',
-                      style: theme.labelSmall?.copyWith(
-                        color: meterColor,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 10,
-                        height: 1.1,
+                    if (reminder != null) ...[
+                      Text(
+                        reminder,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.labelSmall?.copyWith(
+                          color: meterColor,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 10,
+                          height: 1.1,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.hair),
+                    ],
                     Text(
                       '${money.formatTrim(view.available)} left',
                       maxLines: 1,
@@ -583,14 +618,16 @@ class _OnCardDetails extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            AppMeter(
-              value: util,
-              color: meterColor,
-              trackColor: Colors.white.withValues(alpha: 0.22),
-              height: 4,
-            ),
-            const SizedBox(height: 6),
+            if (reminder != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              AppMeter(
+                value: util,
+                color: meterColor,
+                trackColor: Colors.white.withValues(alpha: 0.22),
+                height: 4,
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xs),
             _OnCardBill(view: view, money: money, muted: onCardMuted),
             if (view.isShared) ...[
               const SizedBox(height: 4),
@@ -766,17 +803,19 @@ class AppMeter extends StatelessWidget {
   }
 }
 
-/// Utilisation colour. Amber past 70%, red past 90% — the thresholds banks
-/// use when they warn about credit-score impact.
+/// Colour for a utilization reminder. Ideal and Good use inflow, the middle
+/// bands use warning, and anything over the limit uses outflow.
 Color utilizationColor(double utilization, [BuildContext? context]) {
-  if (utilization >= 0.9) {
-    return context?.outflowColor ?? const Color(0xFFF87171);
-  }
-  if (utilization >= 0.7) {
-    return context?.warningColor ?? const Color(0xFFFBBF24);
-  }
-  if (context != null) return context.inflowColor;
-  return const Color(0xFF34D399);
+  final band = creditUtilizationBand(utilization);
+  return switch (band) {
+    CreditUtilizationBand.danger =>
+      context?.outflowColor ?? const Color(0xFFF87171),
+    CreditUtilizationBand.average ||
+    CreditUtilizationBand.acceptable ||
+    CreditUtilizationBand.risky =>
+      context?.warningColor ?? const Color(0xFFFBBF24),
+    _ => context?.inflowColor ?? const Color(0xFF34D399),
+  };
 }
 
 Color creditActivityColor(BuildContext context, CreditCardActivityType type) {

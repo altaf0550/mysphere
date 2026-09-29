@@ -4,6 +4,8 @@ import 'package:mysphere/core/providers/repository_providers.dart';
 import 'package:mysphere/core/utils/async_loading.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
+import 'package:mysphere/features/credit_cards/domain/statement_emi_settlement.dart';
+import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:uuid/uuid.dart';
 
@@ -43,6 +45,14 @@ final creditCardsOverviewProvider = Provider<AsyncValue<CreditCardsOverview>>((
     ),
   );
 });
+
+/// List keeps the grouped wallet. Stack is the deck. Session only, so the
+/// next launch still opens on the list.
+enum CreditCardListMode { list, stack }
+
+final creditCardListModeProvider = StateProvider<CreditCardListMode>(
+  (ref) => CreditCardListMode.list,
+);
 
 final creditCardActivitiesProvider =
     StreamProvider.family<List<CreditCardActivity>, String?>((ref, cardId) {
@@ -360,9 +370,29 @@ class CreditCardController {
     if (feeAmount < 0) return 'Fee cannot be negative.';
 
     String? linkedTxnId = existingTransactionUuid;
+    StatementEmiSettlement? statementSettlement;
+    List<LendRecord> statementRecords = const [];
+
+    final settlesStatement =
+        type == CreditCardActivityType.payment && affectsStatementDue;
+    if (settlesStatement) {
+      final prepared = await _prepareStatementSettlement(
+        cardId: cardId,
+        paidOn: date,
+        paymentAmount: amount,
+      );
+      statementSettlement = prepared?.settlement;
+      statementRecords = prepared?.records ?? const [];
+    }
+
+    final salaryAmount = settlesStatement
+        ? (logAgainstSalary
+              ? (statementSettlement?.salaryAmount ?? amount)
+              : 0.0)
+        : (logAgainstSalary ? amount : 0.0);
 
     if (type == CreditCardActivityType.payment &&
-        logAgainstSalary &&
+        salaryAmount > 0.005 &&
         linkedTxnId == null) {
       linkedTxnId = _uuid.v4();
       final method = salaryPaymentMethod == PaymentMethod.card
@@ -371,7 +401,7 @@ class CreditCardController {
       final txn = Transaction(
         uuid: linkedTxnId,
         title: title.trim(),
-        amount: amount,
+        amount: salaryAmount,
         type: TransactionType.expense,
         categoryId: salaryCategoryId,
         date: date,
@@ -397,6 +427,9 @@ class CreditCardController {
       linkedLendRecordId: linkedLendRecordId,
       affectsStatementDue:
           type == CreditCardActivityType.payment && affectsStatementDue,
+      userSpendAmount: settlesStatement
+          ? (statementSettlement?.salaryAmount ?? amount)
+          : null,
       createdAt: DateTime.now(),
     );
 
@@ -421,7 +454,64 @@ class CreditCardController {
         existingTransactionUuid == null) {
       await _ref.read(transactionRepositoryProvider).delete(linkedTxnId);
     }
+    if (result.isRight() && statementSettlement != null) {
+      await _markStatementEmisPaid(
+        records: statementRecords,
+        settlement: statementSettlement,
+        paidOn: date,
+      );
+    }
     return result.fold((l) => l.message, (_) => null);
+  }
+
+  Future<({StatementEmiSettlement settlement, List<LendRecord> records})?>
+  _prepareStatementSettlement({
+    required String cardId,
+    required DateTime paidOn,
+    required double paymentAmount,
+  }) async {
+    final cards = await _ref.read(creditCardRepositoryProvider).getCards();
+    final cardList = cards.fold<List<CreditCard>?>((_) => null, (rows) => rows);
+    CreditCard? card;
+    for (final candidate in cardList ?? const <CreditCard>[]) {
+      if (candidate.uuid == cardId) {
+        card = candidate;
+        break;
+      }
+    }
+    if (card == null) return null;
+
+    final lendResult = await _ref.read(lendRepositoryProvider).getAll();
+    final records = lendResult.fold<List<LendRecord>?>(
+      (_) => null,
+      (rows) => rows,
+    );
+    if (records == null) return null;
+
+    final settlement = settleStatementEmis(
+      statementDay: card.statementDay,
+      dueDay: card.dueDay,
+      paidOn: paidOn,
+      paymentAmount: paymentAmount,
+      installments: cardStatementEmiSlices(cardId: cardId, records: records),
+    );
+    return (settlement: settlement, records: records);
+  }
+
+  Future<void> _markStatementEmisPaid({
+    required List<LendRecord> records,
+    required StatementEmiSettlement settlement,
+    required DateTime paidOn,
+  }) async {
+    final changed = markCardEmisSettledByStatement(
+      records: records,
+      settlement: settlement,
+      paidOn: paidOn,
+    );
+    final repo = _ref.read(lendRepositoryProvider);
+    for (final record in changed) {
+      await repo.update(record);
+    }
   }
 
   Future<String?> _sharedLimitExceeded({
@@ -472,6 +562,36 @@ class CreditCardController {
       await _ref.read(transactionRepositoryProvider).delete(linked);
     }
     return null;
+  }
+
+  /// Attach a swipe to a lend record without changing outstanding.
+  Future<String?> linkActivityToLend({
+    required String activityUuid,
+    required String lendRecordId,
+    String? title,
+    String? note,
+  }) async {
+    final acts = await _ref
+        .read(creditCardRepositoryProvider)
+        .watchActivities()
+        .first;
+    CreditCardActivity? activity;
+    for (final a in acts) {
+      if (a.uuid == activityUuid) {
+        activity = a;
+        break;
+      }
+    }
+    if (activity == null) return 'Activity not found.';
+    final updated = activity.copyWith(
+      linkedLendRecordId: lendRecordId,
+      title: title,
+      note: note,
+    );
+    final result = await _ref
+        .read(creditCardRepositoryProvider)
+        .updateActivity(updated);
+    return result.fold((l) => l.message, (_) => null);
   }
 
   int _bankColor(String bank) {

@@ -15,13 +15,17 @@ import 'package:mysphere/core/widgets/app_card.dart';
 import 'package:mysphere/core/widgets/app_section_header.dart';
 import 'package:mysphere/core/widgets/app_shimmer.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/app_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
+import 'package:mysphere/features/credit_cards/domain/card_linked_lend.dart';
+import 'package:mysphere/features/credit_cards/domain/credit_utilization.dart';
 import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
+import 'package:mysphere/features/credit_cards/domain/statement_emi_settlement.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/credit_cards/presentation/screens/credit_cards_screen.dart';
 import 'package:mysphere/features/credit_cards/presentation/widgets/credit_card_plastic.dart';
-import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
+import 'package:mysphere/features/lend/presentation/widgets/emi_setup_section.dart';
 
 class CreditCardDetailScreen extends ConsumerWidget {
   const CreditCardDetailScreen({super.key, required this.cardId});
@@ -69,7 +73,7 @@ class CreditCardDetailScreen extends ConsumerWidget {
         }
 
         final card = view.card;
-        final linkedRecords = _linkedRecordsForCard(lendRecords, card.uuid);
+        final linkedRecords = linkedRowsForCard(lendRecords, card.uuid);
         return Scaffold(
           appBar: AppBar(
             title: Text(card.displayName),
@@ -162,10 +166,11 @@ class CreditCardDetailScreen extends ConsumerWidget {
                 const AppSectionHeader(title: 'Linked on this card'),
                 AppGap.sm,
                 ...linkedRecords.map(
-                  (record) => _LinkedLendTile(
-                    record: record,
+                  (row) => _LinkedLendTile(
+                    row: row,
                     money: money,
                     onTap: () {
+                      final record = row.record;
                       if (record.isEmi) {
                         context.push('/lend/emi/${record.uuid}');
                       } else {
@@ -210,6 +215,17 @@ class CreditCardDetailScreen extends ConsumerWidget {
                           (a) => _ActivityTile(
                             activity: a,
                             money: money,
+                            onConvertToEmi:
+                                a.type == CreditCardActivityType.purchase &&
+                                    !a.isLinkedToLend
+                                ? () => _showConvertToEmiSheet(
+                                    context,
+                                    ref,
+                                    card: card,
+                                    purchase: a,
+                                    symbol: symbol,
+                                  )
+                                : null,
                             onDelete: () async {
                               final ok = await AppDialogManager.confirm(
                                 context,
@@ -440,6 +456,24 @@ class CreditCardDetailScreen extends ConsumerWidget {
       child: _ActivityForm(card: card, type: type, currencySymbol: symbol),
     );
   }
+
+  Future<void> _showConvertToEmiSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    required CreditCard card,
+    required CreditCardActivity purchase,
+    required String symbol,
+  }) async {
+    await AppDialogManager.showBottomSheet(
+      context,
+      title: 'Convert to EMI',
+      child: _ConvertPurchaseToEmiForm(
+        card: card,
+        purchase: purchase,
+        currencySymbol: symbol,
+      ),
+    );
+  }
 }
 
 class _ActionGrid extends StatelessWidget {
@@ -633,6 +667,13 @@ class _StatementCard extends StatelessWidget {
                     'Closes day ${card.statementDay} · Due day ${card.dueDay}',
                 last: true,
               ),
+              const SizedBox(height: 8),
+              Text(
+                'Pay bill is the cash out. Card EMIs in this cycle are included in that payment.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
+              ),
             ],
           ),
         ),
@@ -656,7 +697,10 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = view.card;
     final util = view.utilization;
-    final percent = (util * 100).round();
+    final reminder = creditUtilizationReminder(
+      utilization: util,
+      effectiveLimit: view.effectiveLimit,
+    );
     final meterColor = utilizationColor(util, context);
     final limitLabel = view.isShared
         ? '${money.format(view.effectiveLimit)} shared'
@@ -694,27 +738,29 @@ class _SummaryCard extends StatelessWidget {
                   label: 'Pool used',
                   value: money.format(view.groupOutstanding),
                 ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppMeter(
-                      value: util,
-                      color: meterColor,
-                      trackColor: context.borderColor,
-                      height: 6,
+              if (reminder != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppMeter(
+                        value: util,
+                        color: meterColor,
+                        trackColor: context.borderColor,
+                        height: 6,
+                      ),
                     ),
-                  ),
-                  AppGap.hSm,
-                  Text(
-                    '$percent% used',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: meterColor,
-                      fontWeight: FontWeight.w700,
+                    AppGap.hSm,
+                    Text(
+                      reminder,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: meterColor,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -775,40 +821,21 @@ class _FactRow extends StatelessWidget {
   }
 }
 
-List<LendRecord> _linkedRecordsForCard(
-  List<LendRecord> records,
-  String cardId,
-) {
-  return records
-      .where(
-        (r) =>
-            r.creditCardId == cardId &&
-            r.direction == LendDirection.borrowed &&
-            (r.kind == LendRecordKind.emi ||
-                r.kind == LendRecordKind.cardPurchase),
-      )
-      .toList();
-}
-
 class _LinkedLendTile extends StatelessWidget {
   const _LinkedLendTile({
-    required this.record,
+    required this.row,
     required this.money,
     required this.onTap,
   });
 
-  final LendRecord record;
+  final CardLinkedRow row;
   final CurrencyFormatter money;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final title = record.itemName?.trim().isNotEmpty == true
-        ? record.itemName!.trim()
-        : record.personName;
-    final kind = record.isEmi ? 'EMI' : 'Card purchase';
-    final progress = record.emiProgressLabel;
-    final subtitle = [kind, record.personName, ?progress].join(' · ');
+    final record = row.record;
+    final accent = record.isLent ? context.inflowColor : context.outflowColor;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -821,14 +848,14 @@ class _LinkedLendTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: context.outflowColor.withValues(alpha: 0.12),
+                color: accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
                 record.isEmi
                     ? Icons.calendar_month_outlined
                     : Icons.shopping_bag_outlined,
-                color: context.outflowColor,
+                color: accent,
                 size: 20,
               ),
             ),
@@ -837,9 +864,12 @@ class _LinkedLendTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: Theme.of(context).textTheme.titleSmall),
                   Text(
-                    subtitle,
+                    row.title,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  Text(
+                    row.subtitle,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: context.textSecondary,
                     ),
@@ -850,7 +880,7 @@ class _LinkedLendTile extends StatelessWidget {
             Text(
               money.format(record.remaining),
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: context.outflowColor,
+                color: accent,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -866,11 +896,13 @@ class _ActivityTile extends StatelessWidget {
     required this.activity,
     required this.money,
     required this.onDelete,
+    this.onConvertToEmi,
   });
 
   final CreditCardActivity activity;
   final CurrencyFormatter money;
   final VoidCallback onDelete;
+  final VoidCallback? onConvertToEmi;
 
   @override
   Widget build(BuildContext context) {
@@ -933,6 +965,16 @@ class _ActivityTile extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
+            if (onConvertToEmi != null)
+              IconButton(
+                tooltip: 'Convert to EMI',
+                onPressed: onConvertToEmi,
+                icon: Icon(
+                  Icons.calendar_month_outlined,
+                  size: 18,
+                  color: context.emiColor,
+                ),
+              ),
             IconButton(
               onPressed: onDelete,
               icon: Icon(
@@ -1008,6 +1050,39 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
     super.dispose();
   }
 
+  String _paymentPreview({
+    required CurrencyFormatter money,
+    required double afterOutstanding,
+    required double afterAvailable,
+    required double payAmount,
+  }) {
+    final base =
+        'After this → Outstanding ${money.format(afterOutstanding)} · Available ${money.format(afterAvailable)}';
+    if (widget.type != CreditCardActivityType.payment) return base;
+
+    final records = ref.read(lendRecordsProvider).valueOrNull ?? const [];
+    final settlement = settleStatementEmis(
+      statementDay: widget.card.statementDay,
+      dueDay: widget.card.dueDay,
+      paidOn: _date,
+      paymentAmount: payAmount,
+      installments: cardStatementEmiSlices(
+        cardId: widget.card.uuid,
+        records: records,
+      ),
+    );
+    if (settlement.passThroughAmount > 0.005) {
+      final salary = _logAgainstSalary
+          ? money.format(settlement.salaryAmount)
+          : money.format(0);
+      return '$base\nSalary expense $salary. ${money.format(settlement.passThroughAmount)} is collected from someone else and covers their part of this card.';
+    }
+    if (settlement.ownEmiAmount > 0.005) {
+      return '$base\nIncludes ${money.format(settlement.ownEmiAmount)} of card EMI. This payment marks it paid.';
+    }
+    return base;
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
@@ -1038,9 +1113,7 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
       title: 'Logged',
       message: switch (widget.type) {
         CreditCardActivityType.payment =>
-          _logAgainstSalary
-              ? 'Outstanding updated · Bills expense logged'
-              : 'Outstanding updated',
+          'Outstanding updated. Card EMIs in this statement are marked paid with this bill.',
         CreditCardActivityType.cashDraw => 'Cash draw logged',
         _ => 'Saved',
       },
@@ -1184,7 +1257,12 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
                   border: Border.all(color: context.borderColor),
                 ),
                 child: Text(
-                  'After this → Outstanding ${money.format(afterOutstanding)} · Available ${money.format(afterAvailable)}',
+                  _paymentPreview(
+                    money: money,
+                    afterOutstanding: afterOutstanding,
+                    afterAvailable: afterAvailable,
+                    payAmount: payAmount,
+                  ),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -1221,6 +1299,149 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ConvertPurchaseToEmiForm extends ConsumerStatefulWidget {
+  const _ConvertPurchaseToEmiForm({
+    required this.card,
+    required this.purchase,
+    required this.currencySymbol,
+  });
+
+  final CreditCard card;
+  final CreditCardActivity purchase;
+  final String currencySymbol;
+
+  @override
+  ConsumerState<_ConvertPurchaseToEmiForm> createState() =>
+      _ConvertPurchaseToEmiFormState();
+}
+
+class _ConvertPurchaseToEmiFormState
+    extends ConsumerState<_ConvertPurchaseToEmiForm> {
+  final _emiSetupKey = GlobalKey<EmiSetupSectionState>();
+  late final TextEditingController _forPerson;
+  var _boughtForSomeone = false;
+  var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _forPerson = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _forPerson.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final setup = _emiSetupKey.currentState?.result;
+    if (setup == null || !setup.isValid) {
+      await AppDialogManager.error(
+        context,
+        title: 'Invalid EMI Setup',
+        message: 'Enter the monthly EMI and number of months.',
+      );
+      return;
+    }
+    if (_boughtForSomeone && _forPerson.text.trim().isEmpty) {
+      await AppDialogManager.error(
+        context,
+        title: 'Who is this for?',
+        message: 'Enter the person who will pay you back.',
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    final err = await ref
+        .read(lendControllerProvider.notifier)
+        .convertCardPurchaseToEmi(
+          purchase: widget.purchase,
+          vendorName: widget.card.bankName,
+          setup: setup,
+          startDate:
+              _emiSetupKey.currentState?.startDate ?? widget.purchase.date,
+          itemName: widget.purchase.title,
+          forPersonName: _boughtForSomeone ? _forPerson.text.trim() : null,
+        );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (err != null) {
+      await AppDialogManager.error(context, title: err);
+      return;
+    }
+    Navigator.pop(context);
+    await AppDialogManager.success(
+      context,
+      title: 'Converted to EMI',
+      message: _boughtForSomeone
+          ? 'The swipe stays on the card. Collect what they owe you — it covers their part of this card and does not change Available. Pay bill settles the EMI.'
+          : 'The swipe stays on the card. This EMI is inside the statement. Pay bill marks it paid.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'The swipe stays on this card. Outstanding does not increase again. The EMI is part of the statement, and Pay bill covers it.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
+          ),
+          const SizedBox(height: 16),
+          EmiSetupSection(
+            key: _emiSetupKey,
+            currencySymbol: widget.currencySymbol,
+            startDateLabel: 'EMI start',
+            initial: EmiSetupInitial(
+              totalAmount: widget.purchase.amount,
+              startDate: widget.purchase.date,
+            ),
+            onResultChanged: (_) {},
+          ),
+          const SizedBox(height: 8),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              'Bought for someone else',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            subtitle: Text(
+              'Collect from them. That covers their part of this card. It is not your income or a second payment.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
+            ),
+            value: _boughtForSomeone,
+            onChanged: (v) => setState(() => _boughtForSomeone = v),
+          ),
+          if (_boughtForSomeone) ...[
+            const SizedBox(height: 8),
+            AppTextField(
+              controller: _forPerson,
+              labelText: 'Person who owes you',
+              icon: AppIcons.user,
+            ),
+          ],
+          const SizedBox(height: 16),
+          AppButton(
+            label: _saving ? 'Converting…' : 'Convert to EMI',
+            isLoading: _saving,
+            onPressed: _saving ? null : _save,
+          ),
+        ],
       ),
     );
   }

@@ -59,7 +59,10 @@ class LendRecord {
   /// Digits only; used to open a WhatsApp chat for reminders.
   final String? contactPhone;
 
-  /// When EMI / card purchase was charged on a tracked credit card.
+  /// Card this EMI or borrowed card purchase is tied to.
+  ///
+  /// A lent EMI keeps the card the other person is covering. That link does
+  /// not post a second purchase.
   final String? creditCardId;
 
   /// For lent EMI: borrowed vendor EMI that pass-through payments settle.

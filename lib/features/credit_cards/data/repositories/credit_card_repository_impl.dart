@@ -18,6 +18,11 @@ abstract class CreditCardRepository {
   Future<Result<void>> deleteGroup(String uuid);
 
   Future<Result<CreditCardActivity>> addActivity(CreditCardActivity activity);
+
+  /// Updates activity fields only. Does not change card outstanding.
+  Future<Result<CreditCardActivity>> updateActivity(
+    CreditCardActivity activity,
+  );
   Future<Result<void>> deleteActivity(String uuid);
 }
 
@@ -206,6 +211,18 @@ class CreditCardRepositoryImpl implements CreditCardRepository {
               .toMap(),
         );
       });
+      return Right(activity);
+    } catch (e) {
+      return Left(failureFrom(e));
+    }
+  }
+
+  @override
+  Future<Result<CreditCardActivity>> updateActivity(
+    CreditCardActivity activity,
+  ) async {
+    try {
+      await _activities.doc(activity.uuid).set(activity.toMap());
       return Right(activity);
     } catch (e) {
       return Left(failureFrom(e));

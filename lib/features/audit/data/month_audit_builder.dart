@@ -125,11 +125,15 @@ class MonthAuditBuilder {
           ),
         );
       } else if (a.type == CreditCardActivityType.payment) {
+        final userSpend = a.userSpendAmount ?? a.amount;
+        final passThrough = a.amount - userSpend;
         billPayLines.add(
           MonthAuditLine(
             label: '$card · ${a.title}',
-            amount: a.amount,
-            detail: a.linkedTransactionUuid == null
+            amount: userSpend,
+            detail: passThrough > 0.005
+                ? 'Your part of the statement. ${_n(passThrough)} is pass-through.'
+                : a.linkedTransactionUuid == null
                 ? 'Card payment'
                 : 'Linked to a salary expense',
           ),

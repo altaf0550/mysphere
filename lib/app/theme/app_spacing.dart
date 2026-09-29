@@ -36,9 +36,12 @@ class AppSpacing {
   /// Standard horizontal screen gutter.
   static const screenH = md;
 
-  /// Bottom padding for scrollables that sit above the nav bar or a FAB, so
-  /// the last item never hides underneath.
-  static const scrollBottom = 96.0;
+  /// Bottom padding for scrollables that sit under the shell. The body paints
+  /// behind the floating nav capsule, so this has to clear the pill height, the
+  /// lift above the home indicator, and a little extra so the last row is not
+  /// flush against the glass.
+  static const scrollBottom =
+      AppSize.bottomNavHeight + AppSize.bottomNavBottomPadding + AppSpacing.xl;
 
   static const EdgeInsets screenPadding = EdgeInsets.symmetric(
     horizontal: screenH,

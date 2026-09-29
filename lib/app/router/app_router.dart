@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/router/app_page_transitions.dart';
-import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/core/widgets/app_bottom_nav_bar.dart';
 import 'package:mysphere/features/analytics/presentation/screens/analytics_screen.dart';
+import 'package:mysphere/features/coming_up/presentation/screens/coming_up_screen.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mysphere/features/auth/presentation/screens/login_screen.dart';
 import 'package:mysphere/features/auth/presentation/screens/onboarding_screen.dart';
@@ -136,6 +136,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/coming-up',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) =>
+            appPushPage(child: const ComingUpScreen()),
       ),
       GoRoute(
         path: '/profile/edit',
@@ -298,24 +304,25 @@ class _AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: navigationShell,
-      extendBody: true,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          navigationShell,
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: AppBottomNavBar(
+              currentIndex: navigationShell.currentIndex,
+              onDestinationSelected: navigationShell.goBranch,
+            ),
+          ),
+        ],
+      ),
       floatingActionButton: AppAddButton(
         onPressed: () => QuickActionSheet.show(context),
       ),
       floatingActionButtonLocation: const FabAboveBottomNavLocation(),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(
-          AppSize.bottomNavInset,
-          0,
-          AppSize.bottomNavInset,
-          AppSize.bottomNavBottomPadding,
-        ),
-        child: AppBottomNavBar(
-          currentIndex: navigationShell.currentIndex,
-          onDestinationSelected: navigationShell.goBranch,
-        ),
-      ),
     );
   }
 }

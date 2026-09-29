@@ -5,13 +5,16 @@ import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/providers/repository_providers.dart';
 import 'package:mysphere/features/investments/domain/entities/investment.dart';
+import 'package:mysphere/features/lend/domain/entities/emi_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/emi_installment.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_calculator.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_installment.dart';
 import 'package:mysphere/features/lend/domain/entities/finance_payment.dart';
 import 'package:mysphere/features/lend/domain/entities/lend_record.dart';
+import 'package:mysphere/features/lend/domain/link_card_purchase.dart';
 import 'package:mysphere/features/lend/domain/whatsapp_phone.dart';
 import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart';
+import 'package:mysphere/features/credit_cards/domain/card_linked_lend.dart';
 import 'package:mysphere/features/credit_cards/domain/entities/credit_card.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
@@ -314,7 +317,7 @@ class LendController extends AsyncNotifier<void> {
     await _repairLinkedCardPurchases();
   }
 
-  Future<bool> add({
+  Future<String?> add({
     required String personName,
     required double totalAmount,
     required LendDirection direction,
@@ -333,8 +336,9 @@ class LendController extends AsyncNotifier<void> {
     FinanceRepaymentStyle? financeRepaymentStyle,
     String? creditCardId,
     String? linkedBorrowedRecordId,
+    String? existingPurchaseActivityId,
   }) async {
-    if (totalAmount <= 0 || personName.trim().isEmpty) return false;
+    if (totalAmount <= 0 || personName.trim().isEmpty) return null;
 
     final takenDate = startDate ?? DateTime.now();
     List<EmiInstallment> installments = const [];
@@ -371,6 +375,25 @@ class LendController extends AsyncNotifier<void> {
     }
 
     final repo = ref.read(lendRepositoryProvider);
+    final storedCard = storedCreditCardId(
+      direction: direction,
+      kind: kind,
+      creditCardId: creditCardId,
+    );
+    var vendorLink =
+        direction == LendDirection.lent && kind == LendRecordKind.emi
+        ? linkedBorrowedRecordId
+        : null;
+    if (direction == LendDirection.lent && kind == LendRecordKind.emi) {
+      final existing = await repo.getAll();
+      existing.fold((_) {}, (list) {
+        vendorLink = vendorOnSameCard(
+          cardId: storedCard,
+          vendorId: vendorLink,
+          records: list,
+        );
+      });
+    }
     var record = LendRecord(
       uuid: const Uuid().v4(),
       personName: personName.trim(),
@@ -392,16 +415,13 @@ class LendController extends AsyncNotifier<void> {
       note: note,
       dueDate: dueDate,
       contactPhone: storedContactPhone(contactPhone),
-      creditCardId: direction == LendDirection.borrowed ? creditCardId : null,
-      linkedBorrowedRecordId:
-          direction == LendDirection.lent && kind == LendRecordKind.emi
-          ? linkedBorrowedRecordId
-          : null,
+      creditCardId: storedCard,
+      linkedBorrowedRecordId: vendorLink,
     );
     record = LendRecord.withSyncedEmiTotals(record);
     record = LendRecord.withSyncedFinanceTotals(record);
     final result = await repo.add(record);
-    if (result.isLeft()) return false;
+    if (result.isLeft()) return null;
 
     // Giving cash / paying someone's card comes from salary.
     if (direction == LendDirection.lent &&
@@ -442,8 +462,71 @@ class LendController extends AsyncNotifier<void> {
           );
     }
 
-    await _syncLinkedCardPurchase(record);
-    return true;
+    await _syncLinkedCardPurchase(
+      record,
+      preferActivityId: existingPurchaseActivityId,
+    );
+    return record.uuid;
+  }
+
+  /// Turns an existing card swipe into a borrowed EMI schedule.
+  /// Does not post another purchase, so outstanding stays as it is.
+  ///
+  /// If [forPersonName] is set, also creates a lent EMI linked to that
+  /// borrowed EMI so recoveries can be marked pass-through.
+  Future<String?> convertCardPurchaseToEmi({
+    required CreditCardActivity purchase,
+    required String vendorName,
+    required EmiSetupResult setup,
+    required DateTime startDate,
+    String? itemName,
+    String? forPersonName,
+  }) async {
+    if (purchase.type != CreditCardActivityType.purchase) {
+      return 'Only a purchase can convert to EMI.';
+    }
+    if (purchase.isLinkedToLend) {
+      return 'This swipe is already linked to a record.';
+    }
+    if (!setup.isValid) return 'Enter a valid EMI setup.';
+    if (vendorName.trim().isEmpty) return 'Enter who you owe (the bank).';
+
+    final item = (itemName ?? purchase.title).trim();
+    final borrowedId = await add(
+      personName: vendorName.trim(),
+      totalAmount: setup.totalAmount,
+      direction: LendDirection.borrowed,
+      kind: LendRecordKind.emi,
+      itemName: item.isEmpty ? null : item,
+      monthlyEmiAmount: setup.monthlyEmi,
+      totalInstallments: setup.installments,
+      installmentAmounts: setup.installmentAmounts,
+      startDate: startDate,
+      creditCardId: purchase.cardId,
+      existingPurchaseActivityId: purchase.uuid,
+    );
+    if (borrowedId == null) return 'Could not create the EMI schedule.';
+
+    final person = forPersonName?.trim();
+    if (person != null && person.isNotEmpty) {
+      final lentId = await add(
+        personName: person,
+        totalAmount: setup.totalAmount,
+        direction: LendDirection.lent,
+        kind: LendRecordKind.emi,
+        itemName: item.isEmpty ? null : item,
+        monthlyEmiAmount: setup.monthlyEmi,
+        totalInstallments: setup.installments,
+        installmentAmounts: setup.installmentAmounts,
+        startDate: startDate,
+        creditCardId: purchase.cardId,
+        linkedBorrowedRecordId: borrowedId,
+      );
+      if (lentId == null) {
+        return 'EMI is on the card, but the person record could not be added.';
+      }
+    }
+    return null;
   }
 
   Future<bool> recordPayment(
@@ -527,6 +610,11 @@ class LendController extends AsyncNotifier<void> {
   }) async {
     if (!record.hasEmiSchedule || paidAmount < 0) return false;
 
+    // Card EMIs are inside the statement. Pay bill marks them and is the
+    // only outstanding drop. Ticking the schedule must not book salary or
+    // post another card payment.
+    if (!record.isLent && record.hasLinkedCard) return false;
+
     final previousPaid = record.installments
         .where((e) => e.number == installmentNumber)
         .map((e) => e.paidAmount)
@@ -534,7 +622,12 @@ class LendController extends AsyncNotifier<void> {
         .followedBy(const [0.0])
         .first;
     final delta = paidAmount - previousPaid;
-    final passThrough = isPassThrough || !logAgainstSalary;
+    final collectsForCard =
+        record.isLent &&
+        (record.hasLinkedCard ||
+            (record.linkedBorrowedRecordId != null &&
+                record.linkedBorrowedRecordId!.isNotEmpty));
+    final passThrough = isPassThrough || collectsForCard || !logAgainstSalary;
 
     final updatedInstallments = record.installments.map((emi) {
       if (emi.number != installmentNumber) return emi;
@@ -625,6 +718,9 @@ class LendController extends AsyncNotifier<void> {
     });
     final vendor = borrowed;
     if (vendor == null) return;
+    // The card statement pays this EMI. Collecting from the person must not
+    // post a second card payment or mark the bank side ahead of Pay bill.
+    if (vendor.hasLinkedCard) return;
 
     EmiInstallment? target;
     for (final emi in vendor.installments) {
@@ -817,23 +913,40 @@ class LendController extends AsyncNotifier<void> {
           ),
         );
 
+    await _postLinkedCardPayment(
+      record: record,
+      amount: amount,
+      date: date,
+      title: title,
+      note: note,
+      existingTransactionUuid: txnId,
+    );
+  }
+
+  Future<void> _postLinkedCardPayment({
+    required LendRecord record,
+    required double amount,
+    required DateTime date,
+    required String title,
+    String? note,
+    String? existingTransactionUuid,
+  }) async {
     final cardId = record.creditCardId;
-    if (cardId != null && cardId.isNotEmpty) {
-      await ref
-          .read(creditCardControllerProvider)
-          .recordActivity(
-            cardId: cardId,
-            type: CreditCardActivityType.payment,
-            amount: amount,
-            title: title,
-            date: date,
-            note: note,
-            logAgainstSalary: false,
-            existingTransactionUuid: txnId,
-            linkedLendRecordId: record.uuid,
-            affectsStatementDue: false,
-          );
-    }
+    if (cardId == null || cardId.isEmpty || amount <= 0) return;
+    await ref
+        .read(creditCardControllerProvider)
+        .recordActivity(
+          cardId: cardId,
+          type: CreditCardActivityType.payment,
+          amount: amount,
+          title: title,
+          date: date,
+          note: note,
+          logAgainstSalary: false,
+          existingTransactionUuid: existingTransactionUuid,
+          linkedLendRecordId: record.uuid,
+          affectsStatementDue: false,
+        );
   }
 
   Future<bool> saveRecord(
@@ -952,12 +1065,11 @@ class LendController extends AsyncNotifier<void> {
   }
 
   bool _shouldLinkCardPurchase(LendRecord record) {
-    final cardId = record.creditCardId;
-    return record.direction == LendDirection.borrowed &&
-        cardId != null &&
-        cardId.isNotEmpty &&
-        (record.kind == LendRecordKind.emi ||
-            record.kind == LendRecordKind.cardPurchase);
+    return postsCardPurchase(
+      direction: record.direction,
+      kind: record.kind,
+      creditCardId: record.creditCardId,
+    );
   }
 
   String _cardPurchaseTitle(LendRecord record) {
@@ -994,14 +1106,21 @@ class LendController extends AsyncNotifier<void> {
   }
 
   /// Keep the card's purchase row in sync with a borrowed EMI / card buy.
+  /// Attaches an existing swipe when one matches so outstanding is not doubled.
   Future<void> _syncLinkedCardPurchase(
     LendRecord record, {
     List<CreditCardActivity>? activities,
+    String? preferActivityId,
   }) async {
     try {
       final acts =
           activities ??
           await ref.read(creditCardRepositoryProvider).watchActivities().first;
+      final shouldLink = _shouldLinkCardPurchase(record);
+      final cardId = record.creditCardId;
+      final title = _cardPurchaseTitle(record);
+      final amount = record.totalAmount;
+
       final linkedPurchases = acts
           .where(
             (a) =>
@@ -1010,26 +1129,48 @@ class LendController extends AsyncNotifier<void> {
           )
           .toList();
 
-      final shouldLink = _shouldLinkCardPurchase(record);
-      final cardId = record.creditCardId;
-      final title = _cardPurchaseTitle(record);
-      final amount = record.totalAmount;
-
-      CreditCardActivity? keep;
-      for (final activity in linkedPurchases) {
-        final sameCard = shouldLink && activity.cardId == cardId;
-        final sameAmount = (activity.amount - amount).abs() < 0.01;
-        if (keep == null && sameCard && sameAmount && activity.title == title) {
-          keep = activity;
-          continue;
+      if (!shouldLink || cardId == null || cardId.isEmpty) {
+        for (final activity in linkedPurchases) {
+          await ref
+              .read(creditCardControllerProvider)
+              .deleteActivity(activity.uuid);
         }
+        return;
+      }
+
+      final attach = findPurchaseToLink(
+        activities: acts,
+        cardId: cardId,
+        amount: amount,
+        date: record.date,
+        preferActivityId: preferActivityId,
+        alreadyLinkedToRecordId: record.uuid,
+      );
+
+      for (final activity in linkedPurchases) {
+        if (attach != null && activity.uuid == attach.uuid) continue;
         await ref
             .read(creditCardControllerProvider)
             .deleteActivity(activity.uuid);
       }
 
-      if (!shouldLink || cardId == null || cardId.isEmpty) return;
-      if (keep != null) return;
+      if (attach != null) {
+        final needsUpdate =
+            attach.linkedLendRecordId != record.uuid || attach.title != title;
+        if (needsUpdate) {
+          await ref
+              .read(creditCardControllerProvider)
+              .linkActivityToLend(
+                activityUuid: attach.uuid,
+                lendRecordId: record.uuid,
+                title: title,
+                note: record.isEmi
+                    ? 'Borrowed EMI · ${record.personName}'
+                    : 'Card purchase · ${record.personName}',
+              );
+        }
+        return;
+      }
 
       await ref
           .read(creditCardControllerProvider)

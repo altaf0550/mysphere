@@ -10,6 +10,7 @@ class EmiInstallment {
     this.paidDate,
     this.note,
     this.isPassThrough = false,
+    this.settledWithStatement = false,
   });
 
   final int number;
@@ -22,6 +23,9 @@ class EmiInstallment {
 
   /// Money moved through you to a vendor — does not change Available.
   final bool isPassThrough;
+
+  /// Paid because the card statement was paid. Cash left once, via Pay bill.
+  final bool settledWithStatement;
 
   double get needToPay => baseEmi + addonAmount;
 
@@ -41,7 +45,11 @@ class EmiInstallment {
   double get balance => (needToPay - paidAmount).clamp(0, double.infinity);
 
   /// Amount that should hit salary / Available cashflow.
-  double get cashflowAmount => isPassThrough ? 0 : paidAmount;
+  ///
+  /// Pass-through money is not the user's. A card EMI paid inside the
+  /// statement is already in that bill, so it is not a second expense.
+  double get cashflowAmount =>
+      (isPassThrough || settledWithStatement) ? 0 : paidAmount;
 
   EmiInstallment copyWith({
     double? baseEmi,
@@ -51,6 +59,7 @@ class EmiInstallment {
     DateTime? paidDate,
     String? note,
     bool? isPassThrough,
+    bool? settledWithStatement,
     bool clearPaidDate = false,
     bool clearNote = false,
   }) {
@@ -63,6 +72,7 @@ class EmiInstallment {
       paidDate: clearPaidDate ? null : (paidDate ?? this.paidDate),
       note: clearNote ? null : (note ?? this.note),
       isPassThrough: isPassThrough ?? this.isPassThrough,
+      settledWithStatement: settledWithStatement ?? this.settledWithStatement,
     );
   }
 
@@ -75,6 +85,7 @@ class EmiInstallment {
     'paidDate': paidDate?.toIso8601String(),
     'note': note,
     'isPassThrough': isPassThrough,
+    'settledWithStatement': settledWithStatement,
   };
 
   factory EmiInstallment.fromMap(Map<String, dynamic> map) {
@@ -89,6 +100,7 @@ class EmiInstallment {
           : null,
       note: map['note'] as String?,
       isPassThrough: map['isPassThrough'] as bool? ?? false,
+      settledWithStatement: map['settledWithStatement'] as bool? ?? false,
     );
   }
 }
@@ -166,6 +178,7 @@ List<EmiInstallment> rebuildEmiSchedulePreservingPayments({
       paidDate: old?.paidDate,
       note: old?.note,
       isPassThrough: old?.isPassThrough ?? false,
+      settledWithStatement: old?.settledWithStatement ?? false,
     );
   });
 }

@@ -7,6 +7,15 @@ String lendKindLabel(LendRecordKind kind) => switch (kind) {
   LendRecordKind.finance => 'Finance',
 };
 
+String lendKindHint(LendRecordKind kind) => switch (kind) {
+  LendRecordKind.cash => 'One amount in cash, UPI, or bank.',
+  LendRecordKind.emi =>
+    'Monthly schedule. Use this when a card swipe is converted to EMI.',
+  LendRecordKind.cardPurchase =>
+    'One swipe for someone. They owe you the lump sum — no monthly plan.',
+  LendRecordKind.finance => 'Interest-based loan with a repayment style.',
+};
+
 String lendStatusLabel(LendStatus status) => switch (status) {
   LendStatus.pending => 'Pending',
   LendStatus.partial => 'Partial',

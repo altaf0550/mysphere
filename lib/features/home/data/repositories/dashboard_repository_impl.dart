@@ -230,10 +230,11 @@ class DashboardRepositoryImpl implements DashboardRepository {
         if (a.type != CreditCardActivityType.payment) continue;
         if (!_inMonth(a.date, start, end)) continue;
         final linked = a.linkedTransactionUuid;
+        final userSpend = a.userSpendAmount ?? a.amount;
         if (linked != null && salaryExpenseTxnIds.contains(linked)) {
-          cardBillsAlreadyInExpense += a.amount;
+          cardBillsAlreadyInExpense += userSpend;
         } else {
-          cardBills += a.amount;
+          cardBills += userSpend;
         }
       } catch (_) {}
     }

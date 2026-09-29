@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -12,20 +13,17 @@ import 'package:mysphere/core/constants/app_icons.dart';
 class FabAboveBottomNavLocation extends FloatingActionButtonLocation {
   const FabAboveBottomNavLocation();
 
-  static const _horizontalMargin = 22.0;
-
   @override
   Offset getOffset(ScaffoldPrelayoutGeometry geometry) {
     final fabSize = geometry.floatingActionButtonSize;
-    final bottomInset =
-        geometry.minInsets.bottom +
-        AppSize.bottomNavBottomPadding +
-        AppSpacing.sm +
-        AppSize.bottomNavHeight +
-        AppSize.bottomNavGap;
+    final lift = math.max(
+      geometry.minInsets.bottom,
+      AppSize.bottomNavBottomPadding,
+    );
+    final bottomInset = lift + AppSize.bottomNavHeight + AppSize.bottomNavGap;
 
     return Offset(
-      geometry.scaffoldSize.width - fabSize.width - _horizontalMargin,
+      geometry.scaffoldSize.width - fabSize.width - AppSize.bottomNavInset,
       geometry.scaffoldSize.height - fabSize.height - bottomInset,
     );
   }
@@ -48,44 +46,85 @@ class AppBottomNavBar extends StatelessWidget {
     _NavDestination(icon: AppIcons.user, label: 'Profile'),
   ];
 
+  static const _blurSigma = 16.0;
+
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      child: ClipRRect(
-        borderRadius: AppRadius.brXxxl,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Container(
-            height: AppSize.bottomNavHeight,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
-            decoration: BoxDecoration(
-              color: context.surfaceColor.withValues(alpha: 0.92),
-              borderRadius: AppRadius.brXxxl,
-              border: Border.all(
-                color: context.borderColor.withValues(alpha: 0.7),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(
-                    0xFF0F172A,
-                  ).withValues(alpha: context.isDark ? 0.35 : 0.08),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Row(
-              children: List.generate(_destinations.length, (index) {
-                return Expanded(
-                  child: _NavItem(
-                    destination: _destinations[index],
-                    selected: currentIndex == index,
-                    onTap: () => onDestinationSelected(index),
+    final surfaceAlpha = context.isDark ? 0.82 : 0.92;
+    final chipFill = context.inflowColor.withValues(
+      alpha: context.isDark ? 0.22 : 0.12,
+    );
+
+    return SafeArea(
+      minimum: const EdgeInsets.fromLTRB(
+        AppSize.bottomNavInset,
+        0,
+        AppSize.bottomNavInset,
+        AppSize.bottomNavBottomPadding,
+      ),
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.brPill,
+            boxShadow: [context.softShadow],
+          ),
+          child: ClipRRect(
+            borderRadius: AppRadius.brPill,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: context.surfaceColor.withValues(alpha: surfaceAlpha),
+                  borderRadius: AppRadius.brPill,
+                  border: Border.all(
+                    color: context.borderColor.withValues(alpha: 0.7),
                   ),
-                );
-              }),
+                ),
+                child: SizedBox(
+                  height: AppSize.bottomNavHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xxs),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final tabWidth =
+                            constraints.maxWidth / _destinations.length;
+                        return Stack(
+                          children: [
+                            AnimatedPositioned(
+                              duration: AppMotion.normal,
+                              curve: AppMotion.standard,
+                              left: tabWidth * currentIndex,
+                              width: tabWidth,
+                              top: 0,
+                              bottom: 0,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: chipFill,
+                                  borderRadius: AppRadius.brPill,
+                                ),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                for (var i = 0; i < _destinations.length; i++)
+                                  Expanded(
+                                    child: _NavItem(
+                                      destination: _destinations[i],
+                                      selected: currentIndex == i,
+                                      onTap: () => onDestinationSelected(i),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -187,57 +226,43 @@ class _NavItem extends StatelessWidget {
             HapticFeedback.selectionClick();
             onTap();
           },
-          borderRadius: AppRadius.brXl,
-          child: AnimatedContainer(
-            duration: AppMotion.normal,
-            curve: AppMotion.standard,
-            margin: const EdgeInsets.symmetric(
-              horizontal: 2,
-              vertical: AppSpacing.xxs,
-            ),
-            decoration: BoxDecoration(
-              color: selected
-                  ? accent.withValues(alpha: 0.12)
-                  : Colors.transparent,
-              borderRadius: AppRadius.brXl,
-            ),
-            // The bar is a fixed 62px with a 10px label, so unbounded scaling
-            // clips it. Clamped rather than switched off: large-text users
-            // still get a size bump, just one that fits.
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.2,
-              child: ExcludeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // A hair of lift on the selected icon, so the change
-                      // registers as movement and not only as colour.
-                      AnimatedScale(
-                        scale: selected ? 1.08 : 1.0,
-                        duration: AppMotion.normal,
-                        curve: AppMotion.spring,
-                        child: Icon(destination.icon, size: 20, color: color),
+          borderRadius: AppRadius.brPill,
+          // The bar is a fixed 62px with a 10px label, so unbounded scaling
+          // clips it. Clamped rather than switched off: large-text users
+          // still get a size bump, just one that fits.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.2,
+            child: ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.hair,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    AnimatedScale(
+                      scale: selected ? 1.08 : 1.0,
+                      duration: AppMotion.normal,
+                      curve: AppMotion.spring,
+                      child: Icon(destination.icon, size: 20, color: color),
+                    ),
+                    const SizedBox(height: AppSpacing.hair),
+                    Text(
+                      destination.label,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 10,
+                        height: 1,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        destination.label,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 10,
-                          height: 1,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
