@@ -97,54 +97,57 @@ class RecurringSettingsScreen extends ConsumerWidget {
                   color: context.textSecondary,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               CustomCard(
-                radius: 22,
-                padding: const EdgeInsets.all(16),
+                radius: 20,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 onTap: () => context.push('/monthly-preview'),
                 child: Row(
                   children: [
                     Container(
-                      width: 52,
-                      height: 52,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
                         color: context.warningColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
                         AppIcons.checkCircle,
                         color: context.warningColor,
-                        size: 26,
+                        size: 20,
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Preview this month',
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w800),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           Text(
-                            'Approve or skip monthly items into your records.',
-                            style: Theme.of(context).textTheme.bodyMedium
+                            'Approve or skip into your records.',
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: context.textSecondary),
                           ),
                         ],
                       ),
                     ),
                     Icon(
-                      Icons.chevron_right_rounded,
+                      Icons.chevron_right,
                       color: context.textSecondary,
-                      size: 28,
+                      size: 20,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               if (income.isNotEmpty) ...[
                 _SectionLabel(title: 'Income (${income.length})'),
                 CustomCard(

@@ -31,86 +31,103 @@ class SettingsScreen extends ConsumerWidget {
           : null,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(20, canPop ? 8 : 20, 20, 100),
+          padding: EdgeInsets.fromLTRB(20, canPop ? 8 : 16, 20, 100),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (!canPop) ...[
                 Text(
                   'Settings',
-                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 Text(
                   'Personalize how My Sphere looks and feels.',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: context.textSecondary,
-                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 24),
               ],
               _SectionTitle(title: 'Preferences'),
-              _SettingsCard(
-                icon: _themeModeIcon(themeMode),
-                accent: _themeModeAccent(context, themeMode),
-                title: 'Theme Mode',
-                subtitle: _themeModeDescription(themeMode),
-                value: _themeModeTitle(themeMode),
-                onTap: () => _showThemePicker(context, ref, themeMode),
+              CustomCard(
+                radius: 24,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Column(
+                  children: [
+                    _SettingsTile(
+                      icon: _themeModeIcon(themeMode),
+                      accent: _themeModeAccent(context, themeMode),
+                      title: 'Theme Mode',
+                      subtitle: _themeModeDescription(themeMode),
+                      value: _themeModeTitle(themeMode),
+                      onTap: () => _showThemePicker(context, ref, themeMode),
+                    ),
+                    _DividerLine(),
+                    _SettingsTile(
+                      icon: AppIcons.coins,
+                      accent: context.inflowColor,
+                      title: 'Display Currency',
+                      subtitle: 'Used across balances, forms, and reports.',
+                      value: '${currency.symbol} ${currency.code}',
+                      onTap: () => _showCurrencyPicker(context, ref, currency),
+                    ),
+                    _DividerLine(),
+                    _SettingsTile(
+                      icon: Icons.text_fields_rounded,
+                      accent: context.portfolioColor,
+                      title: 'Typography',
+                      subtitle: 'Choose the font style used across the app.',
+                      value: fontFamily,
+                      onTap: () => _showFontPicker(context, ref, fontFamily),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
-              _SettingsCard(
-                icon: AppIcons.coins,
-                accent: context.inflowColor,
-                title: 'Display Currency',
-                subtitle: 'Used across balances, forms, and reports.',
-                value: '${currency.symbol} ${currency.code}',
-                onTap: () => _showCurrencyPicker(context, ref, currency),
-              ),
-              const SizedBox(height: 12),
-              _SettingsCard(
-                icon: Icons.text_fields_rounded,
-                accent: context.portfolioColor,
-                title: 'Typography',
-                subtitle: 'Choose the font style used across the app.',
-                value: fontFamily,
-                onTap: () => _showFontPicker(context, ref, fontFamily),
-              ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 20),
               _SectionTitle(title: 'Money'),
-              _SettingsCard(
-                icon: AppIcons.calendar,
-                accent: context.emiColor,
-                title: 'Monthly income & bills',
-                subtitle:
-                    'Edit what repeats each month. Preview and approve when a fresh month starts.',
-                value: 'Open',
-                onTap: () => context.push('/settings/recurring'),
+              CustomCard(
+                radius: 24,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: _SettingsTile(
+                  icon: AppIcons.calendar,
+                  accent: context.emiColor,
+                  title: 'Monthly income & bills',
+                  subtitle:
+                      'Edit, pause, or preview items that return each month.',
+                  value: 'Manage',
+                  onTap: () => context.push('/settings/recurring'),
+                ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 20),
               _SectionTitle(title: 'Reports'),
-              _SettingsCard(
-                icon: AppIcons.receipt,
-                accent: context.inflowColor,
-                title: 'Statement & audit',
-                subtitle:
-                    'Bank-style statement and month-end PDF for the selected month.',
-                value: 'Open',
-                onTap: () => context.push('/reports'),
+              CustomCard(
+                radius: 24,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: _SettingsTile(
+                  icon: AppIcons.receipt,
+                  accent: context.inflowColor,
+                  title: 'Statement & audit',
+                  subtitle:
+                      'Bank-style statement and month-end PDF for the selected month.',
+                  value: 'Open',
+                  onTap: () => context.push('/reports'),
+                ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 20),
               _SectionTitle(title: 'Help'),
-              _SettingsCard(
-                icon: AppIcons.helpCircle,
-                accent: context.warningColor,
-                title: 'FAQs',
-                subtitle:
-                    'Clear answers about cashflow, EMI, cards, SIPs, and goals.',
-                value: 'Open',
-                onTap: () => context.push('/faq'),
+              CustomCard(
+                radius: 24,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: _SettingsTile(
+                  icon: AppIcons.helpCircle,
+                  accent: context.warningColor,
+                  title: 'FAQs',
+                  subtitle:
+                      'Clear answers about cashflow, EMI, cards, SIPs, and goals.',
+                  value: 'Open',
+                  onTap: () => context.push('/faq'),
+                ),
               ),
             ],
           ),
@@ -252,22 +269,19 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         title,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: context.textSecondary,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.2,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.labelMedium?.copyWith(color: context.textSecondary),
       ),
     );
   }
 }
 
-/// Full-width settings row — large icon, bold title, generous padding.
-class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({
+class _SettingsTile extends StatelessWidget {
+  const _SettingsTile({
     required this.icon,
     required this.accent,
     required this.title,
@@ -285,61 +299,55 @@ class _SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomCard(
-      radius: 28,
-      padding: EdgeInsets.zero,
+    return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         child: Row(
           children: [
             Container(
-              width: 64,
-              height: 64,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(20),
+                color: accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(icon, color: accent, size: 30),
+              child: Icon(icon, color: accent, size: 22),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      height: 1.2,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: context.textSecondary,
-                      height: 1.35,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    value,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: accent,
-                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: context.textSecondary,
-              size: 28,
+            const SizedBox(width: 10),
+            Text(
+              value,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: context.textSecondary,
+              ),
             ),
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right, size: 20, color: context.textSecondary),
           ],
         ),
       ),
@@ -371,52 +379,50 @@ class _PickerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: selected
                 ? accent.withValues(alpha: 0.1)
                 : context.surfaceColor,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: selected
                   ? accent.withValues(alpha: 0.35)
                   : context.borderColor,
-              width: selected ? 1.5 : 1,
             ),
           ),
           child: Row(
             children: [
               Container(
-                width: 52,
-                height: 52,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, color: accent, size: 24),
+                child: Icon(icon, color: accent, size: 20),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800)
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700)
                           .merge(textStyle),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: context.textSecondary,
-                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
@@ -425,24 +431,30 @@ class _PickerTile extends StatelessWidget {
               if (trailingText != null) ...[
                 Text(
                   trailingText!,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(width: 10),
               ],
               if (selected)
-                Icon(AppIcons.checkCircle, color: accent, size: 28)
+                Icon(AppIcons.checkCircle, color: accent)
               else
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: context.textSecondary,
-                  size: 26,
-                ),
+                Icon(Icons.chevron_right, color: context.textSecondary),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DividerLine extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Divider(color: context.borderColor, height: 1),
     );
   }
 }
