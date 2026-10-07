@@ -15,6 +15,7 @@ import 'package:mysphere/core/widgets/app_snack.dart';
 import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/month_year_picker.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
+import 'package:mysphere/features/recurring/presentation/providers/recurring_provider.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/providers/transaction_provider.dart';
 import 'package:mysphere/features/transactions/presentation/widgets/transaction_tile.dart';
@@ -30,6 +31,7 @@ class TransactionsScreen extends ConsumerWidget {
     final filter = ref.watch(transactionFilterProvider);
     final month = ref.watch(selectedMonthProvider);
     final money = ref.watch(currencyFormatterProvider);
+    final pendingMonthly = ref.watch(pendingRecurringForMonthProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -81,6 +83,47 @@ class TransactionsScreen extends ConsumerWidget {
               _MonthTotals(records: txns.valueOrNull ?? const [], money: money),
               AppGap.sm,
               _FilterChips(filter: filter, ref: ref),
+              if (filter == null && pendingMonthly.isNotEmpty) ...[
+                AppGap.sm,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  child: Material(
+                    color: context.warningColor.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => context.push('/monthly-preview'),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            Icon(
+                              AppIcons.calendar,
+                              color: context.warningColor,
+                            ),
+                            AppGap.hSm,
+                            Expanded(
+                              child: Text(
+                                '${pendingMonthly.length} monthly item'
+                                '${pendingMonthly.length == 1 ? '' : 's'} '
+                                'ready — preview and approve',
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            Icon(
+                              AppIcons.chevronRight,
+                              color: context.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               AppGap.xs,
               Expanded(
                 child: AppAsyncView<List<Transaction>>(

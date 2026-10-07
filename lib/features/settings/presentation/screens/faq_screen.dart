@@ -435,6 +435,20 @@ const _faqs = <_FaqItem>[
     ],
   ),
   _FaqItem(
+    question: 'What does the Monthly toggle do on income and expense?',
+    searchText: 'monthly recurring repeat salary rent bill template',
+    answer: [
+      _FaqParagraph(
+        'Use **Monthly** when the same amount comes in or goes out every month — salary, rent, subscriptions, and similar.',
+      ),
+      _FaqBulletList([
+        'When you save it, My Sphere remembers the item for future months.',
+        'At the start of a fresh month, open **Month preview** (Home or Settings) to **approve** or **skip** each item before it hits your actual records.',
+        'Change or pause monthly items anytime under **Settings → Monthly income & bills**.',
+      ]),
+    ],
+  ),
+  _FaqItem(
     question: 'How do card purchases work in the app?',
     searchText: 'credit card purchase swipe outstanding spend',
     answer: [

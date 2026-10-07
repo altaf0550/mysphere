@@ -14,6 +14,7 @@ Map<String, dynamic> transactionToMap({
   String? investmentId,
   SpendFrom spendFrom = SpendFrom.salary,
   String? savingsHoldingId,
+  String? recurringTemplateId,
 }) {
   return {
     'uuid': uuid,
@@ -29,6 +30,7 @@ Map<String, dynamic> transactionToMap({
     if (investmentId != null) 'investmentId': investmentId,
     'spendFrom': spendFrom.name,
     if (savingsHoldingId != null) 'savingsHoldingId': savingsHoldingId,
+    if (recurringTemplateId != null) 'recurringTemplateId': recurringTemplateId,
   };
 }
 

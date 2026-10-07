@@ -15,6 +15,7 @@ class Transaction {
     this.investmentId,
     this.spendFrom = SpendFrom.salary,
     this.savingsHoldingId,
+    this.recurringTemplateId,
     this.id,
   });
 
@@ -43,6 +44,9 @@ class Transaction {
   /// Which savings holding funded this spend. Set when [spendFrom] is savings.
   final String? savingsHoldingId;
 
+  /// When this record was created from a monthly template for the month.
+  final String? recurringTemplateId;
+
   bool get isIncome => type == TransactionType.income;
 
   /// Card charges raise outstanding; salary envelopes only for cash/UPI/bank.
@@ -67,11 +71,13 @@ class Transaction {
     String? investmentId,
     SpendFrom? spendFrom,
     String? savingsHoldingId,
+    String? recurringTemplateId,
     bool clearNote = false,
     bool clearCreditCardId = false,
     bool clearLendRecordId = false,
     bool clearInvestmentId = false,
     bool clearSavingsHoldingId = false,
+    bool clearRecurringTemplateId = false,
   }) {
     return Transaction(
       id: id,
@@ -96,6 +102,9 @@ class Transaction {
       savingsHoldingId: clearSavingsHoldingId
           ? null
           : (savingsHoldingId ?? this.savingsHoldingId),
+      recurringTemplateId: clearRecurringTemplateId
+          ? null
+          : (recurringTemplateId ?? this.recurringTemplateId),
     );
   }
 }

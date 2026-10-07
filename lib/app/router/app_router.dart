@@ -20,6 +20,8 @@ import 'package:mysphere/features/credit_cards/presentation/screens/credit_cards
 import 'package:mysphere/features/goals/presentation/screens/sinking_funds_screen.dart';
 import 'package:mysphere/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:mysphere/features/profile/presentation/screens/profile_screen.dart';
+import 'package:mysphere/features/recurring/presentation/screens/monthly_preview_screen.dart';
+import 'package:mysphere/features/recurring/presentation/screens/recurring_settings_screen.dart';
 import 'package:mysphere/features/settings/presentation/screens/settings_screen.dart';
 import 'package:mysphere/features/settings/presentation/screens/faq_screen.dart';
 import 'package:mysphere/features/reports/presentation/screens/month_statement_screen.dart';
@@ -154,6 +156,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) =>
             appPushPage(child: const SettingsScreen()),
+        routes: [
+          GoRoute(
+            path: 'recurring',
+            parentNavigatorKey: _rootNavigatorKey,
+            pageBuilder: (context, state) =>
+                appPushPage(child: const RecurringSettingsScreen()),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/monthly-preview',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) =>
+            appPushPage(child: const MonthlyPreviewScreen()),
       ),
       GoRoute(
         path: '/reports',

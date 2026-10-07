@@ -13,6 +13,7 @@ import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/month_year_picker.dart';
 import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/coming_up/presentation/widgets/coming_up_home_card.dart';
+import 'package:mysphere/features/recurring/presentation/widgets/monthly_preview_home_card.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 import 'package:mysphere/features/home/presentation/widgets/balance_card.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
@@ -66,6 +67,7 @@ class HomeScreen extends ConsumerWidget {
                         // landing as one slab of content.
                         ...AppStagger.children([
                           BalanceCard(summary: summary),
+                          const MonthlyPreviewHomeCard(),
                           QuickAccessSection(summary: summary),
                           const ComingUpHomeCard(),
                           if (summary.totalOutflow > 0)

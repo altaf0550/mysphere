@@ -7,11 +7,20 @@ import 'package:mysphere/features/goals/data/repositories/sinking_fund_repositor
 import 'package:mysphere/features/home/data/repositories/dashboard_repository_impl.dart';
 import 'package:mysphere/features/investments/data/repositories/investment_repository_impl.dart';
 import 'package:mysphere/features/lend/data/repositories/lend_repository_impl.dart';
+import 'package:mysphere/features/recurring/data/repositories/recurring_repository_impl.dart';
+import 'package:mysphere/features/recurring/domain/repositories/recurring_repository.dart';
 import 'package:mysphere/features/transactions/data/repositories/transaction_repository_impl.dart';
 import 'package:mysphere/features/transactions/domain/repositories/transaction_repository.dart';
 
 final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
   return TransactionRepositoryImpl(
+    auth: FirebaseAuth.instance,
+    firestore: FirebaseFirestore.instance,
+  );
+});
+
+final recurringRepositoryProvider = Provider<RecurringRepository>((ref) {
+  return RecurringRepositoryImpl(
     auth: FirebaseAuth.instance,
     firestore: FirebaseFirestore.instance,
   );

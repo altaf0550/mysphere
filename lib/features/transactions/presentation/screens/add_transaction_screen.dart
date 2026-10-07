@@ -13,10 +13,13 @@ import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/app_sheet.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
+import 'package:mysphere/core/providers/repository_providers.dart';
 import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
 import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
+import 'package:mysphere/features/recurring/domain/entities/recurring_template.dart';
+import 'package:mysphere/features/recurring/presentation/providers/recurring_provider.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/providers/transaction_provider.dart';
 
@@ -43,6 +46,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   late SpendFrom _spendFrom;
   String? _creditCardId;
   String? _savingsHoldingId;
+  bool _isMonthly = false;
   bool _isLoading = false;
 
   bool get _isEdit => widget.existing != null;
@@ -135,6 +139,22 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 }
               }),
             ),
+            if (!_isEdit) ...[
+              const SizedBox(height: 12),
+              _RepeatToggle(
+                isMonthly: _isMonthly,
+                onChanged: (v) => setState(() => _isMonthly = v),
+              ),
+              if (_isMonthly) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Saved as a monthly item. Each fresh month you can preview and approve it into your records.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: context.textSecondary,
+                  ),
+                ),
+              ],
+            ],
             const SizedBox(height: 24),
             AppTextField(
               controller: _titleController,
@@ -493,6 +513,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
     setState(() => _isLoading = true);
     final controller = ref.read(transactionControllerProvider.notifier);
+    final recurring = ref.read(recurringControllerProvider.notifier);
     final bool success;
     if (_isEdit) {
       success = await controller.saveTransaction(
@@ -523,6 +544,32 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         ),
       );
     } else {
+      String? templateId;
+      if (_isMonthly) {
+        final template = await recurring.saveTemplate(
+          title: title,
+          amount: amount,
+          type: _type,
+          categoryId: _categoryId,
+          dayOfMonth: _date.day.clamp(1, 28),
+          note: note.isEmpty ? null : note,
+          paymentMethod: _paymentMethod,
+          creditCardId: _creditCardId,
+          spendFrom: _spendFrom,
+          savingsHoldingId: _savingsHoldingId,
+        );
+        if (template == null) {
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          await AppDialogManager.error(
+            context,
+            title: 'Save Failed',
+            message: 'Could not save the monthly template. Please try again.',
+          );
+          return;
+        }
+        templateId = template.uuid;
+      }
       success = await controller.add(
         title: title,
         amount: amount,
@@ -534,7 +581,22 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         creditCardId: _creditCardId,
         spendFrom: _spendFrom,
         savingsHoldingId: _savingsHoldingId,
+        recurringTemplateId: templateId,
       );
+      if (success && templateId != null) {
+        // This month is already logged — mark the occurrence approved.
+        final month = DateTime(_date.year, _date.month);
+        await ref
+            .read(recurringRepositoryProvider)
+            .upsertOccurrence(
+              RecurringOccurrence(
+                templateId: templateId,
+                monthKey: budgetMonthKey(month),
+                status: RecurringOccurrenceStatus.approved,
+                updatedAt: DateTime.now(),
+              ),
+            );
+      }
     }
     if (!mounted) return;
     setState(() => _isLoading = false);
@@ -544,6 +606,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         context,
         title: _isEdit
             ? 'Record Updated'
+            : _isMonthly
+            ? 'Monthly item saved'
             : _type == TransactionType.income
             ? 'Income Added'
             : 'Expense Added',
@@ -747,6 +811,45 @@ class _CompactActionTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _RepeatToggle extends StatelessWidget {
+  const _RepeatToggle({required this.isMonthly, required this.onChanged});
+
+  final bool isMonthly;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: context.surfaceColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: context.borderColor),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _ToggleButton(
+              label: 'One-time',
+              selected: !isMonthly,
+              color: context.portfolioColor,
+              onTap: () => onChanged(false),
+            ),
+          ),
+          Expanded(
+            child: _ToggleButton(
+              label: 'Monthly',
+              selected: isMonthly,
+              color: context.emiColor,
+              onTap: () => onChanged(true),
+            ),
+          ),
+        ],
       ),
     );
   }

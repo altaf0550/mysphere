@@ -85,6 +85,35 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 20),
+              _SectionTitle(title: 'Money'),
+              CustomCard(
+                radius: 24,
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  children: [
+                    _SettingsTile(
+                      icon: AppIcons.calendar,
+                      accent: context.emiColor,
+                      title: 'Monthly income & bills',
+                      subtitle:
+                          'Edit, pause, or remove items that return each fresh month.',
+                      value: 'Manage',
+                      onTap: () => context.push('/settings/recurring'),
+                    ),
+                    _DividerLine(),
+                    _SettingsTile(
+                      icon: AppIcons.checkCircle,
+                      accent: context.warningColor,
+                      title: 'Month preview',
+                      subtitle:
+                          'Approve or skip this month’s monthly items into your records.',
+                      value: 'Open',
+                      onTap: () => context.push('/monthly-preview'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
               _SectionTitle(title: 'Reports'),
               CustomCard(
                 radius: 24,
