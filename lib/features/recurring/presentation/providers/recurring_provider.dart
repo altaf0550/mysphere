@@ -4,6 +4,7 @@ import 'package:mysphere/core/providers/repository_providers.dart';
 import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 import 'package:mysphere/features/recurring/domain/entities/recurring_template.dart';
+import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/providers/transaction_provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -36,6 +37,47 @@ final pendingRecurringForMonthProvider = Provider<List<RecurringTemplate>>((
     occurrences: occurrences,
     month: month,
   );
+});
+
+/// Same-month income records that look like accidental duplicates.
+final duplicateIncomeForMonthProvider = Provider<List<Transaction>>((ref) {
+  final month = ref.watch(selectedMonthProvider);
+  final txns = ref.watch(transactionsProvider).valueOrNull ?? const [];
+  return duplicateIncomeTransactionsForMonth(txns, month);
+});
+
+/// Quietly links templates to records already logged for the month.
+///
+/// Prevents “approve salary” from appearing when salary was added manually.
+final recurringAutoReconcileProvider = FutureProvider.autoDispose<void>((
+  ref,
+) async {
+  final month = ref.watch(selectedMonthProvider);
+  final templates = ref.watch(recurringTemplatesProvider).valueOrNull;
+  final txns = ref.watch(transactionsProvider).valueOrNull;
+  final monthKey = budgetMonthKey(month);
+  final occurrences =
+      ref.watch(recurringOccurrencesProvider(monthKey)).valueOrNull;
+  if (templates == null || txns == null || occurrences == null) return;
+
+  final decided = <String>{
+    for (final o in occurrences)
+      if (o.status == RecurringOccurrenceStatus.skipped ||
+          o.status == RecurringOccurrenceStatus.approved)
+        o.templateId,
+  };
+
+  final controller = ref.read(recurringControllerProvider.notifier);
+  for (final template in templates) {
+    if (!template.active || decided.contains(template.uuid)) continue;
+    final match = matchingTransactionForTemplate(
+      template: template,
+      transactions: txns,
+      month: month,
+    );
+    if (match == null) continue;
+    await controller.linkExistingForMonth(template, month, match);
+  }
 });
 
 class RecurringController extends AsyncNotifier<void> {
@@ -126,7 +168,44 @@ class RecurringController extends AsyncNotifier<void> {
     return result.isRight();
   }
 
+  Future<void> _markApproved(
+    RecurringTemplate template,
+    DateTime month, {
+    String? transactionUuid,
+  }) async {
+    await ref
+        .read(recurringRepositoryProvider)
+        .upsertOccurrence(
+          RecurringOccurrence(
+            templateId: template.uuid,
+            monthKey: budgetMonthKey(month),
+            status: RecurringOccurrenceStatus.approved,
+            transactionUuid: transactionUuid,
+            updatedAt: DateTime.now(),
+          ),
+        );
+  }
+
+  /// Link an existing record to [template] for [month] without adding money.
+  Future<bool> linkExistingForMonth(
+    RecurringTemplate template,
+    DateTime month,
+    Transaction match,
+  ) async {
+    if (match.recurringTemplateId != template.uuid) {
+      final linked = await ref
+          .read(transactionControllerProvider.notifier)
+          .saveTransaction(match.copyWith(recurringTemplateId: template.uuid));
+      if (!linked) return false;
+    }
+    await _markApproved(template, month, transactionUuid: match.uuid);
+    return true;
+  }
+
   /// Approve a template into the actual transaction track for [month].
+  ///
+  /// If a matching record already exists (e.g. salary added manually), link
+  /// that record instead of creating a duplicate.
   Future<bool> approveForMonth(
     RecurringTemplate template,
     DateTime month, {
@@ -134,6 +213,16 @@ class RecurringController extends AsyncNotifier<void> {
   }) async {
     final amount = amountOverride ?? template.amount;
     if (amount <= 0) return false;
+
+    final existing = ref.read(transactionsProvider).valueOrNull ?? const [];
+    final match = matchingTransactionForTemplate(
+      template: template,
+      transactions: existing,
+      month: month,
+    );
+    if (match != null) {
+      return linkExistingForMonth(template, month, match);
+    }
 
     final date = template.dateForMonth(month);
     final ok = await ref
@@ -153,17 +242,7 @@ class RecurringController extends AsyncNotifier<void> {
         );
     if (!ok) return false;
 
-    // Persist the decision so a later delete of the txn does not re-prompt.
-    await ref
-        .read(recurringRepositoryProvider)
-        .upsertOccurrence(
-          RecurringOccurrence(
-            templateId: template.uuid,
-            monthKey: budgetMonthKey(month),
-            status: RecurringOccurrenceStatus.approved,
-            updatedAt: DateTime.now(),
-          ),
-        );
+    await _markApproved(template, month);
     return true;
   }
 

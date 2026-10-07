@@ -32,6 +32,8 @@ class TransactionsScreen extends ConsumerWidget {
     final month = ref.watch(selectedMonthProvider);
     final money = ref.watch(currencyFormatterProvider);
     final pendingMonthly = ref.watch(pendingRecurringForMonthProvider);
+    final duplicateIncome = ref.watch(duplicateIncomeForMonthProvider);
+    ref.watch(recurringAutoReconcileProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -83,6 +85,41 @@ class TransactionsScreen extends ConsumerWidget {
               _MonthTotals(records: txns.valueOrNull ?? const [], money: money),
               AppGap.sm,
               _FilterChips(filter: filter, ref: ref),
+              if (filter == null && duplicateIncome.isNotEmpty) ...[
+                AppGap.sm,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  child: Material(
+                    color: context.outflowColor.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            AppIcons.alertCircle,
+                            color: context.outflowColor,
+                          ),
+                          AppGap.hSm,
+                          Expanded(
+                            child: Text(
+                              'Possible duplicate income this month '
+                              '(${duplicateIncome.length} matching records). '
+                              'Delete the extra one here — removing a monthly '
+                              'template in Settings does not change your balance.',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               if (filter == null && pendingMonthly.isNotEmpty) ...[
                 AppGap.sm,
                 Padding(

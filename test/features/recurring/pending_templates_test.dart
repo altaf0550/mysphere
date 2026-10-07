@@ -69,4 +69,65 @@ void main() {
     );
     expect(pending, isEmpty);
   });
+
+  test('pendingTemplatesForMonth excludes manual matching salary', () {
+    final month = DateTime(2026, 3);
+    final now = DateTime(2026, 1, 1);
+    final salaryTemplate = RecurringTemplate(
+      uuid: 'salary-t',
+      title: 'Salary',
+      amount: 50000,
+      type: TransactionType.income,
+      categoryId: 'salary',
+      dayOfMonth: 1,
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final manual = Transaction(
+      uuid: 'manual-salary',
+      title: 'Salary',
+      amount: 50000,
+      type: TransactionType.income,
+      categoryId: 'salary',
+      date: DateTime(2026, 3, 2),
+    );
+    final pending = pendingTemplatesForMonth(
+      templates: [salaryTemplate],
+      transactions: [manual],
+      occurrences: const [],
+      month: month,
+    );
+    expect(pending, isEmpty);
+  });
+
+  test('matchingTransactionForTemplate finds close amount income', () {
+    final month = DateTime(2026, 3);
+    final now = DateTime(2026, 1, 1);
+    final template = RecurringTemplate(
+      uuid: 't1',
+      title: 'Monthly salary',
+      amount: 50000,
+      type: TransactionType.income,
+      categoryId: 'salary',
+      dayOfMonth: 1,
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final manual = Transaction(
+      uuid: 'm1',
+      title: 'Pay',
+      amount: 50000,
+      type: TransactionType.income,
+      categoryId: 'salary',
+      date: DateTime(2026, 3, 5),
+    );
+    final match = matchingTransactionForTemplate(
+      template: template,
+      transactions: [manual],
+      month: month,
+    );
+    expect(match?.uuid, 'm1');
+  });
 }

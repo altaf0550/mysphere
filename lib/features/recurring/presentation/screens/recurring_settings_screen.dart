@@ -218,8 +218,9 @@ class RecurringSettingsScreen extends ConsumerWidget {
       context,
       title: 'Remove monthly item?',
       message:
-          '“${template.title}” will no longer appear when a new month opens. '
-          'Past records stay as they are.',
+          '“${template.title}” will no longer appear when a new month opens.\n\n'
+          'This does not change your balance — delete duplicate records from '
+          'Records if you approved one by mistake.',
       confirmLabel: 'Remove',
     );
     if (ok != true) return;
