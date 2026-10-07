@@ -97,7 +97,54 @@ class RecurringSettingsScreen extends ConsumerWidget {
                   color: context.textSecondary,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+              CustomCard(
+                radius: 22,
+                padding: const EdgeInsets.all(16),
+                onTap: () => context.push('/monthly-preview'),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: context.warningColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(
+                        AppIcons.checkCircle,
+                        color: context.warningColor,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Preview this month',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Approve or skip monthly items into your records.',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: context.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: context.textSecondary,
+                      size: 28,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
               if (income.isNotEmpty) ...[
                 _SectionLabel(title: 'Income (${income.length})'),
                 CustomCard(

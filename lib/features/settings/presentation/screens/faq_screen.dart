@@ -443,7 +443,7 @@ const _faqs = <_FaqItem>[
       ),
       _FaqBulletList([
         'When you save it, My Sphere remembers the item for future months.',
-        'At the start of a fresh month, open **Month preview** (Home or Settings) to **approve** or **skip** each item before it hits your actual records.',
+        'At the start of a fresh month, open **Preview this month** (Home, Records, or Settings → Monthly income & bills) to **approve** or **skip** each item before it hits your actual records.',
         'Change or pause monthly items anytime under **Settings → Monthly income & bills**.',
       ]),
     ],
