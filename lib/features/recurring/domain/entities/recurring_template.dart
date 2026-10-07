@@ -180,6 +180,79 @@ class RecurringOccurrence {
 String recurringOccurrenceDocId(String monthKey, String templateId) =>
     '${monthKey}_$templateId';
 
+String normalizeRecurringTitle(String title) =>
+    title.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+bool recurringAmountsClose(double a, double b) {
+  final diff = (a - b).abs();
+  if (diff < 0.015) return true;
+  final max = a.abs() > b.abs() ? a.abs() : b.abs();
+  if (max <= 0) return false;
+  return diff / max <= 0.02;
+}
+
+/// Finds an existing month record that already covers [template].
+///
+/// Prefer exact template links, then same type/category/title, then
+/// income with the same category and nearly the same amount (manual salary).
+Transaction? matchingTransactionForTemplate({
+  required RecurringTemplate template,
+  required List<Transaction> transactions,
+  required DateTime month,
+}) {
+  Transaction? amountMatch;
+  final templateTitle = normalizeRecurringTitle(template.title);
+
+  for (final t in transactions) {
+    if (t.date.year != month.year || t.date.month != month.month) continue;
+    if (t.recurringTemplateId == template.uuid) return t;
+    if (t.type != template.type) continue;
+    if (t.categoryId != template.categoryId) continue;
+
+    final txnTitle = normalizeRecurringTitle(t.title);
+    if (txnTitle == templateTitle) return t;
+    if (txnTitle.contains(templateTitle) || templateTitle.contains(txnTitle)) {
+      return t;
+    }
+
+    if (template.isIncome &&
+        recurringAmountsClose(t.amount, template.amount)) {
+      amountMatch ??= t;
+    }
+  }
+  return amountMatch;
+}
+
+/// Income rows in [month] that look duplicated (same category + close amount).
+List<Transaction> duplicateIncomeTransactionsForMonth(
+  List<Transaction> transactions,
+  DateTime month,
+) {
+  final inMonth = transactions
+      .where(
+        (t) =>
+            t.isIncome &&
+            t.date.year == month.year &&
+            t.date.month == month.month,
+      )
+      .toList();
+  if (inMonth.length < 2) return const [];
+
+  final flagged = <Transaction>{};
+  for (var i = 0; i < inMonth.length; i++) {
+    for (var j = i + 1; j < inMonth.length; j++) {
+      final a = inMonth[i];
+      final b = inMonth[j];
+      if (a.categoryId != b.categoryId) continue;
+      if (!recurringAmountsClose(a.amount, b.amount)) continue;
+      flagged.add(a);
+      flagged.add(b);
+    }
+  }
+  return flagged.toList()
+    ..sort((a, b) => b.date.compareTo(a.date));
+}
+
 /// Active templates that still need a decision for [month].
 List<RecurringTemplate> pendingTemplatesForMonth({
   required List<RecurringTemplate> templates,
@@ -196,12 +269,14 @@ List<RecurringTemplate> pendingTemplatesForMonth({
       decided.add(o.templateId);
     }
   }
-  for (final t in transactions) {
-    final templateId = t.recurringTemplateId;
-    if (templateId == null || templateId.isEmpty) continue;
-    if (t.date.year == month.year && t.date.month == month.month) {
-      decided.add(templateId);
-    }
+  for (final template in templates) {
+    if (decided.contains(template.uuid)) continue;
+    final match = matchingTransactionForTemplate(
+      template: template,
+      transactions: transactions,
+      month: month,
+    );
+    if (match != null) decided.add(template.uuid);
   }
 
   final pending = templates

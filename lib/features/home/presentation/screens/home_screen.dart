@@ -13,6 +13,7 @@ import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/month_year_picker.dart';
 import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/coming_up/presentation/widgets/coming_up_home_card.dart';
+import 'package:mysphere/features/recurring/presentation/providers/recurring_provider.dart';
 import 'package:mysphere/features/recurring/presentation/widgets/monthly_preview_home_card.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 import 'package:mysphere/features/home/presentation/widgets/balance_card.dart';
@@ -31,6 +32,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(budgetAutoSettleProvider);
+    ref.watch(recurringAutoReconcileProvider);
     ref.watch(lendControllerProvider);
     final dashboard = ref.watch(dashboardProvider);
     final month = ref.watch(selectedMonthProvider);
