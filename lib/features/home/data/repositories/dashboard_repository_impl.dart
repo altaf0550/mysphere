@@ -520,6 +520,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
     investmentId: m['investmentId'] as String?,
     spendFrom: parseSpendFrom(m['spendFrom'] as String?),
     savingsHoldingId: m['savingsHoldingId'] as String?,
+    recurringTemplateId: m['recurringTemplateId'] as String?,
   );
 
   LendRecord _lendFromMap(Map<String, dynamic> m) {

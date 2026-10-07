@@ -70,6 +70,7 @@ class TransactionController extends AsyncNotifier<void> {
     String? lendRecordId,
     SpendFrom spendFrom = SpendFrom.salary,
     String? savingsHoldingId,
+    String? recurringTemplateId,
   }) async {
     if (amount <= 0 || title.trim().isEmpty) return false;
     if (paymentMethod == PaymentMethod.card &&
@@ -104,6 +105,9 @@ class TransactionController extends AsyncNotifier<void> {
           type == TransactionType.expense && fundedFrom == SpendFrom.savings
           ? savingsHoldingId
           : null,
+      recurringTemplateId: recurringTemplateId?.trim().isEmpty == true
+          ? null
+          : recurringTemplateId?.trim(),
     );
     final result = await ref.read(transactionRepositoryProvider).add(txn);
     if (result.isLeft()) return false;
