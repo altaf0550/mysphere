@@ -20,11 +20,13 @@ class FabAboveBottomNavLocation extends FloatingActionButtonLocation {
   @override
   Offset getOffset(ScaffoldPrelayoutGeometry geometry) {
     final fabSize = geometry.floatingActionButtonSize;
-    final lift = math.max(
+    // Prefer viewPadding — Scaffold minInsets.bottom can be 0 when padding was
+    // consumed elsewhere, which dropped the FAB onto the floating nav pill.
+    final systemBottom = math.max(
+      geometry.minViewPadding.bottom,
       geometry.minInsets.bottom,
-      AppSize.bottomNavBottomPadding,
     );
-    final bottomInset = lift + AppSize.bottomNavHeight + AppSize.bottomNavGap;
+    final bottomInset = AppSize.fabBottomOffset(systemBottom);
 
     return Offset(
       geometry.scaffoldSize.width - fabSize.width - AppSize.bottomNavInset,
@@ -60,6 +62,7 @@ class AppBottomNavBar extends StatelessWidget {
     );
 
     return SafeArea(
+      top: false,
       minimum: const EdgeInsets.fromLTRB(
         AppSize.bottomNavInset,
         0,

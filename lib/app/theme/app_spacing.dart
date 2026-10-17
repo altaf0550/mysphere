@@ -132,13 +132,22 @@ class AppSize {
   static const bottomNavHeight = 62.0;
 
   /// Gap between the nav bar and the FAB above it.
-  static const bottomNavGap = 12.0;
+  static const bottomNavGap = 16.0;
 
   /// Inset from the screen edge to the floating nav bar.
   static const bottomNavInset = 20.0;
 
   /// Space below the nav bar, above the system inset.
   static const bottomNavBottomPadding = 12.0;
+
+  /// Distance from the physical screen bottom to the FAB's bottom edge.
+  /// Must match [AppBottomNavBar] SafeArea lift + pill height + gap.
+  static double fabBottomOffset(double systemBottomInset) {
+    final lift = systemBottomInset > bottomNavBottomPadding
+        ? systemBottomInset
+        : bottomNavBottomPadding;
+    return lift + bottomNavHeight + bottomNavGap;
+  }
 }
 
 /// Vertical gap widgets. Cheaper to read than `SizedBox(height: ...)` at the
