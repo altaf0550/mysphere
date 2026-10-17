@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
+import 'package:mysphere/core/l10n/app_copy.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/modules/domain/app_feature_module.dart';
 import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
@@ -15,11 +16,12 @@ class LanguageSettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(appLocaleProvider);
+    final copy = ref.watch(appCopyProvider);
     final canPop = GoRouter.of(context).canPop();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Language'),
+        title: Text(copy.languageTitle),
         leading: canPop
             ? IconButton(
                 onPressed: () => context.pop(),
@@ -31,7 +33,7 @@ class LanguageSettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
         children: [
           Text(
-            'English is the default. Regional languages use Noto Sans for clear scripts.',
+            copy.languageIntro,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: context.textSecondary,
             ),

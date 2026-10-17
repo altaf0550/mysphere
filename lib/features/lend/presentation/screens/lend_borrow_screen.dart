@@ -8,6 +8,7 @@ import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
+import 'package:mysphere/core/l10n/app_copy.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/widgets/app_async_view.dart';
@@ -110,6 +111,7 @@ class _LendBorrowScreenState extends ConsumerState<LendBorrowScreen> {
             ),
             const SizedBox(height: 12),
             const _StatusTabs(),
+            _PurposeGroupChips(allRecords: allRecords),
             if (filter.isActive) const _ActiveFilterBar(),
             const SizedBox(height: 8),
             Expanded(
@@ -356,6 +358,9 @@ Future<bool> showLendRecordSheet(
     text: record != null ? record.paidAmount.toStringAsFixed(0) : '0',
   );
   final itemController = TextEditingController(text: record?.itemName ?? '');
+  final purposeGroupController = TextEditingController(
+    text: record?.purposeGroup ?? '',
+  );
   final descriptionController = TextEditingController(text: record?.note ?? '');
   final phoneController = TextEditingController(
     text: record?.contactPhone ?? '',
@@ -497,6 +502,32 @@ Future<bool> showLendRecordSheet(
                   WhatsAppPhoneField(
                     controller: phoneController,
                     nameController: nameController,
+                  ),
+                  const SizedBox(height: 12),
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final copy = ref.watch(appCopyProvider);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AppTextField(
+                            controller: purposeGroupController,
+                            labelText: copy.purposeGroupLabel,
+                            hintText: copy.purposeGroupHint,
+                            icon: Icons.folder_outlined,
+                          ),
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              copy.purposeGroupHelp,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: context.textSecondary),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   if (kind != LendRecordKind.cash) ...[
                     const SizedBox(height: 12),
@@ -760,6 +791,11 @@ Future<bool> showLendRecordSheet(
                             final descriptionOrNull = description.isEmpty
                                 ? null
                                 : description;
+                            final purposeGroupRaw = purposeGroupController.text
+                                .trim();
+                            final purposeGroupOrNull = purposeGroupRaw.isEmpty
+                                ? null
+                                : purposeGroupRaw;
                             final contactPhone = storedContactPhone(
                               phoneController.text,
                             );
@@ -832,6 +868,9 @@ Future<bool> showLendRecordSheet(
                                     itemName: itemController.text.trim().isEmpty
                                         ? null
                                         : itemController.text.trim(),
+                                    purposeGroup: purposeGroupOrNull,
+                                    clearPurposeGroup:
+                                        purposeGroupOrNull == null,
                                     monthlyEmiAmount: setup.monthlyEmi,
                                     totalInstallments: setup.installments,
                                     creditCardId: cardToStore,
@@ -864,6 +903,7 @@ Future<bool> showLendRecordSheet(
                                           itemController.text.trim().isEmpty
                                           ? null
                                           : itemController.text.trim(),
+                                      purposeGroup: purposeGroupOrNull,
                                       monthlyEmiAmount: setup.monthlyEmi,
                                       totalInstallments: setup.installments,
                                       installmentAmounts:
@@ -918,6 +958,9 @@ Future<bool> showLendRecordSheet(
                                     itemName: itemController.text.trim().isEmpty
                                         ? null
                                         : itemController.text.trim(),
+                                    purposeGroup: purposeGroupOrNull,
+                                    clearPurposeGroup:
+                                        purposeGroupOrNull == null,
                                     principalAmount: setup.principalAmount,
                                     interestRatePerHundred:
                                         setup.ratePerHundredPerMonth,
@@ -950,6 +993,7 @@ Future<bool> showLendRecordSheet(
                                           itemController.text.trim().isEmpty
                                           ? null
                                           : itemController.text.trim(),
+                                      purposeGroup: purposeGroupOrNull,
                                       principalAmount: setup.principalAmount,
                                       interestRatePerHundred:
                                           setup.ratePerHundredPerMonth,
@@ -1006,6 +1050,9 @@ Future<bool> showLendRecordSheet(
                                     itemName: itemController.text.trim().isEmpty
                                         ? null
                                         : itemController.text.trim(),
+                                    purposeGroup: purposeGroupOrNull,
+                                    clearPurposeGroup:
+                                        purposeGroupOrNull == null,
                                     creditCardId: creditCardId,
                                     clearCreditCardId:
                                         creditCardId == null ||
@@ -1038,6 +1085,7 @@ Future<bool> showLendRecordSheet(
                                           itemController.text.trim().isEmpty
                                           ? null
                                           : itemController.text.trim(),
+                                      purposeGroup: purposeGroupOrNull,
                                       creditCardId:
                                           kind == LendRecordKind.cardPurchase
                                           ? creditCardId
@@ -1581,6 +1629,45 @@ class _LendFilterButton extends ConsumerWidget {
   }
 }
 
+class _PurposeGroupChips extends ConsumerWidget {
+  const _PurposeGroupChips({required this.allRecords});
+
+  final List<LendRecord> allRecords;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final groups = purposeGroupsFrom(allRecords);
+    if (groups.isEmpty) return const SizedBox.shrink();
+
+    final selected = ref.watch(lendFilterProvider).purposeGroup?.trim();
+
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+        children: [
+          for (final group in groups) ...[
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                label: Text(group),
+                selected: selected == group,
+                onSelected: (on) {
+                  final current = ref.read(lendFilterProvider);
+                  ref.read(lendFilterProvider.notifier).state = on
+                      ? current.copyWith(purposeGroup: group)
+                      : current.copyWith(clearPurposeGroup: true);
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _ActiveFilterBar extends ConsumerWidget {
   const _ActiveFilterBar();
 
@@ -1601,6 +1688,13 @@ class _ActiveFilterBar extends ConsumerWidget {
               : lendKindLabel(filter.kind!),
           onClear: () => ref.read(lendFilterProvider.notifier).state = filter
               .copyWith(clearKind: true),
+        ),
+      if (filter.purposeGroup != null &&
+          filter.purposeGroup!.trim().isNotEmpty)
+        (
+          label: filter.purposeGroup!.trim(),
+          onClear: () => ref.read(lendFilterProvider.notifier).state = filter
+              .copyWith(clearPurposeGroup: true),
         ),
       if (filter.overdueOnly)
         (

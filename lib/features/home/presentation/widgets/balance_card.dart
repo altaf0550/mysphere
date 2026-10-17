@@ -4,9 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
+import 'package:mysphere/core/l10n/app_copy.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
+import 'package:mysphere/features/modules/domain/app_feature_module.dart';
+import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 
 class BalanceCard extends ConsumerWidget {
   const BalanceCard({super.key, required this.summary});
@@ -17,13 +20,15 @@ class BalanceCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final visible = ref.watch(balanceVisibleProvider);
     final money = ref.watch(currencyFormatterProvider);
+    final copy = ref.watch(appCopyProvider);
+    final cadence = ref.watch(incomeCadenceProvider);
     final available = summary.available;
     final isNegative = available < 0;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => _showBreakdown(context, money),
+        onTap: () => _showBreakdown(context, money, copy, cadence),
         borderRadius: BorderRadius.circular(24),
         child: Container(
           width: double.infinity,
@@ -54,7 +59,7 @@ class BalanceCard extends ConsumerWidget {
               Row(
                 children: [
                   Text(
-                    'Available',
+                    copy.available,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: Colors.white.withValues(alpha: 0.9),
                       fontWeight: FontWeight.w600,
@@ -97,7 +102,7 @@ class BalanceCard extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: _Metric(
-                      label: 'Income',
+                      label: cadence.balanceIncomeLabel,
                       value: visible
                           ? money.format(summary.totalIncome)
                           : '••••••',
@@ -112,7 +117,7 @@ class BalanceCard extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.only(left: 16),
                       child: _Metric(
-                        label: 'Outflow',
+                        label: copy.outflow,
                         value: visible
                             ? money.format(summary.totalOutflow)
                             : '••••••',
@@ -131,17 +136,19 @@ class BalanceCard extends ConsumerWidget {
   Future<void> _showBreakdown(
     BuildContext context,
     CurrencyFormatter money,
+    AppCopy copy,
+    IncomeCadence cadence,
   ) async {
     await AppDialogManager.showBottomSheet<void>(
       context,
-      title: 'This month',
+      title: copy.thisMonth,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             _BreakdownLine(
-              label: 'Salary',
+              label: cadence.salaryBreakdownLabel,
               value: money.format(summary.salaryIncome),
             ),
             _BreakdownLine(
@@ -154,7 +161,7 @@ class BalanceCard extends ConsumerWidget {
                 value: money.format(summary.otherIncome),
               ),
             _BreakdownLine(
-              label: 'Income',
+              label: cadence.balanceIncomeLabel,
               value: money.format(summary.totalIncome),
               emphasize: true,
             ),
@@ -189,7 +196,7 @@ class BalanceCard extends ConsumerWidget {
             const Divider(height: 1),
             const SizedBox(height: 8),
             _BreakdownLine(
-              label: 'Available',
+              label: copy.available,
               value: money.format(summary.available),
               emphasize: true,
             ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
+import 'package:mysphere/core/l10n/app_copy.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/modules/domain/app_feature_module.dart';
 import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
@@ -15,11 +16,12 @@ class FeatureModulesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(enabledModulesProvider);
     final cadence = ref.watch(incomeCadenceProvider);
+    final copy = ref.watch(appCopyProvider);
     final canPop = GoRouter.of(context).canPop();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Features & money rhythm'),
+        title: Text(copy.featuresTitle),
         leading: canPop
             ? IconButton(
                 onPressed: () => context.pop(),
@@ -31,15 +33,14 @@ class FeatureModulesScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
         children: [
           Text(
-            'Show only what you use. Turning a feature off hides it from Home '
-            'and Profile — your saved records stay safe.',
+            copy.featuresIntro,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: context.textSecondary,
             ),
           ),
           const SizedBox(height: 20),
           Text(
-            'Income rhythm',
+            copy.incomeRhythm,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: context.textSecondary,
             ),
@@ -60,12 +61,12 @@ class FeatureModulesScreen extends ConsumerWidget {
                       }
                     },
                     title: Text(
-                      c.title,
+                      copy.cadenceTitleOf(c),
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    subtitle: Text(c.subtitle),
+                    subtitle: Text(copy.cadenceSubtitleOf(c)),
                     activeColor: context.inflowColor,
                   ),
               ],
@@ -73,7 +74,7 @@ class FeatureModulesScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 24),
           Text(
-            'Always on',
+            copy.alwaysOn,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: context.textSecondary,
             ),
@@ -88,7 +89,7 @@ class FeatureModulesScreen extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Income & expense',
+                    copy.incomeExpense,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -106,7 +107,7 @@ class FeatureModulesScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 24),
           Text(
-            'Optional features',
+            copy.optionalFeatures,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: context.textSecondary,
             ),

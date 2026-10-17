@@ -79,6 +79,47 @@ extension IncomeCadenceX on IncomeCadence {
     IncomeCadence.weekly => 'Paid once a week.',
     IncomeCadence.monthly => 'Salary or monthly income.',
   };
+
+  /// Balance card income metric — semantic (dashboard is still month-scoped).
+  String get balanceIncomeLabel => switch (this) {
+    IncomeCadence.daily => 'Wages',
+    IncomeCadence.weekly => 'Pay',
+    IncomeCadence.monthly => 'Income',
+  };
+
+  /// Breakdown sheet primary income line.
+  String get salaryBreakdownLabel => switch (this) {
+    IncomeCadence.daily => 'Earnings',
+    IncomeCadence.weekly => 'Weekly pay',
+    IncomeCadence.monthly => 'Salary',
+  };
+
+  /// Quick-add income tile subtitle.
+  String get quickAddIncomeSubtitle => switch (this) {
+    IncomeCadence.daily => 'Day wage',
+    IncomeCadence.weekly => 'Weekly pay',
+    IncomeCadence.monthly => 'Salary',
+  };
+
+  /// Title field hint when adding income.
+  String get incomeTitleHint => switch (this) {
+    IncomeCadence.daily => 'e.g. Today\'s wage',
+    IncomeCadence.weekly => 'e.g. Weekly pay',
+    IncomeCadence.monthly => 'e.g. Salary',
+  };
+
+  /// Tip under the add-income form (when monthly-repeat is hidden).
+  String get incomeLogTip => switch (this) {
+    IncomeCadence.daily =>
+      'Log each day\'s wage as you earn it. Fresh days stay empty until you add them.',
+    IncomeCadence.weekly =>
+      'Log pay when it arrives each week. Use Records to review the month.',
+    IncomeCadence.monthly =>
+      'Saved as a monthly item. Each fresh month you can preview and approve it into your records.',
+  };
+
+  /// Monthly-repeat templates fit salaried / bill rhythms, not day wages.
+  bool get showsIncomeMonthlyRepeat => this == IncomeCadence.monthly;
 }
 
 /// App languages. English is default; Indic + Urdu/Arabic for regional users.

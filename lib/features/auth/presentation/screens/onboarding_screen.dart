@@ -6,9 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
-import 'package:mysphere/core/constants/app_constants.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
+import 'package:mysphere/core/l10n/app_copy.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
@@ -61,10 +61,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (_page == 0) {
       final name = _nameController.text.trim();
       if (name.isEmpty) {
+        final copy = ref.read(appCopyProvider);
         await AppDialogManager.error(
           context,
-          title: 'Name needed',
-          message: 'Enter your full name, or tap Skip.',
+          title: copy.nameNeededTitle,
+          message: copy.nameNeededBody,
         );
         return;
       }
@@ -121,6 +122,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final progress = (_page + 1) / _pageCount;
+    final copy = ref.watch(appCopyProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -146,7 +148,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   TextButton(
                     onPressed: _saving ? null : () => _finish(save: false),
                     child: Text(
-                      'Skip',
+                      copy.skip,
                       style: TextStyle(
                         color: context.textSecondary,
                         fontWeight: FontWeight.w600,
@@ -169,15 +171,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     authPhotoUrl: ref.watch(currentUserProvider)?.photoURL,
                     onPickPhoto: _pickPhoto,
                     onNameChanged: () => setState(() {}),
+                    copy: copy,
                   ),
                   _DobCard(
                     dob: _dob,
                     onPick: _pickDob,
                     onClear: () => setState(() => _dob = null),
+                    copy: copy,
                   ),
                   _CadenceCard(
                     selected: _cadence,
                     onChanged: (c) => setState(() => _cadence = c),
+                    copy: copy,
                   ),
                   _ModulesCard(
                     selected: _modules,
@@ -188,6 +193,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         _modules.remove(m);
                       }
                     }),
+                    copy: copy,
                   ),
                 ],
               ),
@@ -195,7 +201,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
               child: AnimatedButton(
-                label: _page == _pageCount - 1 ? 'Start My Sphere' : 'Continue',
+                label: _page == _pageCount - 1
+                    ? copy.startMySphere
+                    : copy.continueLabel,
                 isLoading: _saving,
                 onPressed: _goNext,
                 color: context.inflowColor,
@@ -234,7 +242,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       initialDate: _dob ?? DateTime(now.year - 25),
       firstDate: DateTime(now.year - 100),
       lastDate: DateTime(now.year - 10),
-      helpText: 'Date of birth',
+      helpText: ref.read(appCopyProvider).dobHelp,
     );
     if (picked != null) setState(() => _dob = picked);
   }
@@ -293,6 +301,7 @@ class _WelcomeIdentityCard extends StatelessWidget {
     required this.authPhotoUrl,
     required this.onPickPhoto,
     required this.onNameChanged,
+    required this.copy,
   });
 
   final TextEditingController nameController;
@@ -301,6 +310,7 @@ class _WelcomeIdentityCard extends StatelessWidget {
   final String? authPhotoUrl;
   final VoidCallback onPickPhoto;
   final VoidCallback onNameChanged;
+  final AppCopy copy;
 
   @override
   Widget build(BuildContext context) {
@@ -310,10 +320,9 @@ class _WelcomeIdentityCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _OnboardHeader(
-            eyebrow: 'Welcome',
-            title: 'Let’s make ${AppConstants.appName} yours',
-            subtitle:
-                'A short setup. You can skip anytime and finish later in Profile.',
+            eyebrow: copy.welcomeEyebrow,
+            title: copy.welcomeTitle,
+            subtitle: copy.welcomeSubtitle,
           ).animate().fadeIn(duration: 280.ms),
           const SizedBox(height: 28),
           Center(
@@ -391,7 +400,7 @@ class _WelcomeIdentityCard extends StatelessWidget {
           AppTextField(
             controller: nameController,
             textCapitalization: TextCapitalization.words,
-            labelText: 'Full name',
+            labelText: copy.fullNameLabel,
             hintText: 'What should we call you?',
             icon: AppIcons.user,
             iconColor: context.portfolioColor,
@@ -400,7 +409,7 @@ class _WelcomeIdentityCard extends StatelessWidget {
           const SizedBox(height: 14),
           AppTextField(
             controller: usernameController,
-            labelText: 'Username',
+            labelText: copy.usernameLabel,
             hintText: 'short name, no spaces',
             icon: Icons.alternate_email_rounded,
             iconColor: context.emiColor,
@@ -457,11 +466,13 @@ class _DobCard extends StatelessWidget {
     required this.dob,
     required this.onPick,
     required this.onClear,
+    required this.copy,
   });
 
   final DateTime? dob;
   final VoidCallback onPick;
   final VoidCallback onClear;
+  final AppCopy copy;
 
   @override
   Widget build(BuildContext context) {
@@ -482,11 +493,10 @@ class _DobCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _OnboardHeader(
-            eyebrow: 'About you',
-            title: 'Age helps keep plans realistic',
-            subtitle:
-                'Optional. Used later for clearer money suggestions — never shared.',
+          _OnboardHeader(
+            eyebrow: copy.dobEyebrow,
+            title: copy.dobTitle,
+            subtitle: copy.dobSubtitle,
           ),
           const SizedBox(height: 28),
           CustomCard(
@@ -510,7 +520,7 @@ class _DobCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Date of birth',
+                        copy.dobHelp,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -548,10 +558,15 @@ class _DobCard extends StatelessWidget {
 }
 
 class _CadenceCard extends StatelessWidget {
-  const _CadenceCard({required this.selected, required this.onChanged});
+  const _CadenceCard({
+    required this.selected,
+    required this.onChanged,
+    required this.copy,
+  });
 
   final IncomeCadence selected;
   final ValueChanged<IncomeCadence> onChanged;
+  final AppCopy copy;
 
   @override
   Widget build(BuildContext context) {
@@ -560,18 +575,17 @@ class _CadenceCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _OnboardHeader(
-            eyebrow: 'Your money rhythm',
-            title: 'How do you usually get paid?',
-            subtitle:
-                'Daily wage, weekly pay, or monthly salary — so Home speaks your language.',
+          _OnboardHeader(
+            eyebrow: copy.cadenceEyebrow,
+            title: copy.cadenceTitle,
+            subtitle: copy.cadenceSubtitle,
           ),
           const SizedBox(height: 24),
           for (final c in IncomeCadence.values) ...[
             _ChoiceTile(
               selected: selected == c,
-              title: c.title,
-              subtitle: c.subtitle,
+              title: copy.cadenceTitleOf(c),
+              subtitle: copy.cadenceSubtitleOf(c),
               accent: context.inflowColor,
               icon: switch (c) {
                 IncomeCadence.daily => Icons.wb_sunny_outlined,
@@ -589,21 +603,25 @@ class _CadenceCard extends StatelessWidget {
 }
 
 class _ModulesCard extends StatelessWidget {
-  const _ModulesCard({required this.selected, required this.onToggle});
+  const _ModulesCard({
+    required this.selected,
+    required this.onToggle,
+    required this.copy,
+  });
 
   final Set<AppFeatureModule> selected;
   final void Function(AppFeatureModule module, bool enabled) onToggle;
+  final AppCopy copy;
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
       children: [
-        const _OnboardHeader(
-          eyebrow: 'Features',
-          title: 'Pick what you need',
-          subtitle:
-              'Income & expense stay on. Turn on only the tools you use — change anytime in Settings.',
+        _OnboardHeader(
+          eyebrow: copy.modulesEyebrow,
+          title: copy.modulesTitle,
+          subtitle: copy.modulesSubtitle,
         ),
         const SizedBox(height: 12),
         CustomCard(
@@ -616,7 +634,7 @@ class _ModulesCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Income & expense are always available.',
+                  copy.incomeExpense,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),

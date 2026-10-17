@@ -6,6 +6,7 @@ import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/home/domain/entities/dashboard_entities.dart';
+import 'package:mysphere/features/modules/domain/app_feature_module.dart';
 import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 
 class QuickAccessSection extends ConsumerWidget {
@@ -76,7 +77,7 @@ class QuickAccessSection extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Add ${cadence.title.toLowerCase()} income',
+                    'Add ${cadence.quickAddIncomeSubtitle.toLowerCase()}',
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),

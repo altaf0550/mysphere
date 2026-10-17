@@ -17,7 +17,10 @@ import 'package:mysphere/core/providers/repository_providers.dart';
 import 'package:mysphere/features/budgets/domain/entities/category_budget.dart';
 import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
+import 'package:mysphere/core/l10n/app_copy.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
+import 'package:mysphere/features/modules/domain/app_feature_module.dart';
+import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 import 'package:mysphere/features/recurring/domain/entities/recurring_template.dart';
 import 'package:mysphere/features/recurring/presentation/providers/recurring_provider.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
@@ -99,12 +102,23 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       orElse: () => categories.first,
     )!;
     final currencySymbol = ref.watch(currencySymbolProvider);
+    final copy = ref.watch(appCopyProvider);
+    final cadence = ref.watch(incomeCadenceProvider);
+    final showIncomeMonthlyRepeat =
+        _type == TransactionType.income && cadence.showsIncomeMonthlyRepeat;
+    final showExpenseMonthlyRepeat = _type == TransactionType.expense;
+    final showMonthlyRepeat =
+        !_isEdit && (showIncomeMonthlyRepeat || showExpenseMonthlyRepeat);
+    final effectiveMonthly =
+        showMonthlyRepeat &&
+        _isMonthly &&
+        (_type == TransactionType.expense || cadence.showsIncomeMonthlyRepeat);
     ref.watch(investmentsProvider);
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        title: Text(_isEdit ? 'Edit Record' : 'Add Record'),
+        title: Text(_isEdit ? copy.editRecord : copy.addRecord),
         actions: [
           if (_isEdit)
             IconButton(
@@ -122,6 +136,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           children: [
             _TypeToggle(
               type: _type,
+              incomeLabel: copy.income,
+              expenseLabel: copy.expense,
               onChanged: (t) => setState(() {
                 _type = t;
                 final nextCategories = t == TransactionType.income
@@ -136,29 +152,43 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 if (t != TransactionType.expense) {
                   _spendFrom = SpendFrom.salary;
                   _savingsHoldingId = null;
+                  if (!cadence.showsIncomeMonthlyRepeat) {
+                    _isMonthly = false;
+                  }
                 }
               }),
             ),
-            if (!_isEdit) ...[
+            if (showMonthlyRepeat) ...[
               const SizedBox(height: 12),
               _RepeatToggle(
-                isMonthly: _isMonthly,
+                isMonthly: effectiveMonthly,
                 onChanged: (v) => setState(() => _isMonthly = v),
               ),
-              if (_isMonthly) ...[
+              if (effectiveMonthly) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Saved as a monthly item. Each fresh month you can preview and approve it into your records.',
+                  IncomeCadence.monthly.incomeLogTip,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: context.textSecondary,
                   ),
                 ),
               ],
+            ] else if (!_isEdit && _type == TransactionType.income) ...[
+              const SizedBox(height: 12),
+              Text(
+                cadence.incomeLogTip,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: context.textSecondary,
+                ),
+              ),
             ],
             const SizedBox(height: 24),
             AppTextField(
               controller: _titleController,
               labelText: 'Title',
+              hintText: _type == TransactionType.income
+                  ? cadence.incomeTitleHint
+                  : null,
               icon: Icons.edit_outlined,
             ),
             const SizedBox(height: 16),
@@ -514,6 +544,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     setState(() => _isLoading = true);
     final controller = ref.read(transactionControllerProvider.notifier);
     final recurring = ref.read(recurringControllerProvider.notifier);
+    final cadence = ref.read(incomeCadenceProvider);
+    final saveAsMonthly =
+        _isMonthly &&
+        (_type == TransactionType.expense || cadence.showsIncomeMonthlyRepeat);
     final bool success;
     if (_isEdit) {
       success = await controller.saveTransaction(
@@ -545,7 +579,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       );
     } else {
       String? templateId;
-      if (_isMonthly) {
+      if (saveAsMonthly) {
         final template = await recurring.saveTemplate(
           title: title,
           amount: amount,
@@ -606,7 +640,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         context,
         title: _isEdit
             ? 'Record Updated'
-            : _isMonthly
+            : saveAsMonthly
             ? 'Monthly item saved'
             : _type == TransactionType.income
             ? 'Income Added'
@@ -856,10 +890,17 @@ class _RepeatToggle extends StatelessWidget {
 }
 
 class _TypeToggle extends StatelessWidget {
-  const _TypeToggle({required this.type, required this.onChanged});
+  const _TypeToggle({
+    required this.type,
+    required this.onChanged,
+    this.incomeLabel = 'Income',
+    this.expenseLabel = 'Expense',
+  });
 
   final TransactionType type;
   final ValueChanged<TransactionType> onChanged;
+  final String incomeLabel;
+  final String expenseLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -874,7 +915,7 @@ class _TypeToggle extends StatelessWidget {
         children: [
           Expanded(
             child: _ToggleButton(
-              label: 'Income',
+              label: incomeLabel,
               selected: type == TransactionType.income,
               color: context.inflowColor,
               onTap: () => onChanged(TransactionType.income),
@@ -882,7 +923,7 @@ class _TypeToggle extends StatelessWidget {
           ),
           Expanded(
             child: _ToggleButton(
-              label: 'Expense',
+              label: expenseLabel,
               selected: type == TransactionType.expense,
               color: context.outflowColor,
               onTap: () => onChanged(TransactionType.expense),

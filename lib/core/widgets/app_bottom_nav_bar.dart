@@ -10,6 +10,8 @@ import 'package:mysphere/app/theme/app_motion.dart';
 import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
+import 'package:mysphere/core/l10n/app_copy.dart';
+import 'package:mysphere/features/modules/domain/app_feature_module.dart';
 import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 
 class FabAboveBottomNavLocation extends FloatingActionButtonLocation {
@@ -296,6 +298,7 @@ class _QuickActionSheetContent extends ConsumerWidget {
     final lendOn = ref.watch(moduleLendEnabledProvider);
     final investOn = ref.watch(moduleInvestmentsEnabledProvider);
     final cadence = ref.watch(incomeCadenceProvider);
+    final copy = ref.watch(appCopyProvider);
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -324,10 +327,10 @@ class _QuickActionSheetContent extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Quick Add', style: Theme.of(context).textTheme.titleLarge),
+              Text(copy.quickAdd, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 4),
               Text(
-                'Choose what you want to record',
+                copy.quickAddHint,
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
@@ -338,8 +341,8 @@ class _QuickActionSheetContent extends ConsumerWidget {
                   Expanded(
                     child: _QuickActionTile(
                       icon: AppIcons.arrowUpRight,
-                      label: 'Income',
-                      subtitle: cadence.title,
+                      label: copy.income,
+                      subtitle: cadence.quickAddIncomeSubtitle,
                       color: context.inflowColor,
                       onTap: () {
                         Navigator.pop(context);
@@ -351,7 +354,7 @@ class _QuickActionSheetContent extends ConsumerWidget {
                   Expanded(
                     child: _QuickActionTile(
                       icon: AppIcons.trendingDown,
-                      label: 'Expense',
+                      label: copy.expense,
                       subtitle: 'Bills, shopping',
                       color: context.outflowColor,
                       onTap: () {
