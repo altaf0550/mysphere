@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/router/app_page_transitions.dart';
+import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/core/widgets/app_bottom_nav_bar.dart';
 import 'package:mysphere/features/analytics/presentation/screens/analytics_screen.dart';
 import 'package:mysphere/features/coming_up/presentation/screens/coming_up_screen.dart';
@@ -333,6 +334,12 @@ class _AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Keep FAB + nav in the same Stack so they share one inset calculation.
+    // Scaffold.floatingActionButton can undershoot when minInsets.bottom is 0.
+    final fabBottom = AppSize.fabBottomOffset(
+      MediaQuery.viewPaddingOf(context).bottom,
+    );
+
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
@@ -347,12 +354,15 @@ class _AppShell extends StatelessWidget {
               onDestinationSelected: navigationShell.goBranch,
             ),
           ),
+          Positioned(
+            right: AppSize.bottomNavInset,
+            bottom: fabBottom,
+            child: AppAddButton(
+              onPressed: () => QuickActionSheet.show(context),
+            ),
+          ),
         ],
       ),
-      floatingActionButton: AppAddButton(
-        onPressed: () => QuickActionSheet.show(context),
-      ),
-      floatingActionButtonLocation: const FabAboveBottomNavLocation(),
     );
   }
 }
