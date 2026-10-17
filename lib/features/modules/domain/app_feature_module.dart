@@ -101,23 +101,6 @@ extension IncomeCadenceX on IncomeCadence {
     IncomeCadence.monthly => 'Salary',
   };
 
-  /// Title field hint when adding income.
-  String get incomeTitleHint => switch (this) {
-    IncomeCadence.daily => 'e.g. Today\'s wage',
-    IncomeCadence.weekly => 'e.g. Weekly pay',
-    IncomeCadence.monthly => 'e.g. Salary',
-  };
-
-  /// Tip under the add-income form (when monthly-repeat is hidden).
-  String get incomeLogTip => switch (this) {
-    IncomeCadence.daily =>
-      'Log each day\'s wage as you earn it. Fresh days stay empty until you add them.',
-    IncomeCadence.weekly =>
-      'Log pay when it arrives each week. Use Records to review the month.',
-    IncomeCadence.monthly =>
-      'Saved as a monthly item. Each fresh month you can preview and approve it into your records.',
-  };
-
   /// Monthly-repeat templates fit salaried / bill rhythms, not day wages.
   bool get showsIncomeMonthlyRepeat => this == IncomeCadence.monthly;
 }

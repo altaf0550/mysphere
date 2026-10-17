@@ -235,11 +235,6 @@ class InvestmentsScreen extends ConsumerWidget {
                     AppTextField(
                       controller: nameController,
                       labelText: 'Name',
-                      hintText: type == InvestmentType.savings
-                          ? (savingsPlace == SavingsPlace.cash
-                                ? 'e.g. Home cash'
-                                : 'e.g. Post Office RD')
-                          : null,
                       icon: type == InvestmentType.savings
                           ? AppIcons.piggyBank
                           : AppIcons.portfolio,

@@ -58,13 +58,6 @@ class ComingUpScreen extends ConsumerWidget {
                 AppDateUtils.monthYear(data.month),
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
-              AppGap.xxs,
-              Text(
-                'The month after the one on Home.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-              ),
               AppGap.lg,
               _SummaryTiles(forecast: data, money: money),
               AppGap.xl,

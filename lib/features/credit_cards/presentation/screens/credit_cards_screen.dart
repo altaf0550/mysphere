@@ -547,13 +547,6 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Last 6 digits only. Shared limit caps linked cards together.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-              ),
-              AppGap.md,
               const AppSectionHeader(title: 'Bank'),
               AppGap.xs,
               BankBrandPicker(
@@ -576,14 +569,12 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
                 labelText: 'Bank name',
                 dense: true,
                 textCapitalization: TextCapitalization.words,
-                helperText: _bankHelper(),
                 onChanged: (_) => setState(() {}),
               ),
               AppGap.sm,
               AppTextField(
                 controller: _nickname,
-                labelText: 'Nickname (optional)',
-                hintText: 'e.g. Axis Ace',
+                labelText: 'Nickname',
                 dense: true,
                 textCapitalization: TextCapitalization.words,
               ),
@@ -591,7 +582,6 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
               AppTextField(
                 controller: _digits,
                 labelText: 'Last 6 digits',
-                hintText: '123456',
                 dense: true,
                 keyboardType: TextInputType.number,
                 inputFormatters: [
@@ -682,14 +672,6 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Shared limit'),
-                subtitle: Text(
-                  otherCards.isEmpty
-                      ? 'Mark shareable until another card is added'
-                      : 'Link another card or leave unmapped',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
-                ),
                 value: _sharedEnabled,
                 onChanged: (v) => setState(() {
                   _sharedEnabled = v;
@@ -760,17 +742,6 @@ class _CreditCardFormSheetState extends ConsumerState<_CreditCardFormSheet> {
   }
 
   /// Tells the user whether the name they typed will produce a logo, so an
-  /// unrecognised spelling is visible before they save.
-  String? _bankHelper() {
-    final typed = _bank.text.trim();
-    if (typed.isEmpty) return null;
-    final brand = findBankBrand(typed);
-    if (brand == null) {
-      return 'No logo for this bank — a monogram will be used.';
-    }
-    if (!brand.hasLogo) return 'Shown as a ${brand.monogram} monogram.';
-    return '${brand.name} logo will be used.';
-  }
 }
 
 class _DayPicker extends StatelessWidget {

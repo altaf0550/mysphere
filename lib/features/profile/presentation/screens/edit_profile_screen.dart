@@ -123,7 +123,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 child: AppTextField(
                   controller: _bioController,
                   labelText: 'Bio',
-                  hintText: 'A short note about your financial goals…',
                   maxLines: 4,
                   minLines: 3,
                   dense: true,

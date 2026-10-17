@@ -169,19 +169,15 @@ class _LendRemindSheetBodyState extends ConsumerState<_LendRemindSheetBody> {
             controller: _phoneController,
             labelText: 'WhatsApp number',
           ),
-          const SizedBox(height: 6),
-          Text(
-            _phoneIncomplete
-                ? 'Enter a 10-digit Indian number, or include the country code.'
-                : _hasNumber
-                ? 'Chat will open with this number.'
-                : 'Optional. Without a number, WhatsApp will ask you to pick a chat.',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: _phoneIncomplete
-                  ? context.outflowColor
-                  : context.textSecondary,
+          if (_phoneIncomplete) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Enter a 10-digit Indian number, or include the country code.',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: context.outflowColor,
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 16),
           AppTextField(
             controller: _messageController,

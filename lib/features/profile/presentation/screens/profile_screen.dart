@@ -227,11 +227,7 @@ class ProfileScreen extends ConsumerWidget {
               ).animate().fadeIn(duration: 280.ms),
               if (lendOn || investOn || goalsOn || reportsOn) ...[
                 const SizedBox(height: 24),
-                _SectionTitle(
-                  title: 'Finance Hub',
-                  subtitle:
-                      'Only the areas you turned on. Change anytime in Settings.',
-                ),
+                const _SectionTitle(title: 'Finance Hub'),
                 CustomCard(
                   radius: 24,
                   child: Column(
@@ -286,10 +282,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: 24),
-              _SectionTitle(
-                title: 'Tools',
-                subtitle: 'Calculators you can use without saving a record.',
-              ),
+              const _SectionTitle(title: 'Tools'),
               CustomCard(
                 radius: 24,
                 child: Column(
@@ -315,11 +308,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              _SectionTitle(
-                title: 'Login methods',
-                subtitle:
-                    'Link email and phone to the same account so you never create a duplicate.',
-              ),
+              const _SectionTitle(title: 'Login methods'),
               CustomCard(
                 radius: 24,
                 child: Column(
@@ -374,34 +363,11 @@ class ProfileScreen extends ConsumerWidget {
                           ? null
                           : () => showLinkPhoneSheet(context, ref),
                     ),
-                    const Divider(height: 1),
-                    _LoginMethodTile(
-                      icon: Icons.info_outline,
-                      accent: context.warningColor,
-                      title: 'Why link both?',
-                      subtitle:
-                          'Signing in with a new method without linking creates a separate empty account.',
-                      status: 'Tip',
-                      onTap: () => AppDialogManager.show(
-                        context,
-                        const AppDialogConfig(
-                          title: 'Keep one account',
-                          message:
-                              'If you first signed in with email, add phone here (with OTP).\n\n'
-                              'If you first signed in with phone, add email here.\n\n'
-                              'After linking, both methods open the same money data.',
-                          type: AppDialogType.info,
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 24),
-              _SectionTitle(
-                title: 'Account',
-                subtitle: 'Your app identity and sign-in information.',
-              ),
+              const _SectionTitle(title: 'Account'),
               CustomCard(
                 radius: 24,
                 child: Column(

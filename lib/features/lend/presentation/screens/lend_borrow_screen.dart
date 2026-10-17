@@ -485,13 +485,6 @@ Future<bool> showLendRecordSheet(
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    lendKindHint(kind),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
-                  ),
                   const SizedBox(height: 16),
                   AppTextField(
                     controller: nameController,
@@ -507,25 +500,10 @@ Future<bool> showLendRecordSheet(
                   Consumer(
                     builder: (context, ref, _) {
                       final copy = ref.watch(appCopyProvider);
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          AppTextField(
-                            controller: purposeGroupController,
-                            labelText: copy.purposeGroupLabel,
-                            hintText: copy.purposeGroupHint,
-                            icon: Icons.folder_outlined,
-                          ),
-                          const SizedBox(height: 6),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              copy.purposeGroupHelp,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: context.textSecondary),
-                            ),
-                          ),
-                        ],
+                      return AppTextField(
+                        controller: purposeGroupController,
+                        labelText: copy.purposeGroupLabel,
+                        icon: Icons.folder_outlined,
                       );
                     },
                   ),
@@ -533,11 +511,9 @@ Future<bool> showLendRecordSheet(
                     const SizedBox(height: 12),
                     AppTextField(
                       controller: itemController,
-                      labelText: kind == LendRecordKind.emi
-                          ? 'Item (e.g. Bike EMI)'
-                          : kind == LendRecordKind.finance
-                          ? 'Item (optional)'
-                          : 'Purchase Item',
+                      labelText: kind == LendRecordKind.cardPurchase
+                          ? 'Purchase Item'
+                          : 'Item',
                       icon: kind == LendRecordKind.emi
                           ? AppIcons.emi
                           : kind == LendRecordKind.finance
@@ -548,8 +524,7 @@ Future<bool> showLendRecordSheet(
                   const SizedBox(height: 12),
                   AppTextField(
                     controller: descriptionController,
-                    labelText: 'Description (optional)',
-                    hintText: 'What this was for',
+                    labelText: 'Description',
                     icon: AppIcons.info,
                     maxLines: 3,
                   ),
@@ -610,16 +585,6 @@ Future<bool> showLendRecordSheet(
                   if (direction == LendDirection.lent &&
                       kind == LendRecordKind.emi) ...[
                     const SizedBox(height: 14),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Pass-through vendor (optional)',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
                     Consumer(
                       builder: (context, ref, _) {
                         final all =
@@ -688,7 +653,7 @@ Future<bool> showLendRecordSheet(
                   if (kind != LendRecordKind.finance) ...[
                     const SizedBox(height: 12),
                     _FormDateTile(
-                      label: 'Due date (optional)',
+                      label: 'Due date',
                       date: dueDate,
                       emptyLabel: 'Not set',
                       onTap: () async {

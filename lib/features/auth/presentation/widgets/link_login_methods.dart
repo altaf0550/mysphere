@@ -134,7 +134,6 @@ class _LinkPhoneSheetState extends ConsumerState<_LinkPhoneSheet> {
                     keyboardType: TextInputType.phone,
                     autofocus: true,
                     labelText: 'Phone',
-                    hintText: '10-digit number',
                     icon: AppIcons.phone,
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(
@@ -145,15 +144,15 @@ class _LinkPhoneSheetState extends ConsumerState<_LinkPhoneSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              _nationalDigits.isEmpty
-                  ? 'Choose the country code, then enter your number.'
-                  : 'OTP will be sent to $_composedPhone',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-            ),
+            if (_nationalDigits.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                'OTP will be sent to $_composedPhone',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
+              ),
+            ],
             const SizedBox(height: 18),
             AnimatedButton(
               label: 'Send OTP',
@@ -167,7 +166,6 @@ class _LinkPhoneSheetState extends ConsumerState<_LinkPhoneSheet> {
               maxLength: 6,
               autofocus: true,
               labelText: 'OTP',
-              hintText: '6-digit code',
               icon: Icons.pin_outlined,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
@@ -399,7 +397,6 @@ class _LinkEmailSheetState extends ConsumerState<_LinkEmailSheet> {
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
             labelText: 'Email',
-            hintText: 'you@email.com',
             icon: AppIcons.mail,
           ),
           const SizedBox(height: 12),

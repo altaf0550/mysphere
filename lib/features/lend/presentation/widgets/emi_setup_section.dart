@@ -218,7 +218,7 @@ class EmiSetupSectionState extends State<EmiSetupSection> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Optional Adjustment',
+          'Adjustment',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: context.textSecondary,
             fontWeight: FontWeight.w600,
