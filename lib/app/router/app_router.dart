@@ -22,6 +22,8 @@ import 'package:mysphere/features/profile/presentation/screens/edit_profile_scre
 import 'package:mysphere/features/profile/presentation/screens/profile_screen.dart';
 import 'package:mysphere/features/recurring/presentation/screens/monthly_preview_screen.dart';
 import 'package:mysphere/features/recurring/presentation/screens/recurring_settings_screen.dart';
+import 'package:mysphere/features/settings/presentation/screens/feature_modules_screen.dart';
+import 'package:mysphere/features/settings/presentation/screens/language_settings_screen.dart';
 import 'package:mysphere/features/settings/presentation/screens/settings_screen.dart';
 import 'package:mysphere/features/settings/presentation/screens/faq_screen.dart';
 import 'package:mysphere/features/reports/presentation/screens/month_statement_screen.dart';
@@ -157,6 +159,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) =>
             appPushPage(child: const SettingsScreen()),
         routes: [
+          GoRoute(
+            path: 'features',
+            parentNavigatorKey: _rootNavigatorKey,
+            pageBuilder: (context, state) =>
+                appPushPage(child: const FeatureModulesScreen()),
+          ),
+          GoRoute(
+            path: 'language',
+            parentNavigatorKey: _rootNavigatorKey,
+            pageBuilder: (context, state) =>
+                appPushPage(child: const LanguageSettingsScreen()),
+          ),
           GoRoute(
             path: 'recurring',
             parentNavigatorKey: _rootNavigatorKey,

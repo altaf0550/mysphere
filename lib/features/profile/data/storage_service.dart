@@ -53,12 +53,16 @@ class StorageService {
     String? email,
     String? phone,
     String? bio,
+    String? username,
+    DateTime? dateOfBirth,
   }) async {
     await _firestore.collection('users').doc(uid).set({
       'displayName': displayName,
       'email': email,
       'phone': phone,
       'bio': bio,
+      'username': username,
+      if (dateOfBirth != null) 'dateOfBirth': dateOfBirth.toIso8601String(),
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
 

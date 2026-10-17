@@ -7,6 +7,7 @@ import 'package:mysphere/core/constants/app_currencies.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
+import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -17,6 +18,9 @@ class SettingsScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final fontFamily = ref.watch(fontFamilyProvider);
     final currency = ref.watch(selectedCurrencyProvider);
+    final locale = ref.watch(appLocaleProvider);
+    final recurringOn = ref.watch(moduleRecurringEnabledProvider);
+    final reportsOn = ref.watch(moduleReportsEnabledProvider);
     final canPop = GoRouter.of(context).canPop();
 
     return Scaffold(
@@ -81,6 +85,15 @@ class SettingsScreen extends ConsumerWidget {
                       value: fontFamily,
                       onTap: () => _showFontPicker(context, ref, fontFamily),
                     ),
+                    _DividerLine(),
+                    _SettingsTile(
+                      icon: Icons.language_rounded,
+                      accent: context.emiColor,
+                      title: 'Language',
+                      subtitle: 'English, Hindi, Telugu, Bengali, Urdu, Arabic.',
+                      value: locale.englishName,
+                      onTap: () => context.push('/settings/language'),
+                    ),
                   ],
                 ),
               ),
@@ -89,31 +102,52 @@ class SettingsScreen extends ConsumerWidget {
               CustomCard(
                 radius: 24,
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: _SettingsTile(
-                  icon: AppIcons.calendar,
-                  accent: context.emiColor,
-                  title: 'Monthly income & bills',
-                  subtitle:
-                      'Edit, pause, or preview items that return each month.',
-                  value: 'Manage',
-                  onTap: () => context.push('/settings/recurring'),
+                child: Column(
+                  children: [
+                    _SettingsTile(
+                      icon: AppIcons.tools,
+                      accent: context.portfolioColor,
+                      title: 'Features & money rhythm',
+                      subtitle:
+                          'Turn modules on/off. Daily, weekly, or monthly pay.',
+                      value: 'Customise',
+                      onTap: () => context.push('/settings/features'),
+                    ),
+                    if (recurringOn) ...[
+                      _DividerLine(),
+                      _SettingsTile(
+                        icon: AppIcons.calendar,
+                        accent: context.emiColor,
+                        title: 'Monthly income & bills',
+                        subtitle:
+                            'Edit, pause, or preview items that return each month.',
+                        value: 'Manage',
+                        onTap: () => context.push('/settings/recurring'),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(height: 20),
-              _SectionTitle(title: 'Reports'),
-              CustomCard(
-                radius: 24,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: _SettingsTile(
-                  icon: AppIcons.receipt,
-                  accent: context.inflowColor,
-                  title: 'Statement & audit',
-                  subtitle:
-                      'Bank-style statement and month-end PDF for the selected month.',
-                  value: 'Open',
-                  onTap: () => context.push('/reports'),
+              if (reportsOn) ...[
+                const SizedBox(height: 20),
+                _SectionTitle(title: 'Reports'),
+                CustomCard(
+                  radius: 24,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  child: _SettingsTile(
+                    icon: AppIcons.receipt,
+                    accent: context.inflowColor,
+                    title: 'Statement & audit',
+                    subtitle:
+                        'Bank-style statement and month-end PDF for the selected month.',
+                    value: 'Open',
+                    onTap: () => context.push('/reports'),
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 20),
               _SectionTitle(title: 'Help'),
               CustomCard(

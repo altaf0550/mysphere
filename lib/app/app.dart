@@ -4,6 +4,8 @@ import 'package:mysphere/app/router/app_router.dart';
 import 'package:mysphere/app/theme/app_breakpoints.dart';
 import 'package:mysphere/app/theme/app_theme.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/features/modules/domain/app_feature_module.dart';
+import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
 
 class MySphereApp extends ConsumerWidget {
@@ -13,22 +15,33 @@ class MySphereApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final fontFamily = ref.watch(fontFamilyProvider);
+    final localeOption = ref.watch(appLocaleProvider);
     final router = ref.watch(appRouterProvider);
+
+    final effectiveFont = localeOption.usesIndicOrRtlScript
+        ? AppConstants.scriptSafeFont
+        : fontFamily;
+
+    final isRtl = localeOption.code == 'ar' || localeOption.code == 'ur';
 
     return MaterialApp.router(
       title: AppConstants.storeTitle,
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
-      theme: AppTheme.light(fontFamily),
-      darkTheme: AppTheme.dark(fontFamily),
+      theme: AppTheme.light(effectiveFont),
+      darkTheme: AppTheme.dark(effectiveFont),
+      locale: localeOption.locale,
+      supportedLocales: [
+        for (final o in AppLocaleOption.all) o.locale,
+      ],
       routerConfig: router,
       builder: (context, child) {
-        // The OS text-size setting is honoured, but capped: fields, chips and
-        // the nav bar have fixed heights, and past this factor their contents
-        // clip. Applied once here so no screen has to think about it.
         return MediaQuery.withClampedTextScaling(
           maxScaleFactor: AppBreakpoints.maxTextScale,
-          child: child ?? const SizedBox.shrink(),
+          child: Directionality(
+            textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );

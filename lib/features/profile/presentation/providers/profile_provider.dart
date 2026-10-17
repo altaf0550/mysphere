@@ -49,6 +49,11 @@ class ProfileNotifier extends Notifier<UserProfile> {
     String? email,
     String? phone,
     String? bio,
+    String? username,
+    DateTime? dateOfBirth,
+    bool updateUsername = false,
+    bool updateDateOfBirth = false,
+    bool clearDateOfBirth = false,
   }) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return false;
@@ -56,15 +61,24 @@ class ProfileNotifier extends Notifier<UserProfile> {
     final trimmedName = displayName.trim();
     if (trimmedName.isEmpty) return false;
 
+    final cleanedUsername = username?.trim().replaceAll(RegExp(r'^@+'), '');
+
     final updated = state.copyWith(
       uid: user.uid,
       displayName: trimmedName,
       email: email?.trim(),
       phone: phone?.trim(),
       bio: bio?.trim(),
+      username: updateUsername ? cleanedUsername : state.username,
+      dateOfBirth: clearDateOfBirth
+          ? null
+          : (updateDateOfBirth ? dateOfBirth : state.dateOfBirth),
       clearEmail: email == null || email.trim().isEmpty,
       clearPhone: phone == null || phone.trim().isEmpty,
       clearBio: bio == null || bio.trim().isEmpty,
+      clearUsername: updateUsername &&
+          (cleanedUsername == null || cleanedUsername.isEmpty),
+      clearDateOfBirth: clearDateOfBirth,
       createdAt: state.isSetup ? state.createdAt : DateTime.now(),
     );
 
@@ -80,6 +94,8 @@ class ProfileNotifier extends Notifier<UserProfile> {
             email: updated.email,
             phone: updated.phone,
             bio: updated.bio,
+            username: updated.username,
+            dateOfBirth: updated.dateOfBirth,
           );
     } catch (_) {
       // Local save succeeded; cloud sync can retry later.
@@ -139,6 +155,10 @@ class ProfileNotifier extends Notifier<UserProfile> {
       final remoteBio = (data?['bio'] as String?)?.trim();
       final remotePhone = (data?['phone'] as String?)?.trim();
       final remoteAvatar = (data?['avatarUrl'] as String?)?.trim();
+      final remoteUsername = (data?['username'] as String?)?.trim();
+      final remoteDob = DateTime.tryParse(
+        data?['dateOfBirth'] as String? ?? '',
+      );
       final authName = (user.displayName ?? '').trim();
 
       final updated = _mergeWithAuth(user, state).copyWith(
@@ -152,6 +172,10 @@ class ProfileNotifier extends Notifier<UserProfile> {
                   ? remotePhone
                   : state.phone),
         bio: remoteBio != null && remoteBio.isNotEmpty ? remoteBio : state.bio,
+        username: remoteUsername != null && remoteUsername.isNotEmpty
+            ? remoteUsername
+            : state.username,
+        dateOfBirth: remoteDob ?? state.dateOfBirth,
         avatarUrl: remoteAvatar != null && remoteAvatar.isNotEmpty
             ? remoteAvatar
             : (user.photoURL ?? state.avatarUrl),
@@ -231,6 +255,8 @@ class ProfileNotifier extends Notifier<UserProfile> {
         a.email == b.email &&
         a.phone == b.phone &&
         a.bio == b.bio &&
+        a.username == b.username &&
+        a.dateOfBirth == b.dateOfBirth &&
         a.avatarPath == b.avatarPath &&
         a.avatarUrl == b.avatarUrl;
   }

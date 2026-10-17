@@ -13,6 +13,7 @@ import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/month_year_picker.dart';
 import 'package:mysphere/features/budgets/presentation/providers/budget_provider.dart';
 import 'package:mysphere/features/coming_up/presentation/widgets/coming_up_home_card.dart';
+import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 import 'package:mysphere/features/recurring/presentation/providers/recurring_provider.dart';
 import 'package:mysphere/features/recurring/presentation/widgets/monthly_preview_home_card.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
@@ -37,6 +38,9 @@ class HomeScreen extends ConsumerWidget {
     final dashboard = ref.watch(dashboardProvider);
     final month = ref.watch(selectedMonthProvider);
     final profile = ref.watch(profileProvider);
+    final recurringOn = ref.watch(moduleRecurringEnabledProvider);
+    final reportsOn = ref.watch(moduleReportsEnabledProvider);
+    final goalsOn = ref.watch(moduleGoalsEnabledProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -69,15 +73,16 @@ class HomeScreen extends ConsumerWidget {
                         // landing as one slab of content.
                         ...AppStagger.children([
                           BalanceCard(summary: summary),
-                          const MonthlyPreviewHomeCard(),
+                          if (recurringOn) const MonthlyPreviewHomeCard(),
                           QuickAccessSection(summary: summary),
-                          const ComingUpHomeCard(),
+                          if (reportsOn) const ComingUpHomeCard(),
                           if (summary.totalOutflow > 0)
                             MonthOutflowChart(summary: summary),
-                          GoalsPreview(
-                            funds: summary.sinkingFunds,
-                            thisMonthSaved: summary.sinkingOutflow,
-                          ),
+                          if (goalsOn)
+                            GoalsPreview(
+                              funds: summary.sinkingFunds,
+                              thisMonthSaved: summary.sinkingOutflow,
+                            ),
                           AppSectionHeader(
                             title: 'Recent records',
                             actionLabel: 'View all',

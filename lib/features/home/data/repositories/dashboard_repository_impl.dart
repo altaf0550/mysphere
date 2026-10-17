@@ -553,6 +553,7 @@ class DashboardRepositoryImpl implements DashboardRepository {
       contactPhone: m['contactPhone'] as String?,
       creditCardId: m['creditCardId'] as String?,
       linkedBorrowedRecordId: m['linkedBorrowedRecordId'] as String?,
+      purposeGroup: m['purposeGroup'] as String?,
     );
   }
 
