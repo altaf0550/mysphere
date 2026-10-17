@@ -283,7 +283,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 keyboardType: TextInputType.phone,
                 autofillHints: const [AutofillHints.telephoneNumber],
                 labelText: 'Phone',
-                hintText: '10-digit number',
                 icon: AppIcons.phone,
                 iconColor: context.inflowColor,
                 inputFormatters: [
@@ -306,7 +305,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
           labelText: 'Email',
-          hintText: 'you@email.com',
           icon: AppIcons.mail,
           iconColor: context.portfolioColor,
         ),
@@ -376,7 +374,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         obscureText: _obscure,
         autofillHints: const [AutofillHints.newPassword],
         labelText: 'Password',
-        hintText: 'At least 6 characters',
         icon: Icons.lock_outline,
         iconColor: context.warningColor,
         suffixIcon: IconButton(
@@ -447,7 +444,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         maxLength: 6,
         autofocus: true,
         labelText: 'OTP',
-        hintText: '6-digit code',
         icon: Icons.pin_outlined,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       ),

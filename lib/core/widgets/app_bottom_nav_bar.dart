@@ -328,13 +328,6 @@ class _QuickActionSheetContent extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               Text(copy.quickAdd, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 4),
-              Text(
-                copy.quickAddHint,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-              ),
               const SizedBox(height: 20),
               Row(
                 children: [

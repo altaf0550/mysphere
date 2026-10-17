@@ -83,13 +83,6 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
               ),
               children: [
                 _MonthSwitcher(month: month),
-                const SizedBox(height: 12),
-                Text(
-                  'Split salary into categories. Unused category money becomes savings only when the month ends. Until then savings stays from past months only.',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-                ),
                 const SizedBox(height: 16),
                 _SummaryGrid(data: data, money: money),
                 const SizedBox(height: 16),
@@ -781,14 +774,7 @@ class _AllocateSalarySheetState extends ConsumerState<_AllocateSalarySheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'Split this month’s salary into categories. Unused amounts become savings only after the month ends — not right away.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-              ),
               if (widget.savingsBalance > 0) ...[
-                const SizedBox(height: 10),
                 Text(
                   'Carried savings: ${money.format(widget.savingsBalance)}',
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -796,8 +782,8 @@ class _AllocateSalarySheetState extends ConsumerState<_AllocateSalarySheet> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                const SizedBox(height: 16),
               ],
-              const SizedBox(height: 16),
               AppTextField(
                 controller: _salaryController,
                 labelText: 'Salary this month',

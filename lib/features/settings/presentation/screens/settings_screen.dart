@@ -44,13 +44,6 @@ class SettingsScreen extends ConsumerWidget {
                   'Settings',
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Personalize how My Sphere looks and feels.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.textSecondary,
-                  ),
-                ),
                 const SizedBox(height: 24),
               ],
               _SectionTitle(title: 'Preferences'),
@@ -63,7 +56,6 @@ class SettingsScreen extends ConsumerWidget {
                       icon: _themeModeIcon(themeMode),
                       accent: _themeModeAccent(context, themeMode),
                       title: 'Theme Mode',
-                      subtitle: _themeModeDescription(themeMode),
                       value: _themeModeTitle(themeMode),
                       onTap: () => _showThemePicker(context, ref, themeMode),
                     ),
@@ -72,7 +64,6 @@ class SettingsScreen extends ConsumerWidget {
                       icon: AppIcons.coins,
                       accent: context.inflowColor,
                       title: 'Display Currency',
-                      subtitle: 'Used across balances, forms, and reports.',
                       value: '${currency.symbol} ${currency.code}',
                       onTap: () => _showCurrencyPicker(context, ref, currency),
                     ),
@@ -81,7 +72,6 @@ class SettingsScreen extends ConsumerWidget {
                       icon: Icons.text_fields_rounded,
                       accent: context.portfolioColor,
                       title: 'Typography',
-                      subtitle: 'Choose the font style used across the app.',
                       value: fontFamily,
                       onTap: () => _showFontPicker(context, ref, fontFamily),
                     ),
@@ -90,7 +80,6 @@ class SettingsScreen extends ConsumerWidget {
                       icon: Icons.language_rounded,
                       accent: context.emiColor,
                       title: 'Language',
-                      subtitle: 'English, Hindi, Telugu, Bengali, Urdu, Arabic.',
                       value: locale.englishName,
                       onTap: () => context.push('/settings/language'),
                     ),
@@ -108,8 +97,6 @@ class SettingsScreen extends ConsumerWidget {
                       icon: AppIcons.tools,
                       accent: context.portfolioColor,
                       title: 'Features & money rhythm',
-                      subtitle:
-                          'Turn modules on/off. Daily, weekly, or monthly pay.',
                       value: 'Customise',
                       onTap: () => context.push('/settings/features'),
                     ),
@@ -119,8 +106,6 @@ class SettingsScreen extends ConsumerWidget {
                         icon: AppIcons.calendar,
                         accent: context.emiColor,
                         title: 'Monthly income & bills',
-                        subtitle:
-                            'Edit, pause, or preview items that return each month.',
                         value: 'Manage',
                         onTap: () => context.push('/settings/recurring'),
                       ),
@@ -141,8 +126,6 @@ class SettingsScreen extends ConsumerWidget {
                     icon: AppIcons.receipt,
                     accent: context.inflowColor,
                     title: 'Statement & audit',
-                    subtitle:
-                        'Bank-style statement and month-end PDF for the selected month.',
                     value: 'Open',
                     onTap: () => context.push('/reports'),
                   ),
@@ -157,8 +140,6 @@ class SettingsScreen extends ConsumerWidget {
                   icon: AppIcons.helpCircle,
                   accent: context.warningColor,
                   title: 'FAQs',
-                  subtitle:
-                      'Clear answers about cashflow, EMI, cards, SIPs, and goals.',
                   value: 'Open',
                   onTap: () => context.push('/faq'),
                 ),
@@ -319,7 +300,6 @@ class _SettingsTile extends StatelessWidget {
     required this.icon,
     required this.accent,
     required this.title,
-    required this.subtitle,
     required this.value,
     required this.onTap,
   });
@@ -327,7 +307,6 @@ class _SettingsTile extends StatelessWidget {
   final IconData icon;
   final Color accent;
   final String title;
-  final String subtitle;
   final String value;
   final VoidCallback onTap;
 
@@ -351,25 +330,11 @@ class _SettingsTile extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.textSecondary,
-                    ),
-                  ),
-                ],
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const SizedBox(width: 10),

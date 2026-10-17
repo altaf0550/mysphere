@@ -252,12 +252,10 @@ class _OnboardHeader extends StatelessWidget {
   const _OnboardHeader({
     required this.eyebrow,
     required this.title,
-    required this.subtitle,
   });
 
   final String eyebrow;
   final String title;
-  final String subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -278,14 +276,6 @@ class _OnboardHeader extends StatelessWidget {
           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w800,
             height: 1.2,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          subtitle,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: context.textSecondary,
-            height: 1.4,
           ),
         ),
       ],
@@ -322,7 +312,6 @@ class _WelcomeIdentityCard extends StatelessWidget {
           _OnboardHeader(
             eyebrow: copy.welcomeEyebrow,
             title: copy.welcomeTitle,
-            subtitle: copy.welcomeSubtitle,
           ).animate().fadeIn(duration: 280.ms),
           const SizedBox(height: 28),
           Center(
@@ -388,20 +377,11 @@ class _WelcomeIdentityCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          Text(
-            'Photo optional',
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-          ),
           const SizedBox(height: 28),
           AppTextField(
             controller: nameController,
             textCapitalization: TextCapitalization.words,
             labelText: copy.fullNameLabel,
-            hintText: 'What should we call you?',
             icon: AppIcons.user,
             iconColor: context.portfolioColor,
             onChanged: (_) => onNameChanged(),
@@ -410,7 +390,6 @@ class _WelcomeIdentityCard extends StatelessWidget {
           AppTextField(
             controller: usernameController,
             labelText: copy.usernameLabel,
-            hintText: 'short name, no spaces',
             icon: Icons.alternate_email_rounded,
             iconColor: context.emiColor,
           ),
@@ -496,7 +475,6 @@ class _DobCard extends StatelessWidget {
           _OnboardHeader(
             eyebrow: copy.dobEyebrow,
             title: copy.dobTitle,
-            subtitle: copy.dobSubtitle,
           ),
           const SizedBox(height: 28),
           CustomCard(
@@ -578,14 +556,12 @@ class _CadenceCard extends StatelessWidget {
           _OnboardHeader(
             eyebrow: copy.cadenceEyebrow,
             title: copy.cadenceTitle,
-            subtitle: copy.cadenceSubtitle,
           ),
           const SizedBox(height: 24),
           for (final c in IncomeCadence.values) ...[
             _ChoiceTile(
               selected: selected == c,
               title: copy.cadenceTitleOf(c),
-              subtitle: copy.cadenceSubtitleOf(c),
               accent: context.inflowColor,
               icon: switch (c) {
                 IncomeCadence.daily => Icons.wb_sunny_outlined,
@@ -621,7 +597,6 @@ class _ModulesCard extends StatelessWidget {
         _OnboardHeader(
           eyebrow: copy.modulesEyebrow,
           title: copy.modulesTitle,
-          subtitle: copy.modulesSubtitle,
         ),
         const SizedBox(height: 12),
         CustomCard(
@@ -661,7 +636,6 @@ class _ChoiceTile extends StatelessWidget {
   const _ChoiceTile({
     required this.selected,
     required this.title,
-    required this.subtitle,
     required this.accent,
     required this.icon,
     required this.onTap,
@@ -669,7 +643,6 @@ class _ChoiceTile extends StatelessWidget {
 
   final bool selected;
   final String title;
-  final String subtitle;
   final Color accent;
   final IconData icon;
   final VoidCallback onTap;
@@ -696,23 +669,11 @@ class _ChoiceTile extends StatelessWidget {
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
-                ),
-              ],
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
           Icon(
@@ -755,24 +716,11 @@ class _ModuleToggleTile extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  module.title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  module.subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
-                ),
-              ],
+            child: Text(
+              module.title,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           Switch.adaptive(value: enabled, onChanged: onChanged),

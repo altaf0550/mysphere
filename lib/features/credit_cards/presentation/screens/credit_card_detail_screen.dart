@@ -667,13 +667,6 @@ class _StatementCard extends StatelessWidget {
                     'Closes day ${card.statementDay} · Due day ${card.dueDay}',
                 last: true,
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Pay bill is the cash out. Card EMIs in this cycle are included in that payment.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
-              ),
             ],
           ),
         ),
@@ -1286,7 +1279,7 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
               ),
               AppTextField(
                 controller: _note,
-                labelText: 'Note (optional)',
+                labelText: 'Note',
                 dense: true,
               ),
               const SizedBox(height: 16),

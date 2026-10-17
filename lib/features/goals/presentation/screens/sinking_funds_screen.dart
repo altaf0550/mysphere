@@ -123,8 +123,7 @@ class SinkingFundsScreen extends ConsumerWidget {
                       const SizedBox(height: 12),
                       AppTextField(
                         controller: descriptionController,
-                        labelText: 'Description (optional)',
-                        hintText: 'e.g. Annual life insurance premium',
+                        labelText: 'Description',
                         icon: AppIcons.info,
                         maxLines: 3,
                       ),
@@ -141,7 +140,7 @@ class SinkingFundsScreen extends ConsumerWidget {
                         AppTextField(
                           controller: savedController,
                           variant: AppTextFieldVariant.amount,
-                          labelText: 'Already Saved (optional)',
+                          labelText: 'Already saved',
                           prefixText: '$currencySymbol ',
                           icon: AppIcons.coins,
                           onChanged: (_) => setState(() {}),

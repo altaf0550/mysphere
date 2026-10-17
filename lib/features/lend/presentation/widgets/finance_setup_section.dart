@@ -121,7 +121,6 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
           controller: _rateController,
           variant: AppTextFieldVariant.amount,
           labelText: 'Interest Per ₹100 / Month',
-          hintText: '1, 1.5, 2',
           icon: Icons.percent,
           onChanged: (_) => _recalculate(),
         ),
@@ -133,7 +132,6 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
                 controller: _yearsController,
                 keyboardType: TextInputType.number,
                 labelText: 'Years',
-                hintText: 'Expected',
                 icon: Icons.calendar_today_outlined,
                 onChanged: (_) => _recalculate(),
               ),
@@ -144,24 +142,14 @@ class FinanceSetupSectionState extends State<FinanceSetupSection> {
                 controller: _monthsController,
                 keyboardType: TextInputType.number,
                 labelText: 'Months',
-                hintText: 'Expected',
                 icon: Icons.calendar_month_outlined,
                 onChanged: (_) => _recalculate(),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Text(
-          isLegacyScheduleStyle
-              ? 'Tenure is required for this older monthly schedule.'
-              : 'Optional expected length — not a due date. Leave blank if the loan runs until principal is paid. Interest is calculated on remaining principal until then.',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: context.textSecondary,
-            height: 1.35,
-          ),
-        ),
         if (!isLegacyScheduleStyle && tenureMonthsOrNull != null) ...[
+          const SizedBox(height: 8),
           const SizedBox(height: 6),
           Text(
             'Expected end ${AppDateUtils.full(financeAddMonths(_startDate, tenureMonthsOrNull!))}',

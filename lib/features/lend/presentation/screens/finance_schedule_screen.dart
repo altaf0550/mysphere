@@ -440,7 +440,7 @@ class _FinanceScheduleBody extends ConsumerWidget {
                   const SizedBox(height: 12),
                   AppTextField(
                     controller: noteController,
-                    labelText: 'Note (optional)',
+                    labelText: 'Note',
                     icon: Icons.edit_note_outlined,
                   ),
                   const SizedBox(height: 12),

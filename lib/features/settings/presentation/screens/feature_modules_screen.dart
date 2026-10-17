@@ -33,13 +33,6 @@ class FeatureModulesScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
         children: [
           Text(
-            copy.featuresIntro,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: context.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
             copy.incomeRhythm,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: context.textSecondary,
@@ -66,7 +59,6 @@ class FeatureModulesScreen extends ConsumerWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    subtitle: Text(copy.cadenceSubtitleOf(c)),
                     activeColor: context.inflowColor,
                   ),
               ],
@@ -135,7 +127,6 @@ class FeatureModulesScreen extends ConsumerWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    subtitle: Text(AppFeatureModule.values[i].subtitle),
                     value: enabled.contains(AppFeatureModule.values[i]),
                     onChanged: (v) => ref
                         .read(enabledModulesProvider.notifier)

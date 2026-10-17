@@ -32,13 +32,6 @@ class LanguageSettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
         children: [
-          Text(
-            copy.languageIntro,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: context.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 16),
           CustomCard(
             radius: 22,
             padding: const EdgeInsets.all(8),
@@ -76,14 +69,6 @@ class LanguageSettingsScreen extends ConsumerWidget {
                     Divider(height: 1, color: context.borderColor),
                 ],
               ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Full translation of every screen is rolling out. Labels and system '
-            'direction update now; more copy follows.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.textSecondary,
             ),
           ),
         ],

@@ -7,15 +7,6 @@ String lendKindLabel(LendRecordKind kind) => switch (kind) {
   LendRecordKind.finance => 'Finance',
 };
 
-String lendKindHint(LendRecordKind kind) => switch (kind) {
-  LendRecordKind.cash => 'One amount in cash, UPI, or bank.',
-  LendRecordKind.emi =>
-    'Monthly schedule. Use this when a card swipe is converted to EMI.',
-  LendRecordKind.cardPurchase =>
-    'One swipe for someone. They owe you the lump sum — no monthly plan.',
-  LendRecordKind.finance => 'Interest-based loan with a repayment style.',
-};
-
 String lendStatusLabel(LendStatus status) => switch (status) {
   LendStatus.pending => 'Pending',
   LendStatus.partial => 'Partial',
@@ -88,12 +79,6 @@ String spendFromLabel(SpendFrom source) => switch (source) {
   SpendFrom.salary => 'Salary',
   SpendFrom.savings => 'Savings',
   SpendFrom.passThrough => 'Pass-through',
-};
-
-String spendFromHint(SpendFrom source) => switch (source) {
-  SpendFrom.salary => 'Uses this month’s available.',
-  SpendFrom.savings => 'Comes out of cash / bank / Post Office savings.',
-  SpendFrom.passThrough => 'Not your money — Available stays the same.',
 };
 
 String sipStatusLabel(SipStatus status) => switch (status) {

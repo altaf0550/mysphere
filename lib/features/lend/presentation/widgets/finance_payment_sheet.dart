@@ -147,20 +147,6 @@ class _FinancePaymentFormState extends ConsumerState<_FinancePaymentForm> {
     }
   }
 
-  String _kindHint(FinanceLedgerSnapshot asOf) {
-    if (asOf.principalCleared) {
-      return 'Principal is already cleared. This only collects the pending interest — no more interest will be added.';
-    }
-    return switch (_applyTo) {
-      FinancePaymentApplyTo.interest =>
-        'Pays interest only. Extra, if any, reduces principal. Principal stays as-is until you pay it.',
-      FinancePaymentApplyTo.principal =>
-        'Pays principal first. Pending interest stays due. If you pay the whole principal, interest stops and only that pending interest is left to collect.',
-      FinancePaymentApplyTo.auto =>
-        'Interest first, leftover to principal. Use this to settle everything in one amount.',
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
@@ -252,14 +238,6 @@ class _FinancePaymentFormState extends ConsumerState<_FinancePaymentForm> {
                     return const SizedBox.shrink();
                   },
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  _kindHint(asOf),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                    height: 1.35,
-                  ),
-                ),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
@@ -322,7 +300,7 @@ class _FinancePaymentFormState extends ConsumerState<_FinancePaymentForm> {
               const SizedBox(height: 12),
               AppTextField(
                 controller: _noteController,
-                labelText: 'Note (optional)',
+                labelText: 'Note',
                 icon: Icons.edit_note_outlined,
               ),
               const SizedBox(height: 12),

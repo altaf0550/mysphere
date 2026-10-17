@@ -32,13 +32,6 @@ class ToolsScreen extends StatelessWidget {
               AppSpacing.scrollBottom,
             ),
             children: AppStagger.children([
-              Text(
-                'Everyday calculators for money you already track.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),
-              ),
-              AppGap.lg,
               const _SimpleInterestToolCard(),
             ]),
           ),

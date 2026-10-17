@@ -90,14 +90,6 @@ class RecurringSettingsScreen extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
             children: [
-              Text(
-                'These repeat every month. Pause or edit anytime — '
-                'a fresh month will ask you to preview and approve before they hit your records.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: context.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 14),
               CustomCard(
                 radius: 20,
                 padding: const EdgeInsets.symmetric(
@@ -504,7 +496,7 @@ class _EditTemplateSheetState extends ConsumerState<_EditTemplateSheet> {
             const SizedBox(height: 8),
             AppTextField(
               controller: _note,
-              labelText: 'Note (optional)',
+              labelText: 'Note',
               icon: Icons.edit_note_outlined,
               maxLines: 2,
             ),

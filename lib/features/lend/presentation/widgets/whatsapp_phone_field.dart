@@ -10,7 +10,7 @@ class WhatsAppPhoneField extends StatelessWidget {
     super.key,
     required this.controller,
     this.nameController,
-    this.labelText = 'WhatsApp number (optional)',
+    this.labelText = 'WhatsApp number',
     this.onChanged,
   });
 
@@ -37,7 +37,6 @@ class WhatsAppPhoneField extends StatelessWidget {
     return AppTextField(
       controller: controller,
       labelText: labelText,
-      hintText: '98765 43210',
       icon: AppIcons.phone,
       keyboardType: TextInputType.phone,
       inputFormatters: [

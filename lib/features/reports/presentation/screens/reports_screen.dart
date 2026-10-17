@@ -41,13 +41,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            Text(
-              'Statement and month-end audit for the month selected across the app.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),
-            ),
-            const SizedBox(height: 16),
             MonthScopeBar(
               month: month,
               caption: closed ? 'Closed month' : 'Live month',

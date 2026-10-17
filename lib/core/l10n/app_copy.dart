@@ -99,7 +99,7 @@ class AppCopy {
     'welcome_subtitle':
         'A short setup — skip anytime. You can change this later in Settings.',
     'full_name': 'Full name',
-    'username': 'Username (optional)',
+    'username': 'Username',
     'dob_eyebrow': 'About you',
     'dob_title': 'Date of birth',
     'dob_subtitle': 'Optional. Helps personalise tips later.',
@@ -129,7 +129,7 @@ class AppCopy {
     'cadence_daily_sub': 'Daily wage or day-by-day earnings.',
     'cadence_weekly_sub': 'Paid once a week.',
     'cadence_monthly_sub': 'Salary or monthly income.',
-    'purpose_group': 'Purpose group (optional)',
+    'purpose_group': 'Purpose group',
     'purpose_group_hint': 'e.g. House, Bike, Medical',
     'purpose_group_help':
         'Group related borrows (same purpose, different people) for later planning.',

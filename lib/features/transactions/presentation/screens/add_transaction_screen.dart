@@ -164,31 +164,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 isMonthly: effectiveMonthly,
                 onChanged: (v) => setState(() => _isMonthly = v),
               ),
-              if (effectiveMonthly) ...[
-                const SizedBox(height: 8),
-                Text(
-                  IncomeCadence.monthly.incomeLogTip,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.textSecondary,
-                  ),
-                ),
-              ],
-            ] else if (!_isEdit && _type == TransactionType.income) ...[
-              const SizedBox(height: 12),
-              Text(
-                cadence.incomeLogTip,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.textSecondary,
-                ),
-              ),
             ],
             const SizedBox(height: 24),
             AppTextField(
               controller: _titleController,
               labelText: 'Title',
-              hintText: _type == TransactionType.income
-                  ? cadence.incomeTitleHint
-                  : null,
               icon: Icons.edit_outlined,
             ),
             const SizedBox(height: 16),
@@ -197,7 +177,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               variant: AppTextFieldVariant.amount,
               labelText: 'Amount',
               prefixText: '$currencySymbol ',
-              hintText: '0.00',
               icon: AppIcons.coins,
               style: Theme.of(context).textTheme.displaySmall?.copyWith(
                 color: _type == TransactionType.income
@@ -241,13 +220,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 label: 'Paid from',
                 value: spendFromLabel(_spendFrom),
                 onTap: _showSpendFromSheet,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                spendFromHint(_spendFrom),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
               ),
               if (_spendFrom == SpendFrom.savings) ...[
                 const SizedBox(height: 12),
@@ -374,7 +346,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           AppSheetOption(
             value: source,
             label: spendFromLabel(source),
-            subtitle: spendFromHint(source),
           ),
       ],
     );
@@ -704,12 +675,7 @@ class _BudgetEnvelopeHint extends ConsumerWidget {
       }
     }
     if (row == null || row.limit == null) {
-      return Text(
-        'No envelope yet — open Salary Budgets and allocate this month.',
-        style: Theme.of(
-          context,
-        ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
-      );
+      return const SizedBox.shrink();
     }
 
     final color = row.isOver

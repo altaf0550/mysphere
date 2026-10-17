@@ -298,7 +298,6 @@ class _EmiScheduleBody extends ConsumerWidget {
                     variant: AppTextFieldVariant.amount,
                     labelText: 'Add-on (penalty / extra)',
                     prefixText: '$currencySymbol ',
-                    hintText: '0',
                     icon: Icons.add_circle_outline,
                     onChanged: (_) {
                       setState(() {
@@ -431,7 +430,7 @@ class _EmiScheduleBody extends ConsumerWidget {
                   const SizedBox(height: 12),
                   AppTextField(
                     controller: noteController,
-                    labelText: 'Note (optional)',
+                    labelText: 'Note',
                     icon: Icons.edit_note_outlined,
                     maxLines: 2,
                   ),
@@ -440,14 +439,6 @@ class _EmiScheduleBody extends ConsumerWidget {
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Pass-through'),
-                      subtitle: Text(
-                        coversCard
-                            ? 'Collect and forward. Covers their part of the card. Available stays the same.'
-                            : 'Not my money · won’t change Available',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.textSecondary,
-                        ),
-                      ),
                       value: passThrough,
                       activeThumbColor: context.emiColor,
                       onChanged: coversCard
