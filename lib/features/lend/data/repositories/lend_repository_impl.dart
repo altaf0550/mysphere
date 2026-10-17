@@ -150,6 +150,7 @@ class LendRepositoryImpl implements LendRepository {
       contactPhone: m['contactPhone'] as String?,
       creditCardId: m['creditCardId'] as String?,
       linkedBorrowedRecordId: m['linkedBorrowedRecordId'] as String?,
+      purposeGroup: m['purposeGroup'] as String?,
     );
     return _migrateRecordIfNeeded(record);
   }
@@ -223,5 +224,6 @@ class LendRepositoryImpl implements LendRepository {
     contactPhone: record.contactPhone,
     creditCardId: record.creditCardId,
     linkedBorrowedRecordId: record.linkedBorrowedRecordId,
+    purposeGroup: record.purposeGroup,
   );
 }

@@ -15,6 +15,7 @@ import 'package:mysphere/core/widgets/app_snack.dart';
 import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/month_year_picker.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
+import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 import 'package:mysphere/features/recurring/presentation/providers/recurring_provider.dart';
 import 'package:mysphere/features/transactions/domain/entities/transaction.dart';
 import 'package:mysphere/features/transactions/presentation/providers/transaction_provider.dart';
@@ -31,9 +32,10 @@ class TransactionsScreen extends ConsumerWidget {
     final filter = ref.watch(transactionFilterProvider);
     final month = ref.watch(selectedMonthProvider);
     final money = ref.watch(currencyFormatterProvider);
+    final recurringOn = ref.watch(moduleRecurringEnabledProvider);
     final pendingMonthly = ref.watch(pendingRecurringForMonthProvider);
     final duplicateIncome = ref.watch(duplicateIncomeForMonthProvider);
-    ref.watch(recurringAutoReconcileProvider);
+    if (recurringOn) ref.watch(recurringAutoReconcileProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -120,7 +122,9 @@ class TransactionsScreen extends ConsumerWidget {
                   ),
                 ),
               ],
-              if (filter == null && pendingMonthly.isNotEmpty) ...[
+              if (recurringOn &&
+                  filter == null &&
+                  pendingMonthly.isNotEmpty) ...[
                 AppGap.sm,
                 Padding(
                   padding: const EdgeInsets.symmetric(

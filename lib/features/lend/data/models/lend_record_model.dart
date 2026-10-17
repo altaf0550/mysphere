@@ -28,6 +28,7 @@ Map<String, dynamic> lendRecordToMap({
   String? contactPhone,
   String? creditCardId,
   String? linkedBorrowedRecordId,
+  String? purposeGroup,
 }) {
   return {
     'uuid': uuid,
@@ -55,6 +56,8 @@ Map<String, dynamic> lendRecordToMap({
     if (creditCardId != null) 'creditCardId': creditCardId,
     if (linkedBorrowedRecordId != null)
       'linkedBorrowedRecordId': linkedBorrowedRecordId,
+    if (purposeGroup != null && purposeGroup.trim().isNotEmpty)
+      'purposeGroup': purposeGroup.trim(),
   };
 }
 

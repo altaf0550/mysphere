@@ -4,11 +4,15 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mysphere/app/theme/app_motion.dart';
 import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
 import 'package:mysphere/core/constants/app_icons.dart';
+import 'package:mysphere/core/l10n/app_copy.dart';
+import 'package:mysphere/features/modules/domain/app_feature_module.dart';
+import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 
 class FabAboveBottomNavLocation extends FloatingActionButtonLocation {
   const FabAboveBottomNavLocation();
@@ -286,11 +290,16 @@ class QuickActionSheet {
   }
 }
 
-class _QuickActionSheetContent extends StatelessWidget {
+class _QuickActionSheetContent extends ConsumerWidget {
   const _QuickActionSheetContent();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lendOn = ref.watch(moduleLendEnabledProvider);
+    final investOn = ref.watch(moduleInvestmentsEnabledProvider);
+    final cadence = ref.watch(incomeCadenceProvider);
+    final copy = ref.watch(appCopyProvider);
+
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       decoration: BoxDecoration(
@@ -318,10 +327,10 @@ class _QuickActionSheetContent extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Quick Add', style: Theme.of(context).textTheme.titleLarge),
+              Text(copy.quickAdd, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 4),
               Text(
-                'Choose what you want to record',
+                copy.quickAddHint,
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: context.textSecondary),
@@ -332,8 +341,8 @@ class _QuickActionSheetContent extends StatelessWidget {
                   Expanded(
                     child: _QuickActionTile(
                       icon: AppIcons.arrowUpRight,
-                      label: 'Income',
-                      subtitle: 'Salary, business',
+                      label: copy.income,
+                      subtitle: cadence.quickAddIncomeSubtitle,
                       color: context.inflowColor,
                       onTap: () {
                         Navigator.pop(context);
@@ -345,7 +354,7 @@ class _QuickActionSheetContent extends StatelessWidget {
                   Expanded(
                     child: _QuickActionTile(
                       icon: AppIcons.trendingDown,
-                      label: 'Expense',
+                      label: copy.expense,
                       subtitle: 'Bills, shopping',
                       color: context.outflowColor,
                       onTap: () {
@@ -356,36 +365,42 @@ class _QuickActionSheetContent extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _QuickActionTile(
-                      icon: AppIcons.lend,
-                      label: 'Split & Lend',
-                      subtitle: 'Cash, EMI, card',
-                      color: context.portfolioColor,
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.push('/lend');
-                      },
+              if (lendOn || investOn) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: lendOn
+                          ? _QuickActionTile(
+                              icon: AppIcons.lend,
+                              label: 'Split & Lend',
+                              subtitle: 'Cash, EMI, card',
+                              color: context.portfolioColor,
+                              onTap: () {
+                                Navigator.pop(context);
+                                context.push('/lend');
+                              },
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _QuickActionTile(
-                      icon: AppIcons.portfolio,
-                      label: 'Investment',
-                      subtitle: 'MF, stocks, chit',
-                      color: context.emiColor,
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.push('/investments');
-                      },
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: investOn
+                          ? _QuickActionTile(
+                              icon: AppIcons.portfolio,
+                              label: 'Investment',
+                              subtitle: 'MF, stocks, chit',
+                              color: context.emiColor,
+                              onTap: () {
+                                Navigator.pop(context);
+                                context.push('/investments');
+                              },
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

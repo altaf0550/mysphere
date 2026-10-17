@@ -55,6 +55,9 @@ class LendRecordTile extends ConsumerWidget {
         '${record.personName} pays you · you pay ${vendor.personName}'
       else ...[
         record.isLent ? 'Owes you' : 'You owe',
+        if (record.purposeGroup != null &&
+            record.purposeGroup!.trim().isNotEmpty)
+          record.purposeGroup!.trim(),
         if (record.itemName != null && record.itemName!.trim().isNotEmpty)
           record.itemName!.trim(),
         lendKindLabel(record.kind),

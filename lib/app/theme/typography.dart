@@ -77,6 +77,8 @@ _font(String family) {
       return GoogleFonts.outfit;
     case 'Roboto':
       return GoogleFonts.roboto;
+    case 'Noto Sans':
+      return GoogleFonts.notoSans;
     case 'Plus Jakarta Sans':
     default:
       return GoogleFonts.plusJakartaSans;

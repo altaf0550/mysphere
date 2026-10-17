@@ -14,8 +14,12 @@ class AppConstants {
     'Inter',
     'Plus Jakarta Sans',
     'Outfit',
+    'Noto Sans',
     'Roboto',
   ];
+
+  /// Better glyph coverage for Hindi / Telugu / Bengali / Urdu / Arabic.
+  static const scriptSafeFont = 'Noto Sans';
 }
 
 enum TransactionType { income, expense, transfer }

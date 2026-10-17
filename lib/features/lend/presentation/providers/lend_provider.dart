@@ -105,6 +105,7 @@ bool matchesLendSearch(LendRecord record, String query) {
   final haystack = [
     record.personName,
     record.itemName ?? '',
+    record.purposeGroup ?? '',
     record.note ?? '',
     lendKindLabel(record.kind),
     direction,
@@ -120,6 +121,7 @@ class LendListFilter {
     this.kind,
     this.direction,
     this.status,
+    this.purposeGroup,
     this.overdueOnly = false,
     this.dueThisMonthOnly = false,
     this.linkedToCardOnly = false,
@@ -128,6 +130,7 @@ class LendListFilter {
   final LendRecordKind? kind;
   final LendDirection? direction;
   final LendStatus? status;
+  final String? purposeGroup;
   final bool overdueOnly;
   final bool dueThisMonthOnly;
   final bool linkedToCardOnly;
@@ -136,6 +139,7 @@ class LendListFilter {
   bool get isActive =>
       kind != null ||
       direction != null ||
+      (purposeGroup != null && purposeGroup!.trim().isNotEmpty) ||
       overdueOnly ||
       dueThisMonthOnly ||
       linkedToCardOnly;
@@ -143,6 +147,7 @@ class LendListFilter {
   int get activeCount =>
       (kind != null ? 1 : 0) +
       (direction != null ? 1 : 0) +
+      (purposeGroup != null && purposeGroup!.trim().isNotEmpty ? 1 : 0) +
       (overdueOnly ? 1 : 0) +
       (dueThisMonthOnly ? 1 : 0) +
       (linkedToCardOnly ? 1 : 0);
@@ -155,17 +160,22 @@ class LendListFilter {
     LendRecordKind? kind,
     LendDirection? direction,
     LendStatus? status,
+    String? purposeGroup,
     bool? overdueOnly,
     bool? dueThisMonthOnly,
     bool? linkedToCardOnly,
     bool clearKind = false,
     bool clearDirection = false,
     bool clearStatus = false,
+    bool clearPurposeGroup = false,
   }) {
     return LendListFilter(
       kind: clearKind ? null : (kind ?? this.kind),
       direction: clearDirection ? null : (direction ?? this.direction),
       status: clearStatus ? null : (status ?? this.status),
+      purposeGroup: clearPurposeGroup
+          ? null
+          : (purposeGroup ?? this.purposeGroup),
       overdueOnly: overdueOnly ?? this.overdueOnly,
       dueThisMonthOnly: dueThisMonthOnly ?? this.dueThisMonthOnly,
       linkedToCardOnly: linkedToCardOnly ?? this.linkedToCardOnly,
@@ -178,6 +188,7 @@ class LendListFilter {
         other.kind == kind &&
         other.direction == direction &&
         other.status == status &&
+        other.purposeGroup == purposeGroup &&
         other.overdueOnly == overdueOnly &&
         other.dueThisMonthOnly == dueThisMonthOnly &&
         other.linkedToCardOnly == linkedToCardOnly;
@@ -188,6 +199,7 @@ class LendListFilter {
     kind,
     direction,
     status,
+    purposeGroup,
     overdueOnly,
     dueThisMonthOnly,
     linkedToCardOnly,
@@ -200,10 +212,26 @@ bool matchesLendFilter(LendRecord record, LendListFilter filter) {
     return false;
   }
   if (filter.status != null && record.status != filter.status) return false;
+  final groupFilter = filter.purposeGroup?.trim().toLowerCase();
+  if (groupFilter != null && groupFilter.isNotEmpty) {
+    final group = record.purposeGroup?.trim().toLowerCase() ?? '';
+    if (group != groupFilter) return false;
+  }
   if (filter.overdueOnly && !record.isScheduleOverdue) return false;
   if (filter.dueThisMonthOnly && !record.isDueThisMonth) return false;
   if (filter.linkedToCardOnly && !record.hasLinkedCard) return false;
   return true;
+}
+
+/// Distinct purpose groups from current records (for chips / AI later).
+List<String> purposeGroupsFrom(List<LendRecord> records) {
+  final set = <String>{};
+  for (final r in records) {
+    final g = r.purposeGroup?.trim();
+    if (g != null && g.isNotEmpty) set.add(g);
+  }
+  final list = set.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  return list;
 }
 
 final filteredLendRecordsProvider = Provider<AsyncValue<List<LendRecord>>>((
@@ -323,6 +351,7 @@ class LendController extends AsyncNotifier<void> {
     required LendDirection direction,
     LendRecordKind kind = LendRecordKind.cash,
     String? itemName,
+    String? purposeGroup,
     double? monthlyEmiAmount,
     int? totalInstallments,
     DateTime? startDate,
@@ -394,6 +423,7 @@ class LendController extends AsyncNotifier<void> {
         );
       });
     }
+    final group = purposeGroup?.trim();
     var record = LendRecord(
       uuid: const Uuid().v4(),
       personName: personName.trim(),
@@ -403,6 +433,7 @@ class LendController extends AsyncNotifier<void> {
       status: LendStatus.pending,
       kind: kind,
       itemName: itemName?.trim(),
+      purposeGroup: group == null || group.isEmpty ? null : group,
       monthlyEmiAmount: monthlyEmiAmount,
       totalInstallments: totalInstallments,
       installments: installments,

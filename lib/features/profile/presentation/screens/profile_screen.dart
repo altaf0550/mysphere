@@ -14,6 +14,7 @@ import 'package:mysphere/features/auth/presentation/providers/auth_provider.dart
 import 'package:mysphere/features/auth/presentation/widgets/link_login_methods.dart';
 import 'package:mysphere/features/goals/presentation/providers/sinking_fund_provider.dart';
 import 'package:mysphere/features/lend/presentation/providers/lend_provider.dart';
+import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 import 'package:mysphere/features/profile/presentation/providers/profile_provider.dart';
 import 'package:mysphere/features/profile/presentation/widgets/profile_avatar.dart';
 
@@ -29,6 +30,11 @@ class ProfileScreen extends ConsumerWidget {
     final funds = ref.watch(sinkingFundsProvider);
     final portfolio = ref.watch(portfolioSummaryProvider);
     final money = ref.watch(currencyFormatterProvider);
+    final completion = ref.watch(profileCompletionProvider);
+    final lendOn = ref.watch(moduleLendEnabledProvider);
+    final investOn = ref.watch(moduleInvestmentsEnabledProvider);
+    final goalsOn = ref.watch(moduleGoalsEnabledProvider);
+    final reportsOn = ref.watch(moduleReportsEnabledProvider);
 
     final linkedEmail = auth.linkedEmail ?? user?.email;
     final linkedPhone = auth.linkedPhone;
@@ -139,7 +145,7 @@ class ProfileScreen extends ConsumerWidget {
                                 ),
                                 child: Text(
                                   profile.isSetup
-                                      ? 'Tap to edit profile'
+                                      ? 'Profile $completion% complete'
                                       : 'Complete profile setup',
                                   style: Theme.of(context).textTheme.labelMedium
                                       ?.copyWith(fontWeight: FontWeight.w700),
@@ -148,99 +154,137 @@ class ProfileScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        Icon(
-                          AppIcons.chevronRight,
-                          color: context.textSecondary,
+                        SizedBox(
+                          width: 52,
+                          height: 52,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              CircularProgressIndicator(
+                                value: completion / 100,
+                                strokeWidth: 4,
+                                backgroundColor: context.surfaceColor
+                                    .withValues(alpha: 0.35),
+                                color: context.inflowColor,
+                              ),
+                              Text(
+                                '$completion%',
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 18),
                     Row(
                       children: [
-                        Expanded(
-                          child: _ProfileStat(
-                            label: 'Portfolio',
-                            value: portfolio.maybeWhen(
-                              data: (data) =>
-                                  money.format(data.totalValue, compact: true),
-                              orElse: () => '—',
+                        if (investOn)
+                          Expanded(
+                            child: _ProfileStat(
+                              label: 'Portfolio',
+                              value: portfolio.maybeWhen(
+                                data: (data) => money.format(
+                                  data.totalValue,
+                                  compact: true,
+                                ),
+                                orElse: () => '—',
+                              ),
                             ),
                           ),
-                        ),
-                        Expanded(
-                          child: _ProfileStat(
-                            label: 'Lend / Borrow',
-                            value: lends.maybeWhen(
-                              data: (records) => '${records.length}',
-                              orElse: () => '—',
+                        if (lendOn)
+                          Expanded(
+                            child: _ProfileStat(
+                              label: 'Lend / Borrow',
+                              value: lends.maybeWhen(
+                                data: (records) => '${records.length}',
+                                orElse: () => '—',
+                              ),
                             ),
                           ),
-                        ),
-                        Expanded(
-                          child: _ProfileStat(
-                            label: 'Goals',
-                            value: funds.maybeWhen(
-                              data: (items) => '${items.length}',
-                              orElse: () => '—',
+                        if (goalsOn)
+                          Expanded(
+                            child: _ProfileStat(
+                              label: 'Goals',
+                              value: funds.maybeWhen(
+                                data: (items) => '${items.length}',
+                                orElse: () => '—',
+                              ),
                             ),
                           ),
-                        ),
+                        if (!investOn && !lendOn && !goalsOn)
+                          const Expanded(
+                            child: _ProfileStat(
+                              label: 'Setup',
+                              value: 'Simple',
+                            ),
+                          ),
                       ],
                     ),
                   ],
                 ),
               ).animate().fadeIn(duration: 280.ms),
-              const SizedBox(height: 24),
-              _SectionTitle(
-                title: 'Finance Hub',
-                subtitle: 'Go to the areas that affect your monthly cashflow.',
-              ),
-              CustomCard(
-                radius: 24,
-                child: Column(
-                  children: [
-                    _NavigationTile(
-                      icon: AppIcons.lend,
-                      accent: context.inflowColor,
-                      title: 'Split & Lend Tracker',
-                      subtitle: lendSubtitle,
-                      onTap: () => context.push('/lend'),
-                    ),
-                    const Divider(height: 1),
-                    _NavigationTile(
-                      icon: AppIcons.portfolio,
-                      accent: context.portfolioColor,
-                      title: 'Investment Portfolio',
-                      subtitle: portfolioSubtitle,
-                      value: portfolio.maybeWhen(
-                        data: (data) => data.investments.isEmpty
-                            ? 'Open'
-                            : '${data.investments.length} items',
-                        orElse: () => 'Open',
-                      ),
-                      onTap: () => context.push('/investments'),
-                    ),
-                    const Divider(height: 1),
-                    _NavigationTile(
-                      icon: AppIcons.piggyBank,
-                      accent: context.warningColor,
-                      title: 'Sinking Funds',
-                      subtitle: fundsSubtitle,
-                      value: 'Open',
-                      onTap: () => context.push('/sinking-funds'),
-                    ),
-                    const Divider(height: 1),
-                    _NavigationTile(
-                      icon: AppIcons.receipt,
-                      accent: context.inflowColor,
-                      title: 'Statement & audit',
-                      subtitle: 'Bank-style statement and month-end PDF',
-                      value: 'Open',
-                      onTap: () => context.push('/reports'),
-                    ),
-                  ],
+              if (lendOn || investOn || goalsOn || reportsOn) ...[
+                const SizedBox(height: 24),
+                _SectionTitle(
+                  title: 'Finance Hub',
+                  subtitle:
+                      'Only the areas you turned on. Change anytime in Settings.',
                 ),
-              ),
+                CustomCard(
+                  radius: 24,
+                  child: Column(
+                    children: [
+                      if (lendOn)
+                        _NavigationTile(
+                          icon: AppIcons.lend,
+                          accent: context.inflowColor,
+                          title: 'Split & Lend Tracker',
+                          subtitle: lendSubtitle,
+                          onTap: () => context.push('/lend'),
+                        ),
+                      if (lendOn && (investOn || goalsOn || reportsOn))
+                        const Divider(height: 1),
+                      if (investOn)
+                        _NavigationTile(
+                          icon: AppIcons.portfolio,
+                          accent: context.portfolioColor,
+                          title: 'Investment Portfolio',
+                          subtitle: portfolioSubtitle,
+                          value: portfolio.maybeWhen(
+                            data: (data) => data.investments.isEmpty
+                                ? 'Open'
+                                : '${data.investments.length} items',
+                            orElse: () => 'Open',
+                          ),
+                          onTap: () => context.push('/investments'),
+                        ),
+                      if (investOn && (goalsOn || reportsOn))
+                        const Divider(height: 1),
+                      if (goalsOn)
+                        _NavigationTile(
+                          icon: AppIcons.piggyBank,
+                          accent: context.warningColor,
+                          title: 'Sinking Funds',
+                          subtitle: fundsSubtitle,
+                          value: 'Open',
+                          onTap: () => context.push('/sinking-funds'),
+                        ),
+                      if (goalsOn && reportsOn) const Divider(height: 1),
+                      if (reportsOn)
+                        _NavigationTile(
+                          icon: AppIcons.receipt,
+                          accent: context.inflowColor,
+                          title: 'Statement & audit',
+                          subtitle: 'Bank-style statement and month-end PDF',
+                          value: 'Open',
+                          onTap: () => context.push('/reports'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               _SectionTitle(
                 title: 'Tools',

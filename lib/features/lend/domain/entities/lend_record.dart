@@ -30,6 +30,7 @@ class LendRecord {
     this.contactPhone,
     this.creditCardId,
     this.linkedBorrowedRecordId,
+    this.purposeGroup,
     this.id,
   });
 
@@ -42,6 +43,9 @@ class LendRecord {
   final LendStatus status;
   final LendRecordKind kind;
   final String? itemName;
+
+  /// Optional label that groups related borrows (e.g. "House") for future AI planning.
+  final String? purposeGroup;
   final double? monthlyEmiAmount;
   final int? totalInstallments;
   final int paidInstallments;
@@ -253,6 +257,7 @@ class LendRecord {
     String? contactPhone,
     String? creditCardId,
     String? linkedBorrowedRecordId,
+    String? purposeGroup,
     bool clearItemName = false,
     bool clearNote = false,
     bool clearDueDate = false,
@@ -263,6 +268,7 @@ class LendRecord {
     bool clearContactPhone = false,
     bool clearCreditCardId = false,
     bool clearLinkedBorrowedRecordId = false,
+    bool clearPurposeGroup = false,
   }) {
     return LendRecord(
       id: id,
@@ -274,6 +280,9 @@ class LendRecord {
       status: status ?? this.status,
       kind: kind ?? this.kind,
       itemName: clearItemName ? null : (itemName ?? this.itemName),
+      purposeGroup: clearPurposeGroup
+          ? null
+          : (purposeGroup ?? this.purposeGroup),
       monthlyEmiAmount: clearMonthlyEmi
           ? null
           : (monthlyEmiAmount ?? this.monthlyEmiAmount),
