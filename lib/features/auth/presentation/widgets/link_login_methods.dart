@@ -250,7 +250,7 @@ class _LinkPhoneSheetState extends ConsumerState<_LinkPhoneSheet> {
           .save(
             displayName: profile.displayName.isEmpty
                 ? (ref.read(authControllerProvider).currentUser?.displayName ??
-                      'My Sphere User')
+                      'mpaise User')
                 : profile.displayName,
             email:
                 profile.email ?? ref.read(authControllerProvider).linkedEmail,
@@ -445,7 +445,7 @@ class _LinkEmailSheetState extends ConsumerState<_LinkEmailSheet> {
         .save(
           displayName: profile.displayName.isEmpty
               ? (ref.read(authControllerProvider).currentUser?.displayName ??
-                    'My Sphere User')
+                    'mpaise User')
               : profile.displayName,
           email: email,
           phone: profile.phone ?? ref.read(authControllerProvider).linkedPhone,

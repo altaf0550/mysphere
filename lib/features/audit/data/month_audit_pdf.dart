@@ -15,7 +15,7 @@ class MonthAuditPdf {
     final fonts = await AppPdfTheme.load();
     final doc = pw.Document(
       title: '${_monthName(audit.month)} ${audit.month.year} month-end audit',
-      author: 'My Sphere',
+      author: 'mpaise',
       theme: fonts.data,
     );
     final date = DateFormat('d MMM yyyy');
@@ -48,7 +48,7 @@ class MonthAuditPdf {
             style: fonts.text(size: 10, color: AppPdfTheme.muted),
           ),
           pw.Text(
-            '${audit.ownerName.isEmpty ? 'My Sphere' : audit.ownerName}  ·  Generated ${dateTime.format(audit.generatedAt)}  ·  ${audit.currencyCode}',
+            '${audit.ownerName.isEmpty ? 'mpaise' : audit.ownerName}  ·  Generated ${dateTime.format(audit.generatedAt)}  ·  ${audit.currencyCode}',
             style: fonts.text(size: 9, color: AppPdfTheme.muted),
           ),
           if (!audit.isClosed) ...[
@@ -242,7 +242,7 @@ class MonthAuditPdf {
       child: pw.Row(
         children: [
           pw.Text(
-            'My Sphere',
+            'mpaise',
             style: fonts.text(size: 11, heavy: true, color: AppPdfTheme.teal),
           ),
           pw.Spacer(),

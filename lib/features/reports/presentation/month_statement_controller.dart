@@ -51,7 +51,7 @@ class MonthStatementController {
         bytes: bytes,
         fileName: '${statement.fileStem}.pdf',
         folderName: 'Statements',
-        subject: 'My Sphere · ${_monthTitle(month)} statement',
+        subject: 'mpaise · ${_monthTitle(month)} statement',
         text:
             'Account statement for ${_monthTitle(month)}, ${AppDateUtils.full(statement.periodStart)} to ${AppDateUtils.full(statement.periodEnd)}.',
         shareOrigin: shareOrigin,

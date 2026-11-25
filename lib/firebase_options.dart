@@ -1,4 +1,8 @@
-// File generated manually for MySphere Firebase project mysphere-d29f7.
+// File generated manually for Firebase project mysphere-d29f7.
+// WARNING: Android applicationId / iOS bundle id are now com.mpaise.mpaise.
+// Re-register apps in Firebase Console and replace google-services.json,
+// GoogleService-Info.plist, and regenerate this file (flutterfire configure).
+// iosBundleId below still reflects the OLD registered app until you do.
 // ignore_for_file: lines_longer_than_80_chars
 
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;

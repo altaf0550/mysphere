@@ -202,7 +202,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
               child: AnimatedButton(
                 label: _page == _pageCount - 1
-                    ? copy.startMySphere
+                    ? copy.startMpaise
                     : copy.continueLabel,
                 isLoading: _saving,
                 onPressed: _goNext,

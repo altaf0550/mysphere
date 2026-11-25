@@ -84,7 +84,7 @@ class MonthAuditController {
         bytes: bytes,
         fileName: '${audit.fileStem}.pdf',
         folderName: 'MonthAudits',
-        subject: 'My Sphere · ${_monthTitle(month)} month-end audit',
+        subject: 'mpaise · ${_monthTitle(month)} month-end audit',
         text:
             'Month-end audit for ${_monthTitle(month)}, closing ${AppDateUtils.lastDayLabel(month)}.',
         shareOrigin: shareOrigin,

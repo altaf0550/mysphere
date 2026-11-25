@@ -8,8 +8,8 @@ import 'package:mysphere/features/modules/domain/app_feature_module.dart';
 import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
 
-class MySphereApp extends ConsumerWidget {
-  const MySphereApp({super.key});
+class MpaiseApp extends ConsumerWidget {
+  const MpaiseApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

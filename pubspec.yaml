@@ -1,5 +1,5 @@
 name: mysphere
-description: MySphere - Money Manager. Your Life. Organized.
+description: mpaise - Money Manager. Your Life. Organized.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -52,19 +52,19 @@ flutter_launcher_icons:
   android: true
   ios: true
   image_path: assets/images/app_icon.png
-  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_background: "#FFF8EC"
   adaptive_icon_foreground: assets/images/app_icon_no_bg.png
   remove_alpha_ios: true
 
 flutter_native_splash:
-  color: "#F8F9FA"
+  color: "#FFF8EC"
   image: assets/images/splash_logo_light.png
-  color_dark: "#0F172A"
+  color_dark: "#161A2E"
   image_dark: assets/images/splash_logo_dark.png
   android_12:
-    color: "#F8F9FA"
+    color: "#FFF8EC"
     image: assets/images/splash_logo_light.png
-    color_dark: "#0F172A"
+    color_dark: "#161A2E"
     image_dark: assets/images/splash_logo_dark.png
   ios: true
   android: true
@@ -74,5 +74,6 @@ flutter:
   assets:
     - assets/images/
     - assets/fonts/
+    - assets/brand/
     - assets/brands/networks/
     - assets/brands/banks/

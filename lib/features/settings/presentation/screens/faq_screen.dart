@@ -335,11 +335,11 @@ class _FaqItem {
 
 const _faqs = <_FaqItem>[
   _FaqItem(
-    question: 'What is My Sphere?',
+    question: 'What is mpaise?',
     searchText: 'app overview money manager finance personal dashboard',
     answer: [
       _FaqParagraph(
-        'My Sphere is a **personal money management app** that helps you track salary, expenses, lending, borrowing, credit cards, SIPs, investments, goals, and monthly cashflow in one place.',
+        'mpaise is a **personal money management app** that helps you track salary, expenses, lending, borrowing, credit cards, SIPs, investments, goals, and monthly cashflow in one place.',
       ),
       _FaqGuide(
         'Think of it as a **money control room**. You enter what happened, and the app tells you how much is still available for the month.',
@@ -367,7 +367,7 @@ const _faqs = <_FaqItem>[
     searchText: 'bank balance available difference not same',
     answer: [
       _FaqParagraph(
-        'No. **Bank balance** is what the bank shows. **Available** is your monthly planning number inside My Sphere.',
+        'No. **Bank balance** is what the bank shows. **Available** is your monthly planning number inside mpaise.',
       ),
       _FaqBulletList([
         'Your bank may include old savings, deposits, or money kept for future use.',
@@ -442,7 +442,7 @@ const _faqs = <_FaqItem>[
         'Use **Monthly** when the same amount comes in or goes out every month — salary, rent, subscriptions, and similar.',
       ),
       _FaqBulletList([
-        'When you save it, My Sphere remembers the item for future months.',
+        'When you save it, mpaise remembers the item for future months.',
         'At the start of a fresh month, open **Preview this month** (Home, Records, or Settings → Monthly income & bills) to **approve** or **skip** each item before it hits your actual records.',
         'Change or pause monthly items anytime under **Settings → Monthly income & bills**.',
       ]),

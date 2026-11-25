@@ -31,7 +31,7 @@ class AppCopy {
 
   // —— Onboarding ——
   String get onboardSkipHint => call('onboard_skip_hint');
-  String get startMySphere => call('start_my_sphere');
+  String get startMpaise => call('start_my_sphere');
   String get nameNeededTitle => call('name_needed_title');
   String get nameNeededBody => call('name_needed_body');
   String get welcomeEyebrow => call('welcome_eyebrow');
@@ -91,11 +91,11 @@ class AppCopy {
     'add_record': 'Add Record',
     'edit_record': 'Edit Record',
     'onboard_skip_hint': 'Skip',
-    'start_my_sphere': 'Start My Sphere',
+    'start_my_sphere': 'Start mpaise',
     'name_needed_title': 'Name needed',
     'name_needed_body': 'Enter your full name, or tap Skip.',
     'welcome_eyebrow': 'Welcome',
-    'welcome_title': 'Make My Sphere yours',
+    'welcome_title': 'Make mpaise yours',
     'welcome_subtitle':
         'A short setup — skip anytime. You can change this later in Settings.',
     'full_name': 'Full name',
@@ -147,11 +147,11 @@ class AppCopy {
     'expense': 'खर्च',
     'add_record': 'रिकॉर्ड जोड़ें',
     'edit_record': 'रिकॉर्ड बदलें',
-    'start_my_sphere': 'My Sphere शुरू करें',
+    'start_my_sphere': 'mpaise शुरू करें',
     'name_needed_title': 'नाम ज़रूरी है',
     'name_needed_body': 'पूरा नाम लिखें, या छोड़ें पर टैप करें।',
     'welcome_eyebrow': 'स्वागत',
-    'welcome_title': 'My Sphere को अपना बनाएँ',
+    'welcome_title': 'mpaise को अपना बनाएँ',
     'welcome_subtitle':
         'छोटा सेटअप — कभी भी छोड़ सकते हैं। बाद में सेटिंग्स में बदल सकते हैं।',
     'full_name': 'पूरा नाम',
@@ -202,11 +202,11 @@ class AppCopy {
     'expense': 'ఖర్చు',
     'add_record': 'రికార్డ్ జోడించు',
     'edit_record': 'రికార్డ్ మార్చు',
-    'start_my_sphere': 'My Sphere ప్రారంభించు',
+    'start_my_sphere': 'mpaise ప్రారంభించు',
     'name_needed_title': 'పేరు అవసరం',
     'name_needed_body': 'పూర్తి పేరు రాయండి, లేదా దాటవేయి నొక్కండి.',
     'welcome_eyebrow': 'స్వాగతం',
-    'welcome_title': 'My Sphere ని మీదిగా చేసుకోండి',
+    'welcome_title': 'mpaise ని మీదిగా చేసుకోండి',
     'welcome_subtitle':
         'చిన్న సెటప్ — ఎప్పుడైనా దాటవేయవచ్చు. తర్వాత సెట్టింగ్స్‌లో మార్చవచ్చు.',
     'full_name': 'పూర్తి పేరు',
@@ -257,11 +257,11 @@ class AppCopy {
     'expense': 'খরচ',
     'add_record': 'রেকর্ড যোগ',
     'edit_record': 'রেকর্ড সম্পাদনা',
-    'start_my_sphere': 'My Sphere শুরু',
+    'start_my_sphere': 'mpaise শুরু',
     'name_needed_title': 'নাম দরকার',
     'name_needed_body': 'পুরো নাম লিখুন, অথবা এড়িয়ে যান ট্যাপ করুন।',
     'welcome_eyebrow': 'স্বাগতম',
-    'welcome_title': 'My Sphere কে নিজের করুন',
+    'welcome_title': 'mpaise কে নিজের করুন',
     'welcome_subtitle':
         'ছোট সেটআপ — যেকোনো সময় এড়িয়ে যেতে পারেন। পরে সেটিংসে বদলাতে পারবেন।',
     'full_name': 'পুরো নাম',
@@ -311,11 +311,11 @@ class AppCopy {
     'expense': 'خرچ',
     'add_record': 'ریکارڈ شامل کریں',
     'edit_record': 'ریکارڈ تبدیل کریں',
-    'start_my_sphere': 'My Sphere شروع کریں',
+    'start_my_sphere': 'mpaise شروع کریں',
     'name_needed_title': 'نام درکار ہے',
     'name_needed_body': 'پورا نام لکھیں، یا چھوڑیں پر ٹیپ کریں۔',
     'welcome_eyebrow': 'خوش آمدید',
-    'welcome_title': 'My Sphere کو اپنا بنائیں',
+    'welcome_title': 'mpaise کو اپنا بنائیں',
     'welcome_subtitle':
         'مختصر سیٹ اپ — کسی بھی وقت چھوڑ سکتے ہیں۔ بعد میں سیٹنگز میں بدل سکتے ہیں۔',
     'full_name': 'پورا نام',
@@ -365,11 +365,11 @@ class AppCopy {
     'expense': 'مصروف',
     'add_record': 'إضافة سجل',
     'edit_record': 'تعديل السجل',
-    'start_my_sphere': 'ابدأ My Sphere',
+    'start_my_sphere': 'ابدأ mpaise',
     'name_needed_title': 'الاسم مطلوب',
     'name_needed_body': 'أدخل اسمك الكامل، أو اضغط تخطّي.',
     'welcome_eyebrow': 'مرحبًا',
-    'welcome_title': 'اجعل My Sphere خاصًا بك',
+    'welcome_title': 'اجعل mpaise خاصًا بك',
     'welcome_subtitle':
         'إعداد قصير — يمكنك التخطي في أي وقت. غيّره لاحقًا من الإعدادات.',
     'full_name': 'الاسم الكامل',

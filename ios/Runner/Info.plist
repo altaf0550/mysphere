@@ -7,7 +7,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>My Sphere</string>
+		<string>mpaise</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -15,17 +15,43 @@
 		<key>CFBundleInfoDictionaryVersion</key>
 		<string>6.0</string>
 		<key>CFBundleName</key>
-		<string>mysphere</string>
+		<string>mpaise</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>
 		<string>$(FLUTTER_BUILD_NAME)</string>
 		<key>CFBundleSignature</key>
 		<string>????</string>
+		<key>CFBundleURLTypes</key>
+		<array>
+			<dict>
+				<key>CFBundleTypeRole</key>
+				<string>Editor</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>com.googleusercontent.apps.1044243759758-e2vpl8va1krndbs3kpi45lvi5n0rq1ml</string>
+				</array>
+			</dict>
+		</array>
 		<key>CFBundleVersion</key>
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
+		<key>GIDClientID</key>
+		<string>1044243759758-e2vpl8va1krndbs3kpi45lvi5n0rq1ml.apps.googleusercontent.com</string>
+		<key>GIDServerClientID</key>
+		<string>1044243759758-em5u25j056sa180pq4d2ck4oqg895c9q.apps.googleusercontent.com</string>
+		<key>LSApplicationQueriesSchemes</key>
+		<array>
+			<string>whatsapp</string>
+			<string>https</string>
+		</array>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
+		<key>LSSupportsOpeningDocumentsInPlace</key>
+		<true/>
+		<key>NSContactsUsageDescription</key>
+		<string>mpaise lets you pick a phone number from Contacts for WhatsApp reminders.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>mpaise needs access to your photo library so you can set a profile picture.</string>
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>
@@ -49,10 +75,19 @@
 		</dict>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
+		<key>UIBackgroundModes</key>
+		<array>
+			<string>remote-notification</string>
+			<string>fetch</string>
+		</array>
+		<key>UIFileSharingEnabled</key>
+		<true/>
 		<key>UILaunchStoryboardName</key>
 		<string>LaunchScreen</string>
 		<key>UIMainStoryboardFile</key>
 		<string>Main</string>
+		<key>UIStatusBarHidden</key>
+		<false/>
 		<key>UISupportedInterfaceOrientations</key>
 		<array>
 			<string>UIInterfaceOrientationPortrait</string>
@@ -65,41 +100,6 @@
 			<string>UIInterfaceOrientationPortraitUpsideDown</string>
 			<string>UIInterfaceOrientationLandscapeLeft</string>
 			<string>UIInterfaceOrientationLandscapeRight</string>
-		</array>
-		<key>UIStatusBarHidden</key>
-		<false/>
-		<key>UIFileSharingEnabled</key>
-		<true/>
-		<key>LSSupportsOpeningDocumentsInPlace</key>
-		<true/>
-		<key>LSApplicationQueriesSchemes</key>
-		<array>
-			<string>whatsapp</string>
-			<string>https</string>
-		</array>
-		<key>NSPhotoLibraryUsageDescription</key>
-		<string>MySphere needs access to your photo library so you can set a profile picture.</string>
-		<key>NSContactsUsageDescription</key>
-		<string>MySphere lets you pick a phone number from Contacts for WhatsApp reminders.</string>
-		<key>GIDClientID</key>
-		<string>1044243759758-e2vpl8va1krndbs3kpi45lvi5n0rq1ml.apps.googleusercontent.com</string>
-		<key>GIDServerClientID</key>
-		<string>1044243759758-em5u25j056sa180pq4d2ck4oqg895c9q.apps.googleusercontent.com</string>
-		<key>CFBundleURLTypes</key>
-		<array>
-			<dict>
-				<key>CFBundleTypeRole</key>
-				<string>Editor</string>
-				<key>CFBundleURLSchemes</key>
-				<array>
-					<string>com.googleusercontent.apps.1044243759758-e2vpl8va1krndbs3kpi45lvi5n0rq1ml</string>
-				</array>
-			</dict>
-		</array>
-		<key>UIBackgroundModes</key>
-		<array>
-			<string>remote-notification</string>
-			<string>fetch</string>
 		</array>
 	</dict>
 </plist>

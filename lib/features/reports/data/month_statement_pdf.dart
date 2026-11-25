@@ -15,7 +15,7 @@ class MonthStatementPdf {
     final fonts = await AppPdfTheme.load();
     final doc = pw.Document(
       title: '${_monthName(statement.month)} ${statement.month.year} statement',
-      author: 'My Sphere',
+      author: 'mpaise',
       theme: fonts.data,
     );
     final date = DateFormat('dd MMM yyyy');
@@ -48,7 +48,7 @@ class MonthStatementPdf {
             style: fonts.text(size: 10, color: AppPdfTheme.muted),
           ),
           pw.Text(
-            '${statement.ownerName.isEmpty ? 'My Sphere' : statement.ownerName}  ·  Generated ${dateTime.format(statement.generatedAt)}  ·  ${statement.currencyCode}',
+            '${statement.ownerName.isEmpty ? 'mpaise' : statement.ownerName}  ·  Generated ${dateTime.format(statement.generatedAt)}  ·  ${statement.currencyCode}',
             style: fonts.text(size: 9, color: AppPdfTheme.muted),
           ),
           pw.SizedBox(height: 14),
@@ -178,7 +178,7 @@ class MonthStatementPdf {
       child: pw.Row(
         children: [
           pw.Text(
-            'My Sphere',
+            'mpaise',
             style: fonts.text(size: 11, heavy: true, color: AppPdfTheme.teal),
           ),
           pw.Spacer(),

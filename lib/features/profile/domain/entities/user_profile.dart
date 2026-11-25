@@ -66,7 +66,7 @@ class UserProfile {
 
   String get initials {
     final parts = displayName.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty || parts.first.isEmpty) return 'MS';
+    if (parts.isEmpty || parts.first.isEmpty) return 'MP';
     if (parts.length == 1) {
       return parts.first.substring(0, 1).toUpperCase();
     }

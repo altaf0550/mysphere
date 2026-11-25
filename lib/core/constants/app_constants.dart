@@ -1,8 +1,8 @@
 class AppConstants {
   AppConstants._();
 
-  static const appName = 'My Sphere';
-  static const storeTitle = 'My Sphere';
+  static const appName = 'mpaise';
+  static const storeTitle = 'mpaise';
   static const tagline = 'Your Life. Organized.';
 
   static const currencySymbol = '₹';

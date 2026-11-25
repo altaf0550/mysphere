@@ -1,4 +1,4 @@
-package com.mysphere.mysphere
+package com.mpaise.mpaise
 
 import io.flutter.embedding.android.FlutterActivity
 

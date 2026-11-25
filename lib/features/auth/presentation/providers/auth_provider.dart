@@ -558,7 +558,7 @@ class AuthController {
       'email-already-in-use' ||
       'provider-already-linked' ||
       'account-exists-with-different-credential' =>
-        'This email/phone is already used by another My Sphere account.\n\n'
+        'This email/phone is already used by another mpaise account.\n\n'
             'Sign into that account, or keep using this one. '
             'To merge money data from both accounts, contact support with both login details.',
       'requires-recent-login' =>
