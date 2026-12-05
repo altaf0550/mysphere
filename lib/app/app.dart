@@ -4,6 +4,7 @@ import 'package:mysphere/app/router/app_router.dart';
 import 'package:mysphere/app/theme/app_breakpoints.dart';
 import 'package:mysphere/app/theme/app_theme.dart';
 import 'package:mysphere/core/constants/app_constants.dart';
+import 'package:mysphere/core/widgets/mpaise_lottie.dart';
 import 'package:mysphere/features/modules/domain/app_feature_module.dart';
 import 'package:mysphere/features/modules/presentation/providers/feature_modules_provider.dart';
 import 'package:mysphere/features/settings/presentation/providers/app_settings_providers.dart';
@@ -31,16 +32,16 @@ class MpaiseApp extends ConsumerWidget {
       theme: AppTheme.light(effectiveFont),
       darkTheme: AppTheme.dark(effectiveFont),
       locale: localeOption.locale,
-      supportedLocales: [
-        for (final o in AppLocaleOption.all) o.locale,
-      ],
+      supportedLocales: [for (final o in AppLocaleOption.all) o.locale],
       routerConfig: router,
       builder: (context, child) {
-        return MediaQuery.withClampedTextScaling(
-          maxScaleFactor: AppBreakpoints.maxTextScale,
-          child: Directionality(
-            textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
-            child: child ?? const SizedBox.shrink(),
+        return MpaiseSplashGate(
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: AppBreakpoints.maxTextScale,
+            child: Directionality(
+              textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },

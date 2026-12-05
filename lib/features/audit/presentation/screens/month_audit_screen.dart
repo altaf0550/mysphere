@@ -8,6 +8,7 @@ import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/widgets/app_async_view.dart';
+import 'package:mysphere/core/widgets/mpaise_lottie.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/audit/domain/month_audit.dart';
 import 'package:mysphere/features/audit/presentation/month_audit_controller.dart';
@@ -42,11 +43,7 @@ class _MonthAuditScreenState extends ConsumerState<MonthAuditScreen> {
             tooltip: 'Download PDF',
             onPressed: _busy ? null : _download,
             icon: _busy
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const MpaiseLottie(MpaiseMotion.button, size: 20)
                 : const Icon(Icons.file_download_outlined),
           ),
         ],

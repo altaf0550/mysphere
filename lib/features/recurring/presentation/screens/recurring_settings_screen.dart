@@ -8,6 +8,7 @@ import 'package:mysphere/core/constants/labels.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/mpaise_lottie.dart';
 import 'package:mysphere/core/widgets/app_sheet.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
@@ -35,7 +36,8 @@ class RecurringSettingsScreen extends ConsumerWidget {
             : null,
       ),
       body: templates.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () =>
+            const Center(child: MpaiseLottie(MpaiseMotion.loader, size: 96)),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -333,10 +335,7 @@ class _TemplateTile extends StatelessWidget {
                 ],
               ),
             ),
-            Switch.adaptive(
-              value: template.active,
-              onChanged: onToggle,
-            ),
+            Switch.adaptive(value: template.active, onChanged: onToggle),
             IconButton(
               tooltip: 'Delete',
               onPressed: onDelete,

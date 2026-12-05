@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mysphere/app/theme/app_motion.dart';
 import 'package:mysphere/app/theme/app_spacing.dart';
 import 'package:mysphere/app/theme/app_theme_extension.dart';
+import 'package:mysphere/core/widgets/mpaise_lottie.dart';
 
 /// Visual weight of a button, which is also its meaning.
 enum AppButtonVariant {
@@ -184,10 +185,10 @@ class _AppButtonState extends State<AppButton> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (widget.isLoading)
-          SizedBox(
-            width: _iconSize,
-            height: _iconSize,
-            child: CircularProgressIndicator(strokeWidth: 2, color: foreground),
+          MpaiseLottie(
+            MpaiseMotion.button,
+            size: widget.size == AppButtonSize.small ? 20 : 24,
+            onDark: filled || context.isDark,
           )
         else if (widget.icon != null)
           Icon(widget.icon, size: _iconSize, color: foreground),

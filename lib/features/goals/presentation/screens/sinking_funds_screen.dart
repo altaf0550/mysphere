@@ -10,6 +10,7 @@ import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/app_async_view.dart';
 import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/mpaise_lottie.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/goals/presentation/providers/sinking_fund_provider.dart';
 import 'package:mysphere/features/goals/presentation/widgets/sinking_fund_card.dart';
@@ -317,13 +318,9 @@ class SinkingFundsScreen extends ConsumerWidget {
                             minimumSize: const Size.fromHeight(48),
                           ),
                           child: deleting
-                              ? SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: context.outflowColor,
-                                  ),
+                              ? const MpaiseLottie(
+                                  MpaiseMotion.button,
+                                  size: 24,
                                 )
                               : const Text('Delete Fund'),
                         ),

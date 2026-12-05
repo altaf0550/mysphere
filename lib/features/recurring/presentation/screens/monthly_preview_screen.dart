@@ -9,6 +9,7 @@ import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/utils/date_utils.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/mpaise_lottie.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 import 'package:mysphere/features/recurring/domain/entities/recurring_template.dart';
@@ -356,10 +357,10 @@ class _PendingTile extends StatelessWidget {
                   onPressed: busy ? null : onApprove,
                   style: FilledButton.styleFrom(backgroundColor: accent),
                   child: busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                      ? const MpaiseLottie(
+                          MpaiseMotion.button,
+                          size: 24,
+                          onDark: true,
                         )
                       : const Text('Approve'),
                 ),

@@ -30,6 +30,28 @@ final needsOnboardingProvider = StateProvider<bool>((ref) => false);
 
 enum EmailAccountType { googleOnly, emailPassword, notFound, ambiguous }
 
+/// Null means the person dismissed the Google sheet. Anything else is a real
+/// rejection and must be shown. GIDSignIn maps some OAuth errors (access_denied)
+/// onto [GoogleSignInExceptionCode.canceled] but keeps the server text.
+String? googleSignInErrorMessage(GoogleSignInException error) {
+  if (error.code == GoogleSignInExceptionCode.canceled &&
+      _googleCancelIsUserDismiss(error.description)) {
+    return null;
+  }
+  final detail = (error.description ?? '').trim();
+  final reason = detail.isEmpty ? error.code.name : detail;
+  return 'Google sign-in failed: $reason';
+}
+
+bool _googleCancelIsUserDismiss(String? description) {
+  final text = (description ?? '').trim().toLowerCase();
+  if (text.isEmpty) return true;
+  return text.contains('user canceled') ||
+      text.contains('user cancelled') ||
+      text.contains('canceled by user') ||
+      text.contains('cancelled by user');
+}
+
 class EmailLookupResult {
   const EmailLookupResult({required this.type, required this.providers});
 
@@ -465,10 +487,14 @@ class AuthController {
       }
 
       final googleUser = await GoogleSignIn.instance.authenticate();
-      final googleAuth = googleUser.authentication;
-      final credential = GoogleAuthProvider.credential(
-        idToken: googleAuth.idToken,
-      );
+      final idToken = googleUser.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        return (
+          'Google sign-in failed: no ID token. The OAuth client for com.mpaise.mpaise did not return one.',
+          false,
+        );
+      }
+      final credential = GoogleAuthProvider.credential(idToken: idToken);
       final cred = await _auth.signInWithCredential(credential);
       final isNew = cred.additionalUserInfo?.isNewUser ?? false;
       await _prepareCloudSession(cred.user, method: 'google');
@@ -476,16 +502,14 @@ class AuthController {
 
       return (null, isNew);
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) return (null, false);
-      return ('Google sign-in failed. Check Firebase Console setup.', false);
+      final message = googleSignInErrorMessage(e);
+      if (message == null) return (null, false);
+      return (message, false);
     } on FirebaseAuthException catch (e) {
-      return (_messageFor(e), false);
+      return (_googleFirebaseMessage(e), false);
     } catch (e, st) {
       await FirebaseCrashlytics.instance.recordError(e, st);
-      return (
-        'Google sign-in failed. Enable Google provider and add SHA-1.',
-        false,
-      );
+      return ('Google sign-in failed: $e', false);
     }
   }
 
@@ -611,6 +635,22 @@ class AuthController {
             ? '${e.message} (${e.code})'
             : 'Phone sign-in failed (${e.code}).',
     };
+  }
+
+  String _googleFirebaseMessage(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'operation-not-allowed':
+        return 'Google sign-in is turned off. In Firebase Console open Authentication → Sign-in method and enable Google.';
+      case 'invalid-credential':
+      case 'invalid-id-token':
+      case 'missing-id-token':
+        final detail = (e.message ?? '').trim();
+        return detail.isEmpty
+            ? 'Firebase rejected the Google credential (${e.code}).'
+            : 'Firebase rejected the Google credential: $detail';
+      default:
+        return _messageFor(e);
+    }
   }
 
   String _messageFor(FirebaseAuthException e) {

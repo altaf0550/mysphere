@@ -11,9 +11,9 @@ import 'package:mysphere/firebase_options.dart';
 const _googleServerClientId =
     '1044243759758-em5u25j056sa180pq4d2ck4oqg895c9q.apps.googleusercontent.com';
 
-/// iOS OAuth client (type 2) — used by Google Sign-In on iPhone/iPad.
+/// iOS OAuth client (type 2) for bundle com.mpaise.mpaise.
 const _googleIosClientId =
-    '1044243759758-e2vpl8va1krndbs3kpi45lvi5n0rq1ml.apps.googleusercontent.com';
+    '1044243759758-02hlt2llqk21026ud2jf909kjjiddpp0.apps.googleusercontent.com';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {

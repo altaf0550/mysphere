@@ -15,6 +15,7 @@ import 'package:mysphere/core/widgets/app_async_view.dart';
 import 'package:mysphere/core/widgets/app_shimmer.dart';
 import 'package:mysphere/core/widgets/app_stagger.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/mpaise_lottie.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/features/credit_cards/domain/card_linked_lend.dart';
 import 'package:mysphere/features/credit_cards/presentation/providers/credit_card_provider.dart';
@@ -1118,14 +1119,7 @@ Future<bool> showLendRecordSheet(
                         minimumSize: const Size.fromHeight(48),
                       ),
                       child: deleting
-                          ? SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: context.outflowColor,
-                              ),
-                            )
+                          ? const MpaiseLottie(MpaiseMotion.button, size: 24)
                           : const Text('Delete Record'),
                     ),
                   ],
@@ -1654,8 +1648,7 @@ class _ActiveFilterBar extends ConsumerWidget {
           onClear: () => ref.read(lendFilterProvider.notifier).state = filter
               .copyWith(clearKind: true),
         ),
-      if (filter.purposeGroup != null &&
-          filter.purposeGroup!.trim().isNotEmpty)
+      if (filter.purposeGroup != null && filter.purposeGroup!.trim().isNotEmpty)
         (
           label: filter.purposeGroup!.trim(),
           onClear: () => ref.read(lendFilterProvider.notifier).state = filter

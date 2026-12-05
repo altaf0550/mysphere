@@ -15,6 +15,7 @@ import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/app_async_view.dart';
 import 'package:mysphere/core/widgets/app_sheet.dart';
 import 'package:mysphere/core/widgets/animated_button.dart';
+import 'package:mysphere/core/widgets/mpaise_lottie.dart';
 import 'package:mysphere/core/widgets/app_text_field.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/investments/domain/entities/investment.dart';
@@ -614,14 +615,7 @@ class InvestmentsScreen extends ConsumerWidget {
                           minimumSize: const Size.fromHeight(48),
                         ),
                         child: deleting
-                            ? SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: context.outflowColor,
-                                ),
-                              )
+                            ? const MpaiseLottie(MpaiseMotion.button, size: 24)
                             : const Text('Delete Investment'),
                       ),
                     ],

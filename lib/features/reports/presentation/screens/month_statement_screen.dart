@@ -7,6 +7,7 @@ import 'package:mysphere/core/constants/app_icons.dart';
 import 'package:mysphere/core/dialogs/app_dialog_manager.dart';
 import 'package:mysphere/core/utils/currency_formatter.dart';
 import 'package:mysphere/core/widgets/app_async_view.dart';
+import 'package:mysphere/core/widgets/mpaise_lottie.dart';
 import 'package:mysphere/core/widgets/custom_card.dart';
 import 'package:mysphere/features/home/presentation/providers/home_provider.dart';
 import 'package:mysphere/features/reports/domain/month_statement.dart';
@@ -42,11 +43,7 @@ class _MonthStatementScreenState extends ConsumerState<MonthStatementScreen> {
             tooltip: 'Download PDF',
             onPressed: _busy ? null : _download,
             icon: _busy
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const MpaiseLottie(MpaiseMotion.button, size: 20)
                 : const Icon(Icons.file_download_outlined),
           ),
         ],

@@ -1,8 +1,5 @@
 // File generated manually for Firebase project mysphere-d29f7.
-// WARNING: Android applicationId / iOS bundle id are now com.mpaise.mpaise.
-// Re-register apps in Firebase Console and replace google-services.json,
-// GoogleService-Info.plist, and regenerate this file (flutterfire configure).
-// iosBundleId below still reflects the OLD registered app until you do.
+// Android and iOS both use the com.mpaise.mpaise Firebase apps.
 // ignore_for_file: lines_longer_than_80_chars
 
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
@@ -30,7 +27,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBa9OR-LaEnXZj0lWKlMLENsh3o803QOgI',
-    appId: '1:1044243759758:android:47e59521752b6bae99ffdf',
+    appId: '1:1044243759758:android:1ccde77a49641d4d99ffdf',
     messagingSenderId: '1044243759758',
     projectId: 'mysphere-d29f7',
     storageBucket: 'mysphere-d29f7.firebasestorage.app',
@@ -38,10 +35,12 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDBQhzsnsRnBY4Xj23e0ZfLY3wAFJhigqE',
-    appId: '1:1044243759758:ios:6a41a249567d9ceb99ffdf',
+    appId: '1:1044243759758:ios:9acc530632a7e17299ffdf',
     messagingSenderId: '1044243759758',
     projectId: 'mysphere-d29f7',
     storageBucket: 'mysphere-d29f7.firebasestorage.app',
-    iosBundleId: 'com.mysphere.mysphere',
+    iosClientId:
+        '1044243759758-02hlt2llqk21026ud2jf909kjjiddpp0.apps.googleusercontent.com',
+    iosBundleId: 'com.mpaise.mpaise',
   );
 }

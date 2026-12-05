@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CLIENT_ID</key>
+	<string>1044243759758-02hlt2llqk21026ud2jf909kjjiddpp0.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.1044243759758-02hlt2llqk21026ud2jf909kjjiddpp0</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>1044243759758-97o0t5mb7h4amkjsng7m7qvd5l7hufqr.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
 	<string>AIzaSyDBQhzsnsRnBY4Xj23e0ZfLY3wAFJhigqE</string>
 	<key>GCM_SENDER_ID</key>
@@ -9,7 +15,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.mysphere.mysphere</string>
+	<string>com.mpaise.mpaise</string>
 	<key>PROJECT_ID</key>
 	<string>mysphere-d29f7</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,10 +31,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:1044243759758:ios:6a41a249567d9ceb99ffdf</string>
-	<key>CLIENT_ID</key>
-	<string>1044243759758-e2vpl8va1krndbs3kpi45lvi5n0rq1ml.apps.googleusercontent.com</string>
-	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.1044243759758-e2vpl8va1krndbs3kpi45lvi5n0rq1ml</string>
+	<string>1:1044243759758:ios:9acc530632a7e17299ffdf</string>
 </dict>
 </plist>
